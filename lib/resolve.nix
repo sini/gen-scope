@@ -386,13 +386,6 @@ in
   # THE DOORS (den-hoag-7gp66 P2, R7): options first, one closed set checked when `f opts` is formed,
   # then the operands, then the protocol tail (`self id`), which stays positional and last (OQ5).
   inherit' = door.options "inherit'" [ "resolve" ] inherit';
-  # RETIRED BY THE ONE CALCULUS (den-hoag-gayc D16): each name is a tombstone naming its
-  # replacement, so an un-migrated call is refused where it is written rather than answering.
-  query = throw "gen-scope: `query` is retired. Use the one resolution calculus: `(resolve (neron // { mode = \"visible\"; dataFilter = f; group = \"k\"; }) self id).single \"k\"`. `transitiveImports = true` is `wf = wellFormed { alphabet = [ \"parent\" \"imports\" ]; expression = \"parent* imports*\"; }`, and the retired shadowing flags are a stated `order` (`labelOrder`). Every evaluation `resolve` reads declares `marks` (`_: _: [ ]` states none).";
-  queryAll = throw "gen-scope: `queryAll` is retired. Use the one resolution calculus: `(resolve { inherit (neron) wf; mode = \"witnesses\"; dataFilter = f; } self id).answers`, one `{ node; value; path; state; }` per acyclic resolution path (a diamond answers twice). Every evaluation `resolve` reads declares `marks` (`_: _: [ ]` states none).";
-  ambiguous = throw "gen-scope: `ambiguous` is retired. Use `length (unique (map (a: a.node) (resolve { inherit (neron) wf; mode = \"witnesses\"; dataFilter = f; } self id).answers)) > 1`: an ambiguity is more than one distinct declaring node, never one declaration reached along several paths. Every evaluation `resolve` reads declares `marks` (`_: _: [ ]` states none).";
-  visibleFrom = throw "gen-scope: `visibleFrom` is retired. Use `(resolve (neron // { mode = \"visible\"; dataFilter = f; group = \"k\"; }) self id).single \"k\"`. Every evaluation `resolve` reads declares `marks` (`_: _: [ ]` states none).";
-  queryReverse = throw "gen-scope: `queryReverse` is retired. Use the one resolution calculus over the converse: `map (a: a.value) (resolve { wf = wellFormed { alphabet = [ \"imports\" ]; expression = \"imports\"; }; mode = \"witnesses\"; direction = \"inbound\"; dataFilter = f; } self id).answers`; `transitive = true` is `expression = \"imports imports*\"`. One answer per acyclic reverse path, importers in `allNodeIds` order, so a node on two reverse paths answers twice. Every evaluation `resolve` reads declares `marks` (`_: _: [ ]` states none).";
   inheritAll = door.options "inheritAll" [ "extract" ] inheritAll;
   inheritSet = door.options "inheritSet" [ "extract" ] inheritSet;
   circular = door.options "circular" [ ] circular;

@@ -37,12 +37,8 @@ let
 
   # Every options door on the published surface, read off its `__contract` rather than a hand list,
   # so a new one is seen whether or not a row was written for it.
-  # A retirement tombstone (`buildNodes`) is a published throw, so the walk takes the names that
-  # evaluate.
   isDoor = v: builtins.isAttrs v && v ? __contract && v ? __functor;
-  surface = builtins.filter (n: (builtins.tryEval (builtins.typeOf S.${n})).success) (
-    builtins.attrNames S
-  );
+  surface = builtins.attrNames S;
   surfaceOptionDoors = builtins.filter (
     n: isDoor S.${n} && !S.${n}.__contract.open && S.${n}.__contract.required == [ ]
   ) surface;

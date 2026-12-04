@@ -2589,7 +2589,7 @@ let
             #
             # Repeats are dropped FIRST-OCCURRENCE-WINS, the same rule `listToAttrs` applies to
             # `allNodes`, so `allNodeIds` is exactly `attrNames allNodes` as a set. A node
-            # reached both as a root and as another root's child is common (`buildNodes` makes
+            # reached both as a root and as another root's child is common (`buildRoots` makes
             # every vertex a root), so the walk really does repeat. The dedup is index-based —
             # one `listToAttrs` recording first positions, one pass reading them back — because
             # a fold carrying a `seen` attrset copies that attrset per node (quadratic) and

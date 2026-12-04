@@ -10,7 +10,7 @@ This is the SQL counterpart of the [nest-traits](../nest-traits/) CSS selector d
 | ---------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
 | [gen-algebra](https://github.com/sini/gen-algebra)   | Identity hashing, validators, ref types for schema internals                                                                                                             |
 | [gen-schema](https://github.com/sini/gen-schema)     | 21 kinds with parent topology, FK refs, refinement contracts, row-polymorphic validators                                                                                 |
-| [gen-scope](https://github.com/sini/gen-scope)       | `buildNodes` for kind/instance graph construction; `circular` Kleene-ascent convergence loop for rule dispatch                                                           |
+| [gen-scope](https://github.com/sini/gen-scope)       | `buildRoots` for kind/instance graph construction; `circular` Kleene-ascent convergence loop for rule dispatch                                                           |
 | [gen-graph](https://github.com/sini/gen-graph)       | Reachability, cycle detection, migration ordering, impact analysis, ACL transitive walks; `phaseOrder` for dispatch group ordering                                       |
 | [gen-select](https://github.com/sini/gen-select)     | WHERE clause compilation: SQL AST nodes become compositional selectors (`and`, `when`, `star`)                                                                           |
 | [gen-dispatch](https://github.com/sini/gen-dispatch) | Rule dispatch STEP (rule evaluation only): `mkRule` with selector conditions, grouped actions; a pure `dispatch` the convergence loop iterates by threading domain state |
@@ -25,7 +25,7 @@ Fleet data (52 instances across 21 kinds)
   v
 gen-schema: evalModules validates refs, refinements, row validators
   |
-  +--> gen-scope: buildNodes (kind graph + instance graph)
+  +--> gen-scope: buildRoots (kind graph + instance graph)
   |       |
   |       +--> gen-graph: roots, cycles, reachableFrom, dependents, impactOf
   |

@@ -609,42 +609,6 @@ in
         msg = exactly "gen-scope.mkKind: kind 'k' declares `dedupKey` without `foldFragments` (a fold is required to merge grouped fragments)";
       };
     };
-    # ★ THE RETIRED FIELD (den-hoag-bluqd). A kind's fold receives contributor edges where it received
-    # bare values, and a fold written to the old contract does not fail on them: `_: vs: head vs`
-    # returns the first edge record, at rc 0. So the old field is refused by name at declaration,
-    # before any claim runs, and the contract travels under its new name.
-    test-a-kind-declaring-the-retired-fold-is-refused-at-declaration = {
-      expr = mkKind {
-        resolve = _: _: { };
-        dedupKey = _: "d";
-        fold = _: vs: builtins.head vs;
-      } "k";
-      expectedError = {
-        type = "ThrownError";
-        msg = exactly "gen-scope.mkKind: kind 'k' declares `fold`, which is retired: a kind's fold now receives contributor edges `[ { site; value; } ]` rather than bare values, so a fold written to the old contract would read an edge as a value. Declare it as `foldFragments`, reading each fragment's `value`.";
-      };
-    };
-    # And at the kind-record door, for a record that carries the field without passing `mkKind`.
-    test-a-kind-record-carrying-the-retired-fold-is-refused = {
-      expr = mkKinds [
-        {
-          _type = "gen-scope/kind-declaration";
-          name = "l";
-          below = [ ];
-          resolve = _: _: { };
-          spawns = { };
-          dedupKey = null;
-          fold = null;
-          foldFragments = null;
-          kindValue = null;
-        }
-      ];
-      expectedError = {
-        type = "ThrownError";
-        msg = exactly ''gen-scope.mkKinds: not every entry is a kind declaration: ["entry 0 declares `fold`, which is retired: a kind's fold now receives contributor edges `[ { site; value; } ]` rather than bare values, so a fold written to the old contract would read an edge as a value. Declare it as `foldFragments`, reading each fragment's `value`."]'';
-      };
-    };
-
     # ── THE REGISTRY NAMES THE ENTRY AND THE FIELD ──
     # A run projects `resolve`, `dedupKey` and `foldFragments` at points where no refusal can follow, so
     # their absence is decided at registration. The message has to carry BOTH coordinates a caller
@@ -1722,7 +1686,7 @@ in
   };
 
   # ── THE CONSTRUCTOR'S RESERVED LABELS ──
-  # `buildNodes` refuses a caller's `edgeGraphs` label that is one of its own two. `tryEval` can say
+  # `buildRoots` refuses a caller's `edgeGraphs` label that is one of its own two. `tryEval` can say
   # THAT it refused, and `tests/build-nodes.nix` does; WHICH label was offered and WHICH argument
   # already owns it is a claim about the text, and a caller told only that "a label is reserved" is
   # sent to read the constructor for the pair — which is the reading the reservation exists to spare
@@ -1752,15 +1716,6 @@ in
         );
     in
     {
-      # O12 — the retired NAME is a tombstone, so an un-migrated call cannot be written at all.
-      test-O12-the-retired-constructor-name-is-a-tombstone = {
-        expr = genScope.buildNodes { parentGraph = pg; };
-        expectedError = {
-          type = "ThrownError";
-          msg = exactly "gen-scope: `buildNodes` is retired. Use `buildRoots`, which returns `{ nodes, nodeOrder }` — the node set together with its declared vertex order. Renaming the call is NOT sufficient: the evaluators take that whole record as `scope`, not a bare node map as `roots`, so `eval { roots = buildRoots {…}; }` is refused too.";
-        };
-      };
-
       # O6 — a label names a DIMENSION. The list form makes a second claim on one label expressible
       # where the attrset could not, so the list form owes the refusal.
       test-O6-a-duplicate-label-is-refused-by-name = {

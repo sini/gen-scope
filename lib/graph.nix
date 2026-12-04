@@ -3,7 +3,7 @@
 # Four core operations: empty, vertex, overlay, connect.
 # Overlay is commutative, associative, idempotent.
 # Connect distributes over overlay; cross-product edges.
-# Vertices may contain duplicates; dedup is deferred to buildNodes where
+# Vertices may contain duplicates; dedup is deferred to buildRoots where
 # it is cheap via genAttrs (exploits Mokhov's algebraic idempotence: x + x = x).
 let
   empty = {

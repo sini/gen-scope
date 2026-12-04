@@ -133,7 +133,6 @@ in
     mkKind.optional = [
       "below"
       "dedupKey"
-      "fold"
       "foldFragments"
       "kindValue"
       "nta"

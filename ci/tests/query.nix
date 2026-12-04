@@ -278,6 +278,34 @@ let
 in
 {
   flake.tests."query" = {
+    # The retired resolution surfaces and `buildNodes` are no published names (den-hoag-ufv7b); the
+    # one calculus and `buildRoots` are.
+    test-the-retired-names-are-absent = {
+      expr =
+        map (n: genScope ? ${n}) [
+          "query"
+          "queryAll"
+          "ambiguous"
+          "visibleFrom"
+          "queryReverse"
+          "buildNodes"
+        ]
+        ++ [
+          (genScope ? resolve)
+          (genScope ? buildRoots)
+        ];
+      expected = [
+        false
+        false
+        false
+        false
+        false
+        false
+        true
+        true
+      ];
+    };
+
     test-query-finds-import = {
       expr = result.get "a" "resolved";
       expected = "from-b";

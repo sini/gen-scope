@@ -567,7 +567,7 @@ in
     };
 
     # ── O13 — the rename-only migration is REFUSED, not silently served ──
-    # Renaming the call is the minimal edit that clears the tombstone; with the input type it is
+    # Renaming the call alone, with the input type unchanged, is
     # still refused, because `roots` is not a formal of any entry. ★ That refusal is a MISSING
     # ARGUMENT, which is not a `throw` and which `tryEval` therefore cannot observe — the cell
     # asserting it is `vertex-order-refusals` in the message suite. What lives here is its control.

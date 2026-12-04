@@ -308,14 +308,6 @@ let
       );
     };
 
-  # ── THE RETIRED NAME ──
-  # A tombstone rather than a silent redirect. `buildRoots` returns a record where this returned a
-  # bare node map, so a caller that kept calling the old name would hand a record to an argument
-  # expecting a node map — and every ENUMERATING read of that (`allNodes`, `allNodeIds`,
-  # `allNodesWhere`) answers `[ "nodeOrder" "nodes" ]` with no error at all. Refusing the name means
-  # that call cannot be written, rather than being detected after it is.
-  buildNodes = throw "gen-scope: `buildNodes` is retired. Use `buildRoots`, which returns `{ nodes, nodeOrder }` — the node set together with its declared vertex order. Renaming the call is NOT sufficient: the evaluators take that whole record as `scope`, not a bare node map as `roots`, so `eval { roots = buildRoots {…}; }` is refused too.";
-
   # ── MULTI-PARENT ATTACHMENT, THE OTHER HALF OF THE `P`-PARTIAL-FUNCTION REFUSAL ──
   # `parentIndex`'s own throw above recommends minting a distinct `@`-suffixed id per parent when one
   # root is conceptually attached under N>1 parents, but ships neither direction of that convention.
@@ -362,7 +354,6 @@ let
 in
 {
   inherit
-    buildNodes
     mintAttachmentId
     parseParent
     ;

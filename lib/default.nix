@@ -40,7 +40,6 @@ in
     ascend
     ;
   inherit (modules.buildRoots)
-    buildNodes
     buildRoots
     mintAttachmentId
     parseParent
@@ -112,7 +111,6 @@ in
     siblings
     ;
   inherit (modules.resolve)
-    ambiguous
     circular
     collect
     collectByLabel
@@ -123,12 +121,8 @@ in
     inherit'
     inheritAll
     inheritSet
-    query
-    queryAll
-    queryReverse
     shadow
     subtypeOf
-    visibleFrom
     ;
   inherit (modules.stratify)
     stratify

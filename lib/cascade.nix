@@ -429,8 +429,6 @@ let
       ntaOnDemand ? [ ],
       dedupKey ? null,
       foldFragments ? null,
-      # RETIRED, kept as an option only so the door can name it: see `retiredFold`.
-      fold ? null,
       kindValue ? null,
     }:
     let
@@ -482,8 +480,6 @@ let
     in
     if !isString name then
       throw "gen-scope.mkKind: `name` must be a string"
-    else if fold != null then
-      throw "gen-scope.mkKind: kind '${name}' ${retiredFold}"
     else if kvDefect != null then
       throw "gen-scope.mkKind: kind '${name}' ${kvDefect}"
     else if !isList below then
@@ -531,15 +527,6 @@ let
           kindValue
           ;
       };
-
-  # ── THE RETIRED FIELD ──
-  # A tombstone rather than a silent reading. A kind's fold now receives contributor edges
-  # `[ { site; value; } ]` where it received bare values, and a fold written to the old contract does
-  # not fail on the new input: `_: vs: head vs` returns the first edge record as the resource, at
-  # rc 0. Keeping the field's name while changing what it is handed would leave every such kind
-  # running wrong, so the field is renamed and the old name is refused by name at the declaration,
-  # before any claim runs, at both doors a kind passes: `mkKind`'s options and the kind record's.
-  retiredFold = "declares `fold`, which is retired: a kind's fold now receives contributor edges `[ { site; value; } ]` rather than bare values, so a fold written to the old contract would read an edge as a value. Declare it as `foldFragments`, reading each fragment's `value`.";
 
   # What Nix can apply, gen-prelude's one definition (`isApplicable`, the fuelled `__functor` walk),
   # bound rather than written a second time: the circular carrier decides the same property of its
@@ -609,8 +596,6 @@ let
       "carries no `spawns` field"
     else if !(k ? dedupKey) then
       "carries no `dedupKey` field"
-    else if k ? fold then
-      retiredFold
     else if !(k ? foldFragments) then
       "carries no `foldFragments` field"
     else if !(k ? kindValue) then
