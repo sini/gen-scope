@@ -610,47 +610,18 @@ config-modules = engine.collectionAttr { } "neron" (self: id:
   n.decls.modules or null);
 ```
 
-#### Retired: `query`, `queryAll`, `ambiguous`, `visibleFrom`, `queryReverse`
+#### Parameterized attributes
 
-Retired by the one resolution calculus ([`resolve`](#resolve--the-one-resolution-calculus)). Each name is a **tombstone** that refuses by name, pinned at the root seam by `root-surface-retired`, and each message names its replacement:
+A parameterized attribute is a bare function of `self id param`, written directly; no combinator wraps it.
+`f self id` returns the closure `param: f self id param`, and that closure, never its applications,
+is what the co-located `_eval` cache memoizes, so every application recomputes the body, even a
+repeated call with the same `param` on the same node.
 
-| retired                                                   | replacement                                                                                                                                                                                                                                                                                                                    |
-| --------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| `query { dataFilter; … } self id`                         | `(resolve (neron // { mode = "visible"; dataFilter = f; group = "k"; }) self id).single "k"`                                                                                                                                                                                                                                   |
-| `queryAll { dataFilter; } self id`                        | `(resolve { inherit (neron) wf; mode = "witnesses"; dataFilter = f; } self id).answers` — one answer per acyclic path                                                                                                                                                                                                          |
-| `ambiguous { dataFilter; } self id`                       | `length (unique (map (a: a.node) <the witnesses above>)) > 1` — more than one DISTINCT declaring node                                                                                                                                                                                                                          |
-| `visibleFrom dataFilter self id`                          | the `query` row                                                                                                                                                                                                                                                                                                                |
-| `queryReverse { transitive ? false; } dataFilter self id` | `map (a: a.value) (resolve { wf = wellFormed { alphabet = [ "imports" ]; expression = "imports"; }; mode = "witnesses"; direction = "inbound"; dataFilter = f; } self id).answers`; `transitive = true` is `"imports imports*"`. The same answers in the same order (`ci/tests/calculus.nix` reads it against the frozen copy) |
-| `transitiveImports = true`                                | `wf = wellFormed { alphabet = [ "parent" "imports" ]; expression = "parent* imports*"; }`                                                                                                                                                                                                                                      |
-| `localShadowsImport` / `importShadowsParent`              | a stated `order` (`labelOrder`); the `importShadowsParent` flag was inert and its name's I ∥ P is one shared rank                                                                                                                                                                                                              |
-
-Every evaluation `resolve` reads declares `marks` (`_: _: [ ]` states none). Four answers move, each by the calculus's law rather than by accident, and `ci/tests/calculus.nix` counts them against a frozen copy of the retired code (`ci/tests/_fixtures/retired-resolution.nix`):
-
-- **a revisit is dropped** — c —P→ p —I→ c answered `[vc vp vc]` under `queryAll` and answers `[vc vp]` as witnesses (acyclic resolution paths, NR-Cons);
-- **a diamond answers twice** — c and its parent p both importing m answered `[vm]` (the parent recursion seeded `_seen` with c's imports) and answers `[vm vm]`;
-- **the nearer of two declarers on one transitive route shadows the farther** — `$ < imports` ranks the one-step path first, where `query` refused the pair as an AMBIGUITY;
-- **ambiguity is over distinct origins** — over every 3-node scope, 768 of 8,192 `ambiguous` readings go true → false (1,064 transitive) and none go false → true: each was one declaration reached several ways.
-
-#### Retired: `paramAttr`
-
-`paramAttr` (`f: self: id: param: f self id param`) is **retired**: it was a bare eta-expansion,
-not a per-parameter cache, so it bought nothing
-over writing `self: id: param: ...` directly — `f self id` returns the closure `param: f self id param`, and that closure, never its applications, is what the co-located `_eval` cache memoizes;
-every application recomputed the body, even a repeated call with the same `param` on the same node.
-It had zero consumers outside this repository and gen-demo, and none of gen-scope's own examples
-that used it read any warmer for having done so. A parameterized attribute is still written the
-same way any other attribute is — a bare function of `self id param`, hand-rolled, no combinator —
-and every example that used to call `paramAttr` now writes that function directly (`grep -rl paramAttr examples/` finds no site).
-
-**The gap this carries forward.** Sloane (2009), footnote 3, and JastAdd are where a parameterized
-attribute IS cached per parameter — a memo table keyed by the argument, so a repeated call with an
-already-seen argument is served rather than recomputed. (`paramAttr`'s own comment and this
-section formerly cited Sloane 2010 §3 for that requirement; §3 does not carry it, and the citation
-is corrected here rather than carried forward wrong.) `paramAttr` cited that design and did not
-implement it; retiring the combinator does not close the gap, it removes the construct that
-misstated having closed it. The real need — memoizing a function-aspect application per (aspect,
-context), measured ÷2.9 at 1000 hosts against re-applying cold — is not provided; closing it is
-open work.
+**The gap.** Sloane (2009), footnote 3, and JastAdd cache a parameterized attribute per parameter:
+a memo table keyed by the argument, so a repeated call with an already-seen argument is served
+rather than recomputed. gen-scope does not provide it. The need it would meet — memoizing a
+function-aspect application per (aspect, context), measured ÷2.9 at 1000 hosts against re-applying
+cold — is open work.
 
 #### Other Combinators
 

@@ -64,7 +64,7 @@
     entry: scope:
     let
       must = "gen-scope.${entry}: `scope` must be the record returned by `buildRoots` ({ nodes, nodeOrder })";
-      pass = "A node map alone no longer carries the declared order — pass the whole record.";
+      pass = "A node map alone does not carry the declared order — pass the whole record.";
       bad = detail: throw "${must}; ${detail}. ${pass}";
 
       kinds = scope.kinds or null;

@@ -180,18 +180,14 @@ let
       };
     } serverModuleFn;
 
-  # Evaluate a server module — calls the wrapped module to get the plain config attrset. Every
-  # formal is bound, so gen-bind's `.module` is a function of the module system's call args alone;
-  # with no module system here it is applied to `{ }`.
-  # Backward-compatible replacement for code that expected buildServerModule to return a config.
-  evalServerModule = fleet: serverName: (buildServerModule fleet serverName).module { };
-
   # Build wrapped modules for all servers in the fleet.
   # Returns { serverName = gen-bind result; }
   buildAllModules = fleet: lib.mapAttrs (name: _: buildServerModule fleet name) (fleet.server or { });
 
-  # Evaluate a server module directly — returns the config attrset for querying.
-  evalServerConfig = fleet: serverName: evalServerModule fleet serverName;
+  # Evaluate a server module — calls the wrapped module to get the plain config attrset. Every
+  # formal is bound, so gen-bind's `.module` is a function of the module system's call args alone;
+  # with no module system here it is applied to `{ }`.
+  evalServerConfig = fleet: serverName: (buildServerModule fleet serverName).module { };
 
   # Evaluate all servers, returning { serverName = config; }
   evalAllConfigs = fleet: lib.mapAttrs (name: _: evalServerConfig fleet name) (fleet.server or { });
@@ -288,7 +284,6 @@ in
 {
   inherit
     buildServerModule
-    evalServerModule
     buildAllModules
     evalServerConfig
     evalAllConfigs

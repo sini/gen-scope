@@ -1008,10 +1008,15 @@ in
       expected = { };
     };
 
-    test-eval-server-module-matches-config = {
-      # evalServerModule produces the same config as the old buildServerModule did
-      expr = (sql.evalServerModule sql.rawFleet "web-1").networking.hostName;
+    test-eval-server-config-host-name = {
+      expr = (sql.evalServerConfig sql.rawFleet "web-1").networking.hostName;
       expected = "web-1";
+    };
+
+    # One name per evaluation: `evalServerConfig`, with no second spelling beside it.
+    test-eval-server-module-not-exported = {
+      expr = sql ? evalServerModule;
+      expected = false;
     };
 
     test-contract-violation = {
@@ -1025,7 +1030,7 @@ in
             };
           };
           result = builtins.tryEval (
-            builtins.deepSeq (sql.evalServerModule (sql.evalSchema badFleet).fleet "bad") { }
+            builtins.deepSeq (sql.evalServerConfig (sql.evalSchema badFleet).fleet "bad") { }
           );
         in
         result.success;

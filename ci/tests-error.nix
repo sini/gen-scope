@@ -1748,7 +1748,7 @@ in
         exactly (
           "gen-scope.${entry}: `scope` must be the record returned by `buildRoots` ({ nodes, nodeOrder }); "
           + detail
-          + ". A node map alone no longer carries the declared order — pass the whole record."
+          + ". A node map alone does not carry the declared order — pass the whole record."
         );
     in
     {

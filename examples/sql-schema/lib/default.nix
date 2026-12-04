@@ -231,7 +231,7 @@ let
   hostConfigs = lib.mapAttrs (
     name: _:
     let
-      base = nixosLib.evalServerModule rawFleet name;
+      base = nixosLib.evalServerConfig rawFleet name;
       ruleConfig = rulesLib.buildHostConfig evaluated.fleet demoRules demoEnrichKeys name;
     in
     lib.recursiveUpdate base ruleConfig
@@ -279,7 +279,6 @@ in
   # NixOS configuration generation
   inherit (nixosLib)
     buildServerModule
-    evalServerModule
     buildAllModules
     evalServerConfig
     evalAllConfigs
