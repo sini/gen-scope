@@ -52,7 +52,7 @@ in
 
     # ── U1-b · same-kind growth ──
     test-U1b-children-are-of-the-hosts-own-kind = {
-      expr = map (i: (fx.threeLevels.node i).type) fx.threeLevels.allNodeIds;
+      expr = map (i: (fx.threeLevels.node i).kind) fx.threeLevels.allNodeIds;
       expected = [
         "tree"
         "tree"
@@ -299,7 +299,7 @@ in
                 kinds = mkKinds [ nest ];
                 nodes.r = {
                   id = "r";
-                  type = "nest";
+                  kind = "nest";
                   decls.defs = [ { "key:10".v = 5; } ];
                   parent = null;
                 };

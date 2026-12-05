@@ -46,10 +46,10 @@
   rollout-converged = result.get "global" "rolloutPct";
 
   all-users = builtins.sort builtins.lessThan (
-    builtins.attrNames (genScope.nodesByType result "user")
+    builtins.attrNames (genScope.nodesByKind result "user")
   );
-  all-orgs = builtins.sort builtins.lessThan (builtins.attrNames (genScope.nodesByType result "org"));
-  rollout-nodes = builtins.attrNames (genScope.nodesByType result "rollout");
+  all-orgs = builtins.sort builtins.lessThan (builtins.attrNames (genScope.nodesByKind result "org"));
+  rollout-nodes = builtins.attrNames (genScope.nodesByKind result "rollout");
 
   alice-path = genScope.ancestors result "user:alice";
   acme-projects = builtins.sort builtins.lessThan (genScope.childrenIds result "org:acme");

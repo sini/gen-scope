@@ -2,7 +2,7 @@
 # 2026-10-05): every relation this substrate CARRIES is reached by a ONE-LETTER resolution, and by
 # no caller predicate.
 #
-# THE DOMAIN is the lift, not a list written here. `buildRoots` carries exactly `edgeGraphs ∪ {P, I}`
+# THE DOMAIN is the lift, not a list written here. `mkRoots` carries exactly `edgeGraphs ∪ {P, I}`
 # — `P` as the node record's `.parent`, every other label under `decls.__edges` — and refuses a
 # reserved or duplicate label at its door (`lib/build-nodes.nix`). So the census does not enumerate
 # labels: it offers the lift a set of candidate spellings, keeps every one the lift ADMITS, lifts
@@ -43,7 +43,7 @@ let
 
   liftWith =
     labels:
-    S.buildRoots {
+    S.mkRoots {
       parentGraph = S.edge {
         from = "b";
         to = "a";

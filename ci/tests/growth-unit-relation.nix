@@ -130,7 +130,7 @@ let
       z.defs = [ 0 ];
     }
     // e;
-  types = {
+  kindById = {
     r = "host";
     o = "lazy";
     q = "sp";
@@ -143,8 +143,8 @@ let
   };
   scopeAt =
     e:
-    genScope.buildRoots {
-      inherit kinds types;
+    genScope.mkRoots {
+      inherit kinds kindById;
       decls = declsAt e;
       parentGraph = genScope.overlay (genScope.vertex "r") (
         genScope.edge {
@@ -279,7 +279,7 @@ in
     test-a-spawned-key-outside-the-nta-space-builds = {
       expr =
         (genScope.eval { } (cold "all").attributes (
-          genScope.buildRoots {
+          genScope.mkRoots {
             kinds = genScope.mkKinds [
               (genScope.mkKind { } "plain")
               (genScope.mkKind {
@@ -287,7 +287,7 @@ in
                 spawns.plain = _: id: { "${id}-c".decls.defs = [ 1 ]; };
               } "spn")
             ];
-            types.sn = "spn";
+            kindById.sn = "spn";
             decls.sn.defs = [ 0 ];
             parentGraph = genScope.vertex "sn";
           }

@@ -43,7 +43,7 @@ let
     } "workspace")
   ];
 
-  roots = genScope.buildRoots {
+  roots = genScope.mkRoots {
     parentGraph = genScope.star "workspace" [
       "app@1.0"
       "lib-http@2.3"
@@ -141,7 +141,7 @@ let
       };
     };
     kinds = kinds;
-    types = {
+    kindById = {
       workspace = "workspace";
       "app@1.0" = "app";
       "lib-http@2.3" = "lib";

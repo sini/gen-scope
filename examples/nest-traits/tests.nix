@@ -1665,7 +1665,7 @@
         parent = parentOf;
       } importEdgesOf nodes;
       mkImportGraph = nodeMap: genGraph.fromRegistry { } importEdgesOf nodeMap;
-      importNodes = genScope.buildRoots {
+      importNodes = genScope.mkRoots {
         importGraph = genScope.overlays [
           (genScope.vertices [
             "lb"

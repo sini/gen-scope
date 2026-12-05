@@ -66,7 +66,7 @@
           };
         in
         {
-          overlay-vertices = g1.vertices; # [ "a" "b" ]
+          overlay-vertices = g1.nodes; # [ "a" "b" ]
           overlay-edges = g1.edges; # [] -- no edges from overlay
           connect-edges = g2.edges; # [ { from = "a"; to = "b"; } ]
         };
@@ -168,7 +168,7 @@
           tree-has-depth = genScope.hasEdge "team-lead" "vp-eng" t; # true
           forest-independent = !(genScope.hasEdge "tree-a" "tree-b" f); # true
           edges-count = builtins.length e.edges; # 2
-          overlays-vertex-count = builtins.length (lib.unique o.vertices); # 4
+          overlays-vertex-count = builtins.length (lib.unique o.nodes); # 4
         };
 
       # 1c. Transformations (Mokhov 2017 §5.2-5.5)
@@ -191,7 +191,7 @@
           snipped = genScope.removeEdge "a" "b" g;
         in
         {
-          gmap-vertex = builtins.head mapped.vertices; # "prefix-a"
+          gmap-vertex = builtins.head mapped.nodes; # "prefix-a"
           transpose-reversed = genScope.hasEdge "b" "a" flipped; # true
           induce-no-b = !(genScope.hasVertex "b" filtered); # true
           remove-vertex-no-edges = filtered.edges == [ ]; # true (both edges touched b)
@@ -204,7 +204,7 @@
       #
       # Scope graphs model name resolution. Parent (P) edges encode
       # lexical nesting, import (I) edges encode cross-scope visibility.
-      # buildRoots constructs the node map and its declared vertex order from algebraic graphs.
+      # mkRoots constructs the node map and its declared vertex order from algebraic graphs.
       # ===================================================================
 
       scopeGraphBasic =
@@ -231,7 +231,7 @@
             to = "faculty:math";
           };
 
-          nodes = genScope.buildRoots {
+          nodes = genScope.mkRoots {
             inherit parentGraph importGraph;
             decls = {
               university = {
@@ -263,7 +263,7 @@
                 "lab"
               ]
             );
-            types = {
+            kindById = {
               university = "institution";
               "faculty:cs" = "faculty";
               "faculty:math" = "faculty";
@@ -285,7 +285,7 @@
           pl-imports = nodes.nodes."dept:pl".decls.__edges.I or [ ]; # [ "faculty:math" ]
 
           # Types tag nodes for typed queries
-          lab-type = nodes.nodes."lab:types".type; # "lab"
+          lab-type = nodes.nodes."lab:types".kind; # "lab"
 
           # Node fields
           pl-decls = builtins.removeAttrs nodes.nodes."dept:pl".decls [ "__edges" ]; # { focus = "scope graphs"; }
@@ -312,7 +312,7 @@
               to = "a1";
             })
           ];
-          nodes = genScope.buildRoots {
+          nodes = genScope.mkRoots {
             inherit parentGraph;
             kinds = genScope.mkKinds (
               map (name: genScope.mkKind { } name) [
@@ -322,7 +322,7 @@
                 "pet"
               ]
             );
-            types = {
+            kindById = {
               root = "org";
               a = "team";
               b = "team";
@@ -350,7 +350,7 @@
           is-descendant = genScope.isDescendant result "a1x" "root"; # true
 
           # Typed queries
-          teams = builtins.sort builtins.lessThan (builtins.attrNames (genScope.nodesByType result "team"));
+          teams = builtins.sort builtins.lessThan (builtins.attrNames (genScope.nodesByKind result "team"));
           # -> [ "a" "b" ]
         };
 
@@ -364,7 +364,7 @@
 
       nameResolution =
         let
-          nodes = genScope.buildRoots {
+          nodes = genScope.mkRoots {
             parentGraph =
               genScope.overlay
                 (genScope.edge {
@@ -452,7 +452,7 @@
 
       ambiguityDetection =
         let
-          nodes = genScope.buildRoots {
+          nodes = genScope.mkRoots {
             parentGraph = genScope.edge {
               from = "scope";
               to = "parent";
@@ -502,7 +502,7 @@
 
       visibilityPolicies =
         let
-          nodes = genScope.buildRoots {
+          nodes = genScope.mkRoots {
             parentGraph = genScope.vertices [
               "modA"
               "modB"
@@ -582,7 +582,7 @@
 
       seenImports =
         let
-          nodes = genScope.buildRoots {
+          nodes = genScope.mkRoots {
             parentGraph = genScope.vertices [
               "a"
               "b"
@@ -641,7 +641,7 @@
               to = "platform";
             })
           ];
-          nodes = genScope.buildRoots {
+          nodes = genScope.mkRoots {
             inherit parentGraph;
             decls = {
               company = {
@@ -715,7 +715,7 @@
 
       hoagSynthesis =
         let
-          nodes = genScope.buildRoots {
+          nodes = genScope.mkRoots {
             parentGraph = genScope.vertices [
               "dept:eng"
               "dept:sales"
@@ -757,7 +757,7 @@
                   };
               } "department")
             ];
-            types = {
+            kindById = {
               "dept:eng" = "department";
               "dept:sales" = "department";
               "dept:hr" = "department";
@@ -784,7 +784,7 @@
           eng-budget = (result.node "dept:eng").decls.budget; # 500000 (unchanged)
 
           # Typed query finds synthesized nodes
-          audit-count = builtins.length (builtins.attrNames (genScope.nodesByType result "audit")); # 2
+          audit-count = builtins.length (builtins.attrNames (genScope.nodesByKind result "audit")); # 2
         };
 
       # ===================================================================
@@ -793,7 +793,7 @@
 
       circularAttributes =
         let
-          nodes = genScope.buildRoots {
+          nodes = genScope.mkRoots {
             parentGraph = genScope.vertex "system";
             decls = {
               system = {
@@ -846,7 +846,7 @@
 
       importCollection =
         let
-          nodes = genScope.buildRoots {
+          nodes = genScope.mkRoots {
             parentGraph = genScope.vertices [
               "app"
               "utils"
@@ -898,7 +898,7 @@
 
       structuralSubtyping =
         let
-          nodes = genScope.buildRoots {
+          nodes = genScope.mkRoots {
             parentGraph = genScope.vertices [
               "point2d"
               "point3d"
@@ -943,7 +943,7 @@
 
       customEdgeLabels =
         let
-          nodes = genScope.buildRoots {
+          nodes = genScope.mkRoots {
             parentGraph = genScope.vertices [
               "baseRecord"
               "extRecord"
@@ -1015,7 +1015,7 @@
 
       scopedRelations =
         let
-          nodes = genScope.buildRoots {
+          nodes = genScope.mkRoots {
             parentGraph = genScope.edge {
               from = "inner";
               to = "outer";
@@ -1061,7 +1061,7 @@
 
       evalDebugDemo =
         let
-          nodes = genScope.buildRoots {
+          nodes = genScope.mkRoots {
             parentGraph = genScope.vertices [
               "a"
               "b"
@@ -1106,7 +1106,7 @@
 
       globalCollection =
         let
-          nodes = genScope.buildRoots {
+          nodes = genScope.mkRoots {
             parentGraph = genScope.star "org" [
               "teamA"
               "teamB"
@@ -1130,7 +1130,7 @@
                 "team"
               ]
             );
-            types = {
+            kindById = {
               org = "org";
               teamA = "team";
               teamB = "team";
@@ -1148,9 +1148,9 @@
             genScope.collect { } (self: id: [ ((self.node id).decls.size or 0) ]) result
           ); # -> [ 0 3 5 8 ]
 
-          # collectByType: filter by type tag
+          # collectByKind: filter by type tag
           team-sizes = builtins.sort builtins.lessThan (
-            genScope.collectByType "team" (self: id: [ (self.node id).decls.size ]) result
+            genScope.collectByKind "team" (self: id: [ (self.node id).decls.size ]) result
           ); # -> [ 3 5 8 ]
         };
     };

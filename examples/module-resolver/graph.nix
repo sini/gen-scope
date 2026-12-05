@@ -77,7 +77,7 @@ let
     ]
   );
 
-  roots = genScope.buildRoots {
+  roots = genScope.mkRoots {
     inherit parentGraph importGraph;
     decls = {
       root = { };
@@ -107,7 +107,7 @@ let
       };
     };
     kinds = kinds;
-    types = {
+    kindById = {
       root = "root";
       Std = "module";
       "Std.IO" = "module";

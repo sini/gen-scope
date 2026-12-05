@@ -48,7 +48,7 @@ let
     } "root")
   ];
 
-  roots = genScope.buildRoots {
+  roots = genScope.mkRoots {
     parentGraph = genScope.star "root" [
       "Point2D"
       "Point3D"
@@ -139,7 +139,7 @@ let
       };
     };
     kinds = kinds;
-    types = {
+    kindById = {
       root = "root";
       "Point2D" = "record";
       "Point3D" = "record";

@@ -20,7 +20,7 @@ let
 
   inherit (genScope) foldEquations;
 
-  roots = genScope.buildRoots {
+  roots = genScope.mkRoots {
     kinds = flatKinds [ "host" ];
     parentGraph = genScope.edge {
       from = "child";
@@ -41,7 +41,7 @@ let
         v = 0;
       };
     };
-    types = {
+    kindById = {
       parent = "host";
       child = "host";
       orphan = "host";

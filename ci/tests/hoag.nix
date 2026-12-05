@@ -5,7 +5,7 @@ let
   flatKinds = names: genScope.mkKinds (map (name: genScope.mkKind { } name) names);
 
   # Multi-level: env → host → user
-  roots = genScope.buildRoots {
+  roots = genScope.mkRoots {
     kinds = flatKinds [
       "env"
       "host"
@@ -40,7 +40,7 @@ let
         username = "bob";
       };
     };
-    types = {
+    kindById = {
       env = "env";
       host1 = "host";
       user1 = "user";
@@ -69,7 +69,7 @@ let
   # `cluster` expands into `proxy` and says so at registration, where `proxy` must already be one
   # of its `below` names — so the descent is settled before the grammar runs and the builder cannot
   # produce anything else. The builder is written under the key naming what it produces and the
-  # substrate stamps `type` from that key: nothing in the body chooses a kind.
+  # substrate stamps `kind` from that key: nothing in the body chooses a kind.
   proxyKinds = genScope.mkKinds [
     (genScope.mkKind { } "proxy")
     (genScope.mkKind { } "service")
@@ -97,7 +97,7 @@ let
     } "cluster")
   ];
 
-  proxyRoots = genScope.buildRoots {
+  proxyRoots = genScope.mkRoots {
     parentGraph = genScope.edge {
       from = "svc";
       to = "cluster";
@@ -112,7 +112,7 @@ let
         port = 8080;
       };
     };
-    types = {
+    kindById = {
       cluster = "cluster";
       svc = "service";
     };
@@ -148,11 +148,11 @@ let
         imports = _self: _id: [ ];
       }
       (
-        genScope.buildRoots {
+        genScope.mkRoots {
           parentGraph = genScope.vertex "h";
           importGraph = genScope.empty;
           decls.h = { };
-          types.h = "host";
+          kindById.h = "host";
           kinds = genScope.mkKinds [
             (genScope.mkKind { } "low")
             (genScope.mkKind {
@@ -226,7 +226,7 @@ in
     };
 
     test-derived-child-reachable = {
-      expr = (proxyResult.node "cluster-proxy").type;
+      expr = (proxyResult.node "cluster-proxy").kind;
       expected = "proxy";
     };
 
@@ -250,11 +250,11 @@ in
     # enumeration cell above would say nothing about the route the evaluator actually uses most, and
     # the two cells would agree with a substrate that handed out unstamped records on demand.
     test-the-spawned-kind-is-stamped-on-the-demand-path = {
-      expr = (proxyResult.node "cluster-proxy").type;
+      expr = (proxyResult.node "cluster-proxy").kind;
       expected = "proxy";
     };
     test-the-spawned-kind-is-stamped-on-the-enumeration-path = {
-      expr = proxyResult.allNodes."cluster-proxy".type;
+      expr = proxyResult.allNodes."cluster-proxy".kind;
       expected = "proxy";
     };
 
@@ -275,8 +275,8 @@ in
       expected = [
         "decls"
         "id"
+        "kind"
         "parent"
-        "type"
       ];
     };
 
@@ -299,7 +299,7 @@ in
     };
 
     # ── AND A BUILDER CANNOT CHOOSE ITS CHILD'S KIND ──
-    # The kind is the key the builder is declared under. `type` on a returned record is the only way
+    # The kind is the key the builder is declared under. `kind` on a returned record is the only way
     # a firing-time choice could still be attempted, and it is refused by name rather than
     # overwritten — silently stamping over it would leave the author believing the field was read.
     test-a-builder-writing-its-own-type-is-refused =
@@ -312,16 +312,16 @@ in
               "${id}-c" = {
                 id = "${id}-c";
                 parent = id;
-                type = "low";
+                kind = "low";
                 decls = { };
               };
             };
           } "high")
         ];
-        scope = genScope.buildRoots {
+        scope = genScope.mkRoots {
           inherit kinds;
           parentGraph = genScope.vertex "h";
-          types.h = "high";
+          kindById.h = "high";
         };
       in
       {
@@ -337,7 +337,7 @@ in
         expected = true;
       };
 
-    # THE CONTROL FOR BOTH REFUSALS ABOVE: the same shape with the `type` dropped materializes, and
+    # THE CONTROL FOR BOTH REFUSALS ABOVE: the same shape with the `kind` dropped materializes, and
     # the stamp puts the declared kind on it. Without this the two cells are equally consistent with
     # an evaluator that refuses every spawn it is given.
     test-control-the-same-spawn-without-a-written-type-materializes =
@@ -355,10 +355,10 @@ in
             };
           } "high")
         ];
-        scope = genScope.buildRoots {
+        scope = genScope.mkRoots {
           inherit kinds;
           parentGraph = genScope.vertex "h";
-          types.h = "high";
+          kindById.h = "high";
         };
         ev = genScope.eval { } {
           children = _self: _id: { };
@@ -366,7 +366,7 @@ in
         } scope;
       in
       {
-        expr = (ev.node "h-c").type;
+        expr = (ev.node "h-c").kind;
         expected = "low";
       };
   };

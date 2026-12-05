@@ -52,14 +52,14 @@ let
   val = n: n.decls.val or null;
   ids = n: [ n.id ];
   g3 = {
-    buildRoots =
+    mkRoots =
       let
-        f = o: builtins.attrNames (S.buildRoots o).nodes;
+        f = o: builtins.attrNames (S.mkRoots o).nodes;
       in
       {
         on = f { parentGraph = S.vertex "x"; };
         off = f { };
-        full = builtins.attrNames (S.buildRoots { parentGraph = S.vertex "x"; }).nodes;
+        full = builtins.attrNames (S.mkRoots { parentGraph = S.vertex "x"; }).nodes;
       };
     circular =
       let

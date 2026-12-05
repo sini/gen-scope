@@ -4,7 +4,7 @@
 { genScope, ... }:
 let
   S = genScope;
-  roots = S.buildRoots {
+  roots = S.mkRoots {
     parentGraph = S.edge {
       from = "b";
       to = "a";
@@ -45,8 +45,8 @@ in
       expr = S.isDescendant self "b" "a";
       expected = true;
     };
-    test-nodesByType-admits-a-kind-name = {
-      expr = builtins.attrNames (S.nodesByType self "t");
+    test-nodesByKind-admits-a-kind-name = {
+      expr = builtins.attrNames (S.nodesByKind self "t");
       expected = [ ];
     };
     # The string guards live in the door bodies. The entry is positional (den-hoag-7gp66 P2, R7):

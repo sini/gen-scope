@@ -23,7 +23,7 @@ let
   S = import ../../. { };
   node = id: parent: {
     inherit id parent;
-    type = "n";
+    kind = "n";
     decls = { };
   };
   scope =

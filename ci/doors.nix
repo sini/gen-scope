@@ -20,7 +20,7 @@ let
   S = genScope;
 
   # a imports b, b imports c; a's parent is root. The resolution doors' options are read over it.
-  roots = S.buildRoots {
+  roots = S.mkRoots {
     parentGraph = S.edge {
       from = "a";
       to = "root";
@@ -44,7 +44,7 @@ let
         extra = "c-extra";
       };
     };
-    types = { };
+    kindById = { };
   };
   attributes = {
     children = _: id: if id == "root" then { inherit (roots.nodes) a; } else { };
@@ -55,10 +55,10 @@ let
   ev = S.eval { } attributes roots;
 
   # The cold fold's operands, over a one-node scope and the empty declared relation.
-  foldScope = S.buildRoots {
+  foldScope = S.mkRoots {
     parentGraph = S.vertex "n";
     decls.n.v = 1;
-    types.n = "host";
+    kindById.n = "host";
     kinds = S.mkKinds [ (S.mkKind { } "host") ];
   };
   foldRecord = {
@@ -94,14 +94,14 @@ in
     ;
 
   options = {
-    buildRoots.optional = [
+    mkRoots.optional = [
       "decls"
       "edgeGraphs"
       "importGraph"
+      "kindById"
       "kinds"
       "parentGraph"
       "strict"
-      "types"
     ];
     circular.optional = [ "carrier" ];
     collect.optional = [ "filter" ];
@@ -150,7 +150,7 @@ in
 
   # The options doors whose next step is not a record: positional operands (or nothing) follow.
   notChained = [
-    "buildRoots"
+    "mkRoots"
     "circular"
     "collect"
     "collectionAttr"

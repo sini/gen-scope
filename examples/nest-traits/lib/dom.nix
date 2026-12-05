@@ -59,7 +59,7 @@ let
         ) nodes
       );
     in
-    genScope.buildRoots {
+    genScope.mkRoots {
       parentGraph = genScope.overlays ([ (genScope.vertices nodeIds) ] ++ parentEdges);
       decls = builtins.listToAttrs (
         map (n: {

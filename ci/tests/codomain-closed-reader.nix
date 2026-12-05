@@ -124,7 +124,7 @@ let
   # ── fixture: siblings `a`, `b` under `root`, and `kid` selected by `root` ──
   scopeAt =
     edits:
-    genScope.buildRoots {
+    genScope.mkRoots {
       parentGraph = genScope.overlays [
         (genScope.edge {
           from = "a";
@@ -147,7 +147,7 @@ let
         kid.v = 3;
       }
       // edits;
-      types = {
+      kindById = {
         root = "host";
         a = "host";
         b = "host";
@@ -182,7 +182,7 @@ let
         { };
     kid-keys = self: id: if id == "root" then builtins.attrNames (genScope.children self "a") else [ ];
     by-type =
-      self: id: if id == "root" then builtins.attrNames (genScope.nodesByType self "host") else [ ];
+      self: id: if id == "root" then builtins.attrNames (genScope.nodesByKind self "host") else [ ];
     # the record a body receives through a child-bearing read: the authored record, never its wrapper
     received =
       self: id:
@@ -285,7 +285,7 @@ let
       ];
       scopeOf =
         edits:
-        genScope.buildRoots {
+        genScope.mkRoots {
           kinds = genScope.mkKinds [ (genScope.mkKind { } "host") ];
           parentGraph = genScope.overlays (
             map genScope.edge [
@@ -314,7 +314,7 @@ let
             gk.v = 1;
           }
           // edits;
-          types = prelude.genAttrs ids (_: "host");
+          kindById = prelude.genAttrs ids (_: "host");
         };
       parseParent =
         id:
@@ -366,26 +366,26 @@ let
         };
         mark = res "mark" (self: _: mark self);
         kids = res "kids" (atConsumer (self: dv (genScope.children self "parent")));
-        bytype = res "bytype" (atConsumer (self: dv (genScope.nodesByType self "host")));
+        bytype = res "bytype" (atConsumer (self: dv (genScope.nodesByKind self "host")));
         # the body adds the marker to its reader, or removes it, or overrides the field the
         # tombstone test once read
         steerOn = res "steerOn" (
           atConsumer (self: dv (genScope.children (self // { reader = true; }) "parent"))
         );
         steerOnT = res "steerOnT" (
-          atConsumer (self: dv (genScope.nodesByType (self // { reader = true; }) "host"))
+          atConsumer (self: dv (genScope.nodesByKind (self // { reader = true; }) "host"))
         );
         steerOff = res "steerOff" (
           atConsumer (self: dv (genScope.children (builtins.removeAttrs self [ "reader" ]) "parent"))
         );
         steerOffT = res "steerOffT" (
-          atConsumer (self: dv (genScope.nodesByType (builtins.removeAttrs self [ "reader" ]) "host"))
+          atConsumer (self: dv (genScope.nodesByKind (builtins.removeAttrs self [ "reader" ]) "host"))
         );
         steerBase = res "steerBase" (
           atConsumer (self: dv (genScope.children (self // { _childRecords = throw "steer"; }) "parent"))
         );
         bytypeShape = res "bytypeShape" (
-          atConsumer (self: builtins.attrNames (genScope.nodesByType self "host").kid)
+          atConsumer (self: builtins.attrNames (genScope.nodesByKind self "host").kid)
         );
         stub = res "stub" (
           atConsumer (self: {
@@ -497,12 +497,12 @@ let
           "circular"
         else
           "synthesized";
-      qScope = genScope.buildRoots {
+      qScope = genScope.mkRoots {
         decls = {
           a.v = 1;
           b.v = 2;
         };
-        types = { };
+        kindById = { };
       };
       qArmed =
         (genScope.foldEquations { } {
@@ -551,7 +551,7 @@ let
       # a CALLER (no body) runs the helpers on the evaluation record it holds: the substrate's walk
       caller = {
         armed = try (dv (genScope.children armed "parent"));
-        armedT = try (dv (genScope.nodesByType armed "host"));
+        armedT = try (dv (genScope.nodesByKind armed "host"));
         unarmed = try (dv (genScope.children un "parent"));
       };
     };
@@ -648,7 +648,7 @@ in
         { kid = 3; }
       ];
     };
-    test-K3-declared-nodesByType-answers-armed = {
+    test-K3-declared-nodesByKind-answers-armed = {
       expr = (armedEval allDeclared).get "root" "by-type";
       expected = [
         "a"
@@ -807,8 +807,8 @@ in
         [
           "decls"
           "id"
+          "kind"
           "parent"
-          "type"
         ]
         "REFUSED"
         "REFUSED"
@@ -1055,7 +1055,7 @@ in
         }
       ];
     };
-    # C10: the published helpers refuse undeclared and answer declared; `nodesByType` over a range
+    # C10: the published helpers refuse undeclared and answer declared; `nodesByKind` over a range
     # not fully declared refuses
     test-C10-armed-helpers = {
       expr = pick [
@@ -1065,7 +1065,7 @@ in
         "q-siblings"
         "q-parent"
         "q-descendants"
-        "q-nodesByType"
+        "q-nodesByKind"
         "collection-children"
       ] cr.cells;
       expected = {
@@ -1090,7 +1090,7 @@ in
           declared = r3 "parent";
         };
         q-descendants = both REF;
-        q-nodesByType = both REF;
+        q-nodesByKind = both REF;
         collection-children = {
           undeclared = REF;
           declared = parity [ 1 ] [ 9 ];
@@ -1139,7 +1139,7 @@ in
         "subtreeOf"
         "allNodes"
         "allNodesWhere"
-        "nodesOfType"
+        "nodesOfKind"
         "facade"
         "structuralAttributes"
         "structuralEdges"
@@ -1156,7 +1156,7 @@ in
         "subtreeOf"
         "allNodes"
         "allNodesWhere"
-        "nodesOfType"
+        "nodesOfKind"
         "facade"
         "structuralAttributes"
         "structuralEdges"
@@ -1194,8 +1194,8 @@ in
           bytype = prelude.genAttrs [ "consumer" "gk" "kid" "kid2" "parent" "producer" ] (_: [
             "decls"
             "id"
+            "kind"
             "parent"
-            "type"
           ]);
         }
         { kid = "NO_DECLS"; }

@@ -29,7 +29,7 @@ global                    dark-mode=false, new-editor=false, ai-assist=false, ma
 | `circular`                            | Sloane 2010 §2.2 | Rollout percentage convergence (0 -> 25 -> 50 -> 75 -> 100) |
 | Parameterized attribute, hand-written | --               | Flag lookup, flag-with-dependencies, override counting      |
 | `isAncestor`                          | --               | Verify user-to-org containment                              |
-| `nodesByType`                         | --               | Find all users, orgs, rollout nodes                         |
+| `nodesByKind`                         | --               | Find all users, orgs, rollout nodes                         |
 | `childrenIds`                         | --               | List projects in an org, users in a project                 |
 
 ## Tests

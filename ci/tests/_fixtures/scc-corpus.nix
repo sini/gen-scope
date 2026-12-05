@@ -51,11 +51,11 @@ let
   inherit (genScope) circular;
 
   # One node, every attribute a circular declaration, the demand at the named target.
-  scope = genScope.buildRoots {
+  scope = genScope.mkRoots {
     parentGraph = genScope.vertex "n";
     importGraph = genScope.empty;
     decls.n = { };
-    types = { };
+    kindById = { };
   };
   run =
     attrs: target:
@@ -889,7 +889,7 @@ in
   # `self.get` is unaffected and answers.
   lifetime =
     let
-      scope2 = genScope.buildRoots {
+      scope2 = genScope.mkRoots {
         parentGraph = genScope.overlays [
           (genScope.edge {
             from = "c";
@@ -901,7 +901,7 @@ in
           p = { };
           c = { };
         };
-        types = { };
+        kindById = { };
       };
       evalWith =
         step:

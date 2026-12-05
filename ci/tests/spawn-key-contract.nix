@@ -29,10 +29,10 @@ let
         children = _self: _id: { };
       }
       (
-        genScope.buildRoots {
+        genScope.mkRoots {
           parentGraph = genScope.overlay (genScope.vertex "a") (genScope.vertex "b");
-          types.a = "host";
-          types.b = "leafOne";
+          kindById.a = "host";
+          kindById.b = "leafOne";
           decls.a = { };
           decls.b = { };
           kinds = genScope.mkKinds [
@@ -74,9 +74,9 @@ let
         children = _self: _id: { };
       }
       (
-        genScope.buildRoots {
+        genScope.mkRoots {
           parentGraph = genScope.vertex "a";
-          types.a = "host";
+          kindById.a = "host";
           decls.a = { };
           kinds = genScope.mkKinds [
             (genScope.mkKind { } "leaf")
@@ -122,7 +122,7 @@ in
     test-an-idless-spawned-child-is-stamped-with-its-key = {
       expr = {
         ids = builtins.sort builtins.lessThan idless.allNodeIds;
-        inherit (idless.node "warp") id parent type;
+        inherit (idless.node "warp") id parent kind;
         v = (idless.node "warp").decls.v;
       };
       expected = {
@@ -132,7 +132,7 @@ in
         ];
         id = "warp";
         parent = "a";
-        type = "leaf";
+        kind = "leaf";
         v = 1;
       };
     };

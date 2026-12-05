@@ -2,7 +2,7 @@
 let
   inherit (genScope)
     collect
-    collectByType
+    collectByKind
     ;
 
   # The retired `query`, `queryAll` and `ambiguous`, read through the one calculus (den-hoag-gayc
@@ -56,7 +56,7 @@ let
       } self id).answers;
 
   # Graph: a imports b, b imports c. Parent: a → root.
-  roots = genScope.buildRoots {
+  roots = genScope.mkRoots {
     parentGraph = genScope.edge {
       from = "a";
       to = "root";
@@ -84,7 +84,7 @@ let
         extra = "c-extra";
       };
     };
-    types = { };
+    kindById = { };
   };
 
   result =
@@ -127,7 +127,7 @@ let
       roots;
 
   # Ambiguity: node imports two nodes with same key
-  ambRoots = genScope.buildRoots {
+  ambRoots = genScope.mkRoots {
     parentGraph = genScope.empty;
     importGraph = genScope.overlays [
       (genScope.edge {
@@ -148,7 +148,7 @@ let
         val = "from-z";
       };
     };
-    types = { };
+    kindById = { };
   };
 
   ambResult = genScope.eval { } {
@@ -159,7 +159,7 @@ let
   } ambRoots;
 
   # Reverse (neededBy): b and c import a; d imports b.
-  revRoots = genScope.buildRoots {
+  revRoots = genScope.mkRoots {
     parentGraph = genScope.empty;
     importGraph = genScope.overlays [
       (genScope.edge {
@@ -187,7 +187,7 @@ let
         tag = "D";
       };
     };
-    types = { };
+    kindById = { };
   };
 
   revResult = genScope.eval { } {
@@ -216,19 +216,19 @@ let
   nestedNodes = {
     r = {
       id = "r";
-      type = "root";
+      kind = "root";
       parent = null;
       decls = { };
     };
     t = {
       id = "t";
-      type = "target";
+      kind = "target";
       parent = null;
       decls = { };
     };
     mid = {
       id = "mid";
-      type = "node";
+      kind = "node";
       parent = "r";
       decls = {
         tag = "M";
@@ -237,7 +237,7 @@ let
     };
     alpha = {
       id = "alpha";
-      type = "node";
+      kind = "node";
       parent = "mid";
       decls = {
         tag = "A";
@@ -279,7 +279,7 @@ in
 {
   flake.tests."query" = {
     # The retired resolution surfaces and `buildNodes` are no published names (den-hoag-ufv7b); the
-    # one calculus and `buildRoots` are.
+    # one calculus and `mkRoots` are.
     test-the-retired-names-are-absent = {
       expr =
         map (n: genScope ? ${n}) [
@@ -292,7 +292,7 @@ in
         ]
         ++ [
           (genScope ? resolve)
-          (genScope ? buildRoots)
+          (genScope ? mkRoots)
         ];
       expected = [
         false
@@ -462,7 +462,7 @@ in
       };
     };
 
-    # ── collect / collectByType answer in materialization order ──
+    # ── collect / collectByKind answer in materialization order ──
     # The SAME undeclared-order defect `queryReverse` had one surface over: `collect`
     # enumerated `self.allNodes` via `attrNames`, discarding the walk order the same way.
     # `nestedResult`'s premise (walk `[r mid alpha t]` vs keys `[alpha mid r t]`) is already
@@ -483,9 +483,9 @@ in
 
     # THE discriminator. `mid` and `alpha` are both type "node"; discovery order reaches
     # `mid` first (it is `r`'s child, `alpha` sits below it), codepoint key order reaches
-    # `alpha` first. `collectByType` delegates to `collect`, so it inherits the same order.
-    test-collectByType-discovery-order = {
-      expr = collectByType "node" (_self: id: [ id ]) nestedResult;
+    # `alpha` first. `collectByKind` delegates to `collect`, so it inherits the same order.
+    test-collectByKind-discovery-order = {
+      expr = collectByKind "node" (_self: id: [ id ]) nestedResult;
       expected = [
         "mid"
         "alpha"

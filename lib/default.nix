@@ -39,8 +39,8 @@ in
   inherit (modules.ascent)
     ascend
     ;
-  inherit (modules.buildRoots)
-    buildRoots
+  inherit (modules.mkRoots)
+    mkRoots
     mintAttachmentId
     parseParent
     ;
@@ -106,7 +106,7 @@ in
     descendants
     isAncestor
     isDescendant
-    nodesByType
+    nodesByKind
     parent
     siblings
     ;
@@ -114,7 +114,7 @@ in
     circular
     collect
     collectByLabel
-    collectByType
+    collectByKind
     collectImports
     collectionAttr
     followEdge

@@ -9,7 +9,7 @@ let
   S = genScope;
   node = id: parent: decls: {
     inherit id parent decls;
-    type = "n";
+    kind = "n";
   };
   # A mark that admits no label: every edge leaving its scope is withheld (ADR-0026).
   shut = {
@@ -213,7 +213,7 @@ in
     let
       ctx = builtins.baseNameOf (builtins.toFile "4or0a-ctx-node" "x");
       plain = builtins.unsafeDiscardStringContext ctx;
-      roots = S.buildRoots {
+      roots = S.mkRoots {
         parentGraph = S.overlays [
           (S.edge {
             from = ctx;

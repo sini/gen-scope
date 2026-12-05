@@ -102,7 +102,7 @@ let
   # fixture for the boolean half and for the ordinary-label controls.
   collide =
     labels:
-    genScope.buildRoots {
+    genScope.mkRoots {
       parentGraph = genScope.edge {
         from = "a";
         to = "root";
@@ -125,7 +125,7 @@ let
   # of the two names they hit and WHICH argument owns it.
   reservedLabelRefusal =
     rendered: explained:
-    "gen-scope.buildRoots: `edgeGraphs` carries reserved label(s) ${rendered}: ${explained}. A reserved label is this library's own name for a relation it privileges, and `edgeGraphs` does not extend to it — supply those edges as the argument named, or relabel them.";
+    "gen-scope.mkRoots: `edgeGraphs` carries reserved label(s) ${rendered}: ${explained}. A reserved label is this library's own name for a relation it privileges, and `edgeGraphs` does not extend to it — supply those edges as the argument named, or relabel them.";
 
   containment = "'P' is the containment relation, whose edges arrive as the `parentGraph` argument";
   importing = "'I' is the import relation, whose edges arrive as the `importGraph` argument";
@@ -1686,7 +1686,7 @@ in
   };
 
   # ── THE CONSTRUCTOR'S RESERVED LABELS ──
-  # `buildRoots` refuses a caller's `edgeGraphs` label that is one of its own two. `tryEval` can say
+  # `mkRoots` refuses a caller's `edgeGraphs` label that is one of its own two. `tryEval` can say
   # THAT it refused, and `tests/build-nodes.nix` does; WHICH label was offered and WHICH argument
   # already owns it is a claim about the text, and a caller told only that "a label is reserved" is
   # sent to read the constructor for the pair — which is the reading the reservation exists to spare
@@ -1702,7 +1702,7 @@ in
         from = "a";
         to = "root";
       };
-      built = genScope.buildRoots { parentGraph = pg; };
+      built = genScope.mkRoots { parentGraph = pg; };
       attrs = {
         children = _self: _id: { };
         imports = _self: _id: [ ];
@@ -1710,7 +1710,7 @@ in
       scopeRefusal =
         entry: detail:
         exactly (
-          "gen-scope.${entry}: `scope` must be the record returned by `buildRoots` ({ nodes, nodeOrder }); "
+          "gen-scope.${entry}: `scope` must be the record returned by `mkRoots` ({ nodes, nodeOrder }); "
           + detail
           + ". A node map alone does not carry the declared order — pass the whole record."
         );
@@ -1720,7 +1720,7 @@ in
       # where the attrset could not, so the list form owes the refusal.
       test-O6-a-duplicate-label-is-refused-by-name = {
         expr =
-          (genScope.buildRoots {
+          (genScope.mkRoots {
             parentGraph = pg;
             edgeGraphs = [
               {
@@ -1741,7 +1741,7 @@ in
           }).nodeOrder;
         expectedError = {
           type = "ThrownError";
-          msg = exactly ''gen-scope.buildRoots: `edgeGraphs` claims label(s) ["M"] more than once. A label names a dimension, not a node, so two contributions under one label is a collision with no order semantics to resolve it — merge them with `overlay` before contributing, or give each its own label.'';
+          msg = exactly ''gen-scope.mkRoots: `edgeGraphs` claims label(s) ["M"] more than once. A label names a dimension, not a node, so two contributions under one label is a collision with no order semantics to resolve it — merge them with `overlay` before contributing, or give each its own label.'';
         };
       };
 
@@ -1760,7 +1760,7 @@ in
       test-O14-the-adversarial-node-map-is-refused-on-type = {
         expr =
           (genScope.eval { } attrs (
-            (genScope.buildRoots {
+            (genScope.mkRoots {
               parentGraph = genScope.overlays [
                 (genScope.vertex "nodes")
                 (genScope.vertex "nodeOrder")
@@ -1808,13 +1808,13 @@ in
         nodes = {
           host = {
             id = "host";
-            type = "t";
+            kind = "t";
             parent = null;
             decls = { };
           };
           kid = {
             id = "kid";
-            type = "t";
+            kind = "t";
             parent = "host";
             decls = { };
           };
@@ -1837,13 +1837,13 @@ in
               {
                 alpha = {
                   id = "alpha";
-                  type = "t";
+                  kind = "t";
                   parent = "host";
                   decls = { };
                 };
                 zeta = {
                   id = "zeta";
-                  type = "t";
+                  kind = "t";
                   parent = "host";
                   decls = { };
                 };
@@ -1958,7 +1958,7 @@ in
       expr = genScope.mintAttachmentId "heddle@shaft1" [ "shaft1" "shaft2" ] "shaft1";
       expectedError = {
         type = "ThrownError";
-        msg = exactly "gen-scope: mintAttachmentId: bareId 'heddle@shaft1' contains '@', reserved to separate a multiply-attached id from its parent (Neron §2.2, buildRoots' own throw). Choose a bareId with no '@'.";
+        msg = exactly "gen-scope: mintAttachmentId: bareId 'heddle@shaft1' contains '@', reserved to separate a multiply-attached id from its parent (Neron §2.2, mkRoots' own throw). Choose a bareId with no '@'.";
       };
     };
 
@@ -2108,10 +2108,10 @@ in
               // attributes
             )
             (
-              genScope.buildRoots {
+              genScope.mkRoots {
                 inherit kinds;
                 parentGraph = genScope.vertex "h";
-                types.h = "high";
+                kindById.h = "high";
               }
             )
           ).allNodes
@@ -2121,29 +2121,29 @@ in
       test-declaring-types-with-no-registry-names-the-vocabulary = {
         expr =
           builtins.deepSeq
-            (genScope.buildRoots {
+            (genScope.mkRoots {
               parentGraph = genScope.vertex "n";
-              types.n = "host";
+              kindById.n = "host";
             }).nodes
             null;
         expectedError = {
           type = "ThrownError";
-          msg = exactly ''gen-scope.buildRoots: `types` declares kind(s) ["host"] but no `kinds` registry was supplied. A kind is a name in a registered vocabulary, not a free string: without the registry there is no order for the kinds to be ranked in, so nothing can say that an expansion descends and every spelling is its own kind. Register them with `mkKinds` and pass the result as `kinds`, or declare no types.'';
+          msg = exactly ''gen-scope.mkRoots: `kindById` declares kind(s) ["host"] but no `kinds` registry was supplied. A kind is a name in a registered vocabulary, not a free string: without the registry there is no order for the kinds to be ranked in, so nothing can say that an expansion descends and every spelling is its own kind. Register them with `mkKinds` and pass the result as `kinds`, or declare no kinds.'';
         };
       };
 
       test-a-spelling-the-registry-does-not-carry-is-named = {
         expr =
           builtins.deepSeq
-            (genScope.buildRoots {
+            (genScope.mkRoots {
               parentGraph = genScope.vertex "n";
               kinds = genScope.mkKinds [ (genScope.mkKind { } "host") ];
-              types.n = "gost";
+              kindById.n = "gost";
             }).nodes
             null;
         expectedError = {
           type = "ThrownError";
-          msg = exactly ''gen-scope.buildRoots: `types` declares kind(s) ["gost"] that the supplied `kinds` registry does not carry. An unregistered kind has no rank, so nothing can decide whether an expansion into or out of it descends — register the kind, or use one that is registered.'';
+          msg = exactly ''gen-scope.mkRoots: `kindById` declares kind(s) ["gost"] that the supplied `kinds` registry does not carry. An unregistered kind has no rank, so nothing can decide whether an expansion into or out of it descends — register the kind, or use one that is registered.'';
         };
       };
 
@@ -2159,7 +2159,7 @@ in
         };
       };
 
-      # A builder writing `type` is the only way a firing-time kind choice could still be attempted,
+      # A builder writing `kind` is the only way a firing-time kind choice could still be attempted,
       # and the message says which host, which produced kind and which child — the three coordinates
       # an author needs to find the line.
       test-a-builder-choosing-its-childs-kind-is-refused-by-name = {
@@ -2168,14 +2168,14 @@ in
             "${id}-c" = {
               id = "${id}-c";
               parent = id;
-              type = "low";
+              kind = "low";
               decls = { };
             };
           }
         )) { };
         expectedError = {
           type = "ThrownError";
-          msg = exactly "gen-scope: kind 'high' spawns 'low' and its builder returned a child 'h-c' carrying its own `type`. A spawn does not choose its child's kind: the kind is the key the builder was declared under, and the substrate stamps it from there — a kind chosen while the spawn fires is one nothing can have checked descends. Drop the field.";
+          msg = exactly "gen-scope: kind 'high' spawns 'low' and its builder returned a child 'h-c' carrying its own `kind`. A spawn does not choose its child's kind: the kind is the key the builder was declared under, and the substrate stamps it from there — a kind chosen while the spawn fires is one nothing can have checked descends. Drop the field.";
         };
       };
 
@@ -2193,7 +2193,7 @@ in
                 nodes.n = {
                   id = "n";
                   parent = null;
-                  type = "ghost";
+                  kind = "ghost";
                   decls = { };
                 };
                 nodeOrder = [ "n" ];
@@ -2203,7 +2203,7 @@ in
             null;
         expectedError = {
           type = "ThrownError";
-          msg = exactly "gen-scope: node 'n' carries kind 'ghost', which the supplied registry does not carry. A node's kind is a name in a registered vocabulary — register it with `mkKinds`, or build the scope through `buildRoots`, which refuses an unregistered kind at the door.";
+          msg = exactly "gen-scope: node 'n' carries kind 'ghost', which the supplied registry does not carry. A node's kind is a name in a registered vocabulary — register it with `mkKinds`, or build the scope through `mkRoots`, which refuses an unregistered kind at the door.";
         };
       };
     };
@@ -2224,10 +2224,10 @@ in
               children = _self: _id: { };
             }
             (
-              genScope.buildRoots {
+              genScope.mkRoots {
                 parentGraph = genScope.overlay (genScope.vertex "a") (genScope.vertex "b");
-                types.a = "host";
-                types.b = "leaf";
+                kindById.a = "host";
+                kindById.b = "leaf";
                 decls.a = { };
                 decls.b = { };
                 kinds = genScope.mkKinds [
@@ -2262,9 +2262,9 @@ in
               children = _self: _id: { };
             }
             (
-              genScope.buildRoots {
+              genScope.mkRoots {
                 parentGraph = genScope.vertex "a";
-                types.a = "host";
+                kindById.a = "host";
                 decls.a = { };
                 kinds = genScope.mkKinds [
                   (genScope.mkKind { } "leafOne")
@@ -2310,9 +2310,9 @@ in
               children = _self: _id: { };
             }
             (
-              genScope.buildRoots {
+              genScope.mkRoots {
                 parentGraph = genScope.vertex "a";
-                types.a = "host";
+                kindById.a = "host";
                 decls.a = { };
                 kinds = genScope.mkKinds [
                   (genScope.mkKind { } "leaf")
@@ -2364,11 +2364,11 @@ in
             probe = circular carrierArg f;
           }
           (
-            genScope.buildRoots {
+            genScope.mkRoots {
               parentGraph = genScope.vertex "n";
               importGraph = genScope.empty;
               decls.n = { };
-              types = { };
+              kindById = { };
             }
           )
         ).get
@@ -3207,7 +3207,7 @@ in
         ];
       scopeOf =
         kinds:
-        genScope.buildRoots {
+        genScope.mkRoots {
           inherit kinds;
           parentGraph = genScope.edge {
             from = "s:a";
@@ -3218,7 +3218,7 @@ in
             h = { };
             "s:a" = { };
           };
-          types = {
+          kindById = {
             h = "host";
             "s:a" = "member";
           };
@@ -3298,7 +3298,7 @@ in
 
   # ── THE DEBUG EVALUATOR'S COMPOSED-READ REFUSAL ──
   # The composed child-record read forces a node acquisition at the id whose children are asked
-  # for — on the spawn channel, `(ev.node id).type` decides which builders run — and the debug
+  # for — on the spawn channel, `(ev.node id).kind` decides which builders run — and the debug
   # evaluator can satisfy that for a non-root id only through `parseParent`. Without it the read
   # refuses BY NAME. The message is asserted, not merely that something threw: several other
   # throws are reachable from the same fixture (the kindless `unknown attribute` among them), and
@@ -3344,7 +3344,7 @@ in
   # the defect confused.
   config.flake.testsError.eval-refusals =
     let
-      chainScope = genScope.buildRoots {
+      chainScope = genScope.mkRoots {
         parentGraph = genScope.overlays [
           (genScope.edge {
             from = "a";
@@ -3381,7 +3381,7 @@ in
   config.flake.testsError.fold-equations-refusals =
     let
       sealCtx = genScope.foldEquations { } {
-        scope = genScope.buildRoots {
+        scope = genScope.mkRoots {
           kinds = genScope.mkKinds [ (genScope.mkKind { } "host") ];
           parentGraph = genScope.edge {
             from = "kid";
@@ -3391,7 +3391,7 @@ in
             top = { };
             kid = { };
           };
-          types = {
+          kindById = {
             top = "host";
             kid = "host";
           };
@@ -3535,10 +3535,10 @@ in
   # controls are what separate "this entry refused" from "this entry refuses everything".
   config.flake.testsError.declared-relation-contract-refusals =
     let
-      contractScope = genScope.buildRoots {
+      contractScope = genScope.mkRoots {
         parentGraph = genScope.vertex "solo";
         decls.solo.v = 1;
-        types = { };
+        kindById = { };
       };
       attributes = {
         children = _self: _id: { };
@@ -3647,7 +3647,7 @@ in
   # every `tryEval` cell there. These pin the raised text, one cell per demand form.
   config.flake.testsError.codomain-read-guard-refusals =
     let
-      readScope = genScope.buildRoots {
+      readScope = genScope.mkRoots {
         parentGraph = genScope.overlays [
           (genScope.edge {
             from = "a";
@@ -3663,7 +3663,7 @@ in
           a.v = 1;
           b.v = 2;
         };
-        types = { };
+        kindById = { };
       };
       peerOf = id: if id == "a" then "b" else "a";
       attributes = {
@@ -3794,7 +3794,7 @@ in
       handBuilt = kinds: {
         nodes.root = {
           id = "root";
-          type = "k";
+          kind = "k";
           parent = null;
           decls = { };
         };
@@ -3805,9 +3805,9 @@ in
 
       buildWith =
         kinds:
-        genScope.buildRoots {
+        genScope.mkRoots {
           parentGraph = genScope.vertex "root";
-          types.root = "k";
+          kindById.root = "k";
           decls.root = { };
           inherit kinds;
         };
@@ -3859,27 +3859,27 @@ in
 
       # The CONSTRUCTOR names itself: a record refused before it forms is a defect at a different
       # call site from one refused as it is read, and a caller fixes them in different places.
-      test-G4-buildRoots-refuses-a-registry-of-declarations-by-name = {
+      test-G4-mkRoots-refuses-a-registry-of-declarations-by-name = {
         expr = (buildWith declarationRegistry).nodeOrder;
         expectedError = {
           type = "ThrownError";
-          msg = exactly (registryRefusal "buildRoots" declarationDetail);
+          msg = exactly (registryRefusal "mkRoots" declarationDetail);
         };
       };
 
-      test-buildRoots-names-the-type-of-a-registry-that-is-not-an-attrset = {
+      test-mkRoots-names-the-type-of-a-registry-that-is-not-an-attrset = {
         expr = (buildWith [ selfNaming ]).nodeOrder;
         expectedError = {
           type = "ThrownError";
-          msg = exactly (registryRefusal "buildRoots" "received a list");
+          msg = exactly (registryRefusal "mkRoots" "received a list");
         };
       };
 
-      test-G3-buildRoots-refuses-the-same-merge-by-name = {
+      test-G3-mkRoots-refuses-the-same-merge-by-name = {
         expr = (buildWith merged).nodeOrder;
         expectedError = {
           type = "ThrownError";
-          msg = exactly (registryRefusal "buildRoots" mergeDetail);
+          msg = exactly (registryRefusal "mkRoots" mergeDetail);
         };
       };
 
@@ -3888,7 +3888,7 @@ in
       # builder is forced. The door's empty-set guard compares `{ } != k.spawns`; the other operand
       # order reads the left set's `type` attribute (Nix asks whether both sides are derivations)
       # and surfaces the caller's throw in place of this refusal, on every evaluator.
-      test-F1-buildRoots-refuses-a-spawn-outside-below-without-forcing-its-builder = {
+      test-F1-mkRoots-refuses-a-spawn-outside-below-without-forcing-its-builder = {
         expr =
           (buildWith (
             okKinds
@@ -3905,7 +3905,7 @@ in
         expectedError = {
           type = "ThrownError";
           msg = exactly (
-            registryRefusal "buildRoots" ''holds entries that are not minted kinds: ["`k` declares a spawn outside its own `below` set"]''
+            registryRefusal "mkRoots" ''holds entries that are not minted kinds: ["`k` declares a spawn outside its own `below` set"]''
           );
         };
       };
@@ -3953,7 +3953,7 @@ in
           nodeOrder = [ "a" ];
           nodes.a = {
             id = "a";
-            type = "host";
+            kind = "host";
             parent = null;
             decls = { };
             kindValue = nodeValue;
@@ -3966,13 +3966,13 @@ in
       withValue = r: v: r // { kindValue = v; };
       buildWith =
         kinds:
-        (genScope.buildRoots {
-          types.a = "host";
+        (genScope.mkRoots {
+          kindById.a = "host";
           inherit kinds;
         }).nodes;
       registryRefusal =
         detail:
-        "gen-scope.buildRoots: `scope.kinds` must be a kind registry, whose `kinds` maps each name to the kind `mkKinds` minted under it; ${detail}. Mint the kinds with `mkKinds` over their declarations and pass the result.";
+        "gen-scope.mkRoots: `scope.kinds` must be a kind registry, whose `kinds` maps each name to the kind `mkKinds` minted under it; ${detail}. Mint the kinds with `mkKinds` over their declarations and pass the result.";
     in
     {
       # c3: the hand-written stand-in carries no mint, so it is not a kind value.
@@ -4012,7 +4012,7 @@ in
         };
       };
       # c10: a minted record edited past `mkKind` meets the same shape arm at the registry door.
-      test-c10-buildRoots-refuses-a-forged-kind-value = {
+      test-c10-mkRoots-refuses-a-forged-kind-value = {
         expr = buildWith { kinds.host = withValue plain.kinds.host standIn; };
         expectedError = {
           type = "ThrownError";
@@ -4022,7 +4022,7 @@ in
         };
       };
       # The presence arm: a record hand-built without the field is refused by naming it.
-      test-buildRoots-refuses-a-kind-record-carrying-no-kind-value-field = {
+      test-mkRoots-refuses-a-kind-record-carrying-no-kind-value-field = {
         expr = buildWith { kinds.host = builtins.removeAttrs plain.kinds.host [ "kindValue" ]; };
         expectedError = {
           type = "ThrownError";
@@ -4031,14 +4031,14 @@ in
           );
         };
       };
-      # C1: a spawn builder choosing its child's kind value, refused beside the builder `type` arm,
+      # C1: a spawn builder choosing its child's kind value, refused beside the builder `kind` arm,
       # whether or not the produced kind declares one (it was admitted, or silently overwritten).
       test-C1-a-spawn-builder-carrying-a-kind-value-is-refused-by-name = {
         expr =
           (genScope.eval { } { children = _self: _id: { }; } (
-            genScope.buildRoots {
+            genScope.mkRoots {
               parentGraph = genScope.vertex "a";
-              types.a = "host";
+              kindById.a = "host";
               kinds = mkKinds [
                 (mkKind { } "svc")
                 (mkKind {
@@ -4059,7 +4059,7 @@ in
             "derived-children";
         expectedError = {
           type = "ThrownError";
-          msg = exactly "gen-scope: kind 'host' spawns 'svc' and its builder returned a child 'kid' carrying its own `kindValue`. A spawn does not choose its child's kind value any more than its kind: the value is the one the produced kind declares (`mkKind { kindValue = …; }`), stamped by the substrate with its `type` — a value chosen while the spawn fires is one no kind declared. Drop the field.";
+          msg = exactly "gen-scope: kind 'host' spawns 'svc' and its builder returned a child 'kid' carrying its own `kindValue`. A spawn does not choose its child's kind value any more than its kind: the value is the one the produced kind declares (`mkKind { kindValue = …; }`), stamped by the substrate with its `kind` — a value chosen while the spawn fires is one no kind declared. Drop the field.";
         };
       };
       # C2: a hand-built node of registered `host` carrying a value `host` does not declare.
@@ -4070,7 +4070,7 @@ in
             nodeOrder = [ "a" ];
             nodes.a = {
               id = "a";
-              type = "host";
+              kind = "host";
               parent = null;
               decls = { };
               kindValue = valueOf "host" "host:b";
@@ -4078,7 +4078,7 @@ in
           }).allNodeIds;
         expectedError = {
           type = "ThrownError";
-          msg = exactly "gen-scope.eval: node 'a' of kind 'host' carries a `kindValue` that is not the one its kind declares (compared by the kind value's mark and, at an equal mark, its sealed subjects). A node of a registered kind carries its kind's value, and a different one gives the node two kinds that disagree. Build the scope with `buildRoots`, which stamps the value, or carry the kind's own value.";
+          msg = exactly "gen-scope.eval: node 'a' of kind 'host' carries a `kindValue` that is not the one its kind declares (compared by the kind value's mark and, at an equal mark, its sealed subjects). A node of a registered kind carries its kind's value, and a different one gives the node two kinds that disagree. Build the scope with `mkRoots`, which stamps the value, or carry the kind's own value.";
         };
       };
       # gzjf7: a node carrying a value at its kind's mark that differs only at a sealed component is
@@ -4088,7 +4088,7 @@ in
         expr = handNode kD kD23;
         expectedError = {
           type = "ThrownError";
-          msg = exactly "gen-scope.eval: node 'a' of kind 'host': carry the kind's own value (`buildRoots` stamps it); two constructions of one kind are two kinds: ${collision}";
+          msg = exactly "gen-scope.eval: node 'a' of kind 'host': carry the kind's own value (`mkRoots` stamps it); two constructions of one kind are two kinds: ${collision}";
         };
       };
       # gzjf7: a marked value carrying no `__sealed` cannot be decided at an equal mark: refused by
@@ -4097,11 +4097,11 @@ in
         expr = handNode kD (builtins.removeAttrs kD [ "__sealed" ]);
         expectedError = {
           type = "ThrownError";
-          msg = exactly "gen-scope.eval: node 'a' of kind 'host': carry the kind's own value (`buildRoots` stamps it); two constructions of one kind are two kinds: the kind value 'host' carries a mark but no sealed subjects (`__sealed`), so an equal mark cannot be decided; take the kind from a gen-schema that stamps both";
+          msg = exactly "gen-scope.eval: node 'a' of kind 'host': carry the kind's own value (`mkRoots` stamps it); two constructions of one kind are two kinds: the kind value 'host' carries a mark but no sealed subjects (`__sealed`), so an equal mark cannot be decided; take the kind from a gen-schema that stamps both";
         };
       };
       # gzjf7: the registry door decides a `//` merge the same way.
-      test-gzjf7-buildRoots-refuses-a-merge-whose-kind-values-differ-only-at-a-sealed-component = {
+      test-gzjf7-mkRoots-refuses-a-merge-whose-kind-values-differ-only-at-a-sealed-component = {
         expr = buildWith {
           kinds = {
             host = withValue plain.kinds.host kD;
@@ -4116,7 +4116,7 @@ in
         };
       };
       # c11: a merge filing under `host` a kind whose value differs from the one `leaf` resolved.
-      test-c11-buildRoots-refuses-a-merge-whose-kind-values-differ = {
+      test-c11-mkRoots-refuses-a-merge-whose-kind-values-differ = {
         expr = buildWith {
           kinds = {
             host = withValue plain.kinds.host (valueOf "host" "host:a");
@@ -4168,14 +4168,14 @@ in
           expr = handNode (over (c0 // { includes = [ "A" ]; })) (over (c0 // { includes = [ "B" ]; }));
           expectedError = {
             type = "ThrownError";
-            msg = exactly "gen-scope.eval: node 'a' of kind 'host': carry the kind's own value (`buildRoots` stamps it); two constructions of one kind are two kinds: 'host' holds component(s) 'options.n.type' that are not the value their producer completed: a `//` over it keeps its mark while changing what the mark stands for; build the change through its producer";
+            msg = exactly "gen-scope.eval: node 'a' of kind 'host': carry the kind's own value (`mkRoots` stamps it); two constructions of one kind are two kinds: 'host' holds component(s) 'options.n.type' that are not the value their producer completed: a `//` over it keeps its mark while changing what the mark stands for; build the change through its producer";
           };
         };
         test-K1-eval-refuses-a-node-whose-kind-value-is-another-term = {
           expr = handNode (over c0) (over (mk 1));
           expectedError = {
             type = "ThrownError";
-            msg = exactly "gen-scope.eval: node 'a' of kind 'host' carries a `kindValue` that is not the one its kind declares (compared by the kind value's mark and, at an equal mark, its sealed subjects). A node of a registered kind carries its kind's value, and a different one gives the node two kinds that disagree. Build the scope with `buildRoots`, which stamps the value, or carry the kind's own value.";
+            msg = exactly "gen-scope.eval: node 'a' of kind 'host' carries a `kindValue` that is not the one its kind declares (compared by the kind value's mark and, at an equal mark, its sealed subjects). A node of a registered kind carries its kind's value, and a different one gives the node two kinds that disagree. Build the scope with `mkRoots`, which stamps the value, or carry the kind's own value.";
           };
         };
         test-K1-eval-admits-a-node-whose-kind-value-is-another-construction-of-one-term = {
@@ -4195,7 +4195,7 @@ in
   config.flake.testsError.identifier-door-refusals =
     let
       S = genScope;
-      roots = S.buildRoots {
+      roots = S.mkRoots {
         parentGraph = S.edge {
           from = "b";
           to = "a";
@@ -4330,9 +4330,9 @@ in
         expr = S.isDescendant self X "a";
         expectedError = refused "isDescendant" "a node identifier";
       };
-      test-nodesByType-refuses-a-record-kind = {
-        expr = S.nodesByType self X;
-        expectedError = refused "nodesByType" "a kind name";
+      test-nodesByKind-refuses-a-record-kind = {
+        expr = S.nodesByKind self X;
+        expectedError = refused "nodesByKind" "a kind name";
       };
       test-mintStrata-refuses-a-record-identifier = {
         expr = builtins.attrNames (mint X "pewter").nodes;
@@ -4484,7 +4484,7 @@ in
           (fx.rawNodes (_: _: { g.k = [ (fx.addr 0 [ "s" ]) ]; }) {
             ${c} = {
               id = c;
-              type = "raw";
+              kind = "raw";
               parent = null;
               decls = { };
             };
@@ -4553,7 +4553,7 @@ in
       test-a-spawned-key-decoding-to-another-host-is-refused = {
         expr =
           (genScope.eval { } fx.attributes (
-            genScope.buildRoots {
+            genScope.mkRoots {
               kinds = mkKinds [
                 (mkKind { } "leaf")
                 (mkKind {
@@ -4571,7 +4571,7 @@ in
                   };
                 } "spn")
               ];
-              types.sn = "spn";
+              kindById.sn = "spn";
               decls.sn = { };
               parentGraph = genScope.vertex "sn";
             }
@@ -4897,7 +4897,7 @@ in
             nodes = fx.root "tree" { defs = [ { } ]; } // {
               c = {
                 id = "c";
-                type = "tree";
+                kind = "tree";
                 decls.defs = [ { } ];
                 parent = "r";
               };
@@ -5236,7 +5236,7 @@ in
         "row20-undeclared-letter" =
           "gen-scope: node 'a' is read for the edges of letter 'l1', but this evaluation declares no `edges-l1` attribute; an undeclared letter is refused rather than read as no edges (declare `edges-l1`, answering `[ ]` where a node has none).";
         "row21-reserved-lifted-label" =
-          ''gen-scope.buildRoots: `edgeGraphs` carries reserved label(s) ["imports"]: 'imports' is the calculus's import letter, whose edges arrive as the `importGraph` argument. A reserved label is this library's own name for a relation it privileges, and `edgeGraphs` does not extend to it — supply those edges as the argument named, or relabel them.'';
+          ''gen-scope.mkRoots: `edgeGraphs` carries reserved label(s) ["imports"]: 'imports' is the calculus's import letter, whose edges arrive as the `importGraph` argument. A reserved label is this library's own name for a relation it privileges, and `edgeGraphs` does not extend to it — supply those edges as the argument named, or relabel them.'';
       }
     # `dataFilter` is a `callableAt` door shared with `bound`, a mark's `admits` and `groupBy`
     # (gen-graph's key former under this library's name): what Nix can apply is admitted there.
@@ -5251,7 +5251,7 @@ in
               edges-e = _: id: if id == "a" then [ "b" ] else [ ];
             }
             (
-              genScope.buildRoots {
+              genScope.mkRoots {
                 parentGraph = genScope.vertices [
                   "a"
                   "b"
@@ -5514,6 +5514,133 @@ in
               declared = [ "producer" ];
             }
           );
+        };
+      };
+    };
+
+  # ── den-hoag-7gp66 P3 L2: THE RENAMED FIELD AND THE NODE-IDENTIFIER DOORS ──
+  # `types` is no option of `mkRoots`: the plain unknown-option text, with no retired arm. A node
+  # handed to an algebraic-graph constructor is a string, and anything else is refused by the
+  # constructor's own name (OQ13 arm a); the boolean halves are `tests/grammar-renames.nix`.
+  config.flake.testsError.grammar-renames-refusals =
+    let
+      forced = v: builtins.deepSeq v v;
+    in
+    {
+      test-mkRoots-refuses-types-as-an-unknown-option = {
+        expr = forced (genScope.mkRoots { types = { }; });
+        expectedError = {
+          type = "ThrownError";
+          msg = exactly "gen-scope.mkRoots: 'types' is not an option of this door; the options are closed (accepted: 'decls', 'edgeGraphs', 'importGraph', 'kindById', 'kinds', 'parentGraph', 'strict') (in prelude.checkOptions)";
+        };
+      };
+      test-vertex-refuses-a-non-string-node-by-its-own-name = {
+        expr = forced (genScope.vertex 1);
+        expectedError = {
+          type = "ThrownError";
+          msg = exactly "gen-scope.vertex: got int, expected a node identifier (a string)";
+        };
+      };
+      test-vertices-refuses-a-non-string-node-by-its-own-name = {
+        expr = forced (genScope.vertices [ null ]);
+        expectedError = {
+          type = "ThrownError";
+          msg = exactly "gen-scope.vertices: got null, expected a node identifier (a string)";
+        };
+      };
+      test-edge-refuses-a-non-string-node-by-its-own-name = {
+        expr = forced (
+          genScope.edge {
+            from = "a";
+            to = { };
+          }
+        );
+        expectedError = {
+          type = "ThrownError";
+          msg = exactly "gen-scope.edge: got set, expected a node identifier (a string)";
+        };
+      };
+      test-edges-refuses-a-non-string-node-by-its-own-name = {
+        expr = forced (
+          genScope.edges [
+            {
+              from = "a";
+              to = 2;
+            }
+          ]
+        );
+        expectedError = {
+          type = "ThrownError";
+          msg = exactly "gen-scope.edges: got int, expected a node identifier (a string)";
+        };
+      };
+      test-path-refuses-a-non-string-node-by-its-own-name = {
+        expr = forced (genScope.path [ { } ]);
+        expectedError = {
+          type = "ThrownError";
+          msg = exactly "gen-scope.path: got set, expected a node identifier (a string)";
+        };
+      };
+      test-circuit-refuses-a-non-string-node-by-its-own-name = {
+        expr = forced (
+          genScope.circuit [
+            "a"
+            true
+          ]
+        );
+        expectedError = {
+          type = "ThrownError";
+          msg = exactly "gen-scope.circuit: got bool, expected a node identifier (a string)";
+        };
+      };
+      test-star-refuses-a-non-string-node-by-its-own-name = {
+        expr = forced (genScope.star (x: x) [ "b" ]);
+        expectedError = {
+          type = "ThrownError";
+          msg = exactly "gen-scope.star: got lambda, expected a node identifier (a string)";
+        };
+      };
+      test-clique-refuses-a-non-string-node-by-its-own-name = {
+        expr = forced (
+          genScope.clique [
+            "a"
+            [ ]
+          ]
+        );
+        expectedError = {
+          type = "ThrownError";
+          msg = exactly "gen-scope.clique: got list, expected a node identifier (a string)";
+        };
+      };
+      test-tree-refuses-a-non-string-node-by-its-own-name = {
+        expr = forced (
+          genScope.tree {
+            root = 1;
+            children = [ ];
+          }
+        );
+        expectedError = {
+          type = "ThrownError";
+          msg = exactly "gen-scope.tree: got int, expected a node identifier (a string)";
+        };
+      };
+      test-forest-refuses-a-non-string-node-by-its-own-name = {
+        expr = forced (
+          genScope.forest [
+            {
+              root = "a";
+              children = [
+                {
+                  root = 2.5;
+                  children = [ ];
+                }
+              ];
+            }
+          ]
+        );
+        expectedError = {
+          type = "ThrownError";
+          msg = exactly "gen-scope.forest: got float, expected a node identifier (a string)";
         };
       };
     };

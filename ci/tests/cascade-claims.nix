@@ -1962,7 +1962,7 @@ in
     # which is exactly what an incumbent is. The figure is a baseline over the library's export
     # surface and re-derives whenever that surface grows. 89 rather than 87: `build-nodes.nix` now
     # also publishes `mintAttachmentId`/`parseParent`, the multi-parent attachment convention
-    # `buildRoots`' own partial-function refusal recommends but did not, until now, ship. 93 rather
+    # `mkRoots`' own partial-function refusal recommends but did not, until now, ship. 93 rather
     # than 89: the `nta` channel publishes `mintNtaId`/`decodeNta` from `eval.nix` and
     # `childDepth`/`flattenChildren` from `structural.nix`. 92 rather than 93: `paramAttr` is
     # retired (`den-hoag-4kh.53.54`, R§10.1 carry note in `README.md`). 93 rather than 92: the

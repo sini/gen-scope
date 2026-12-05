@@ -89,7 +89,7 @@ let
       inherit prelude kindSetDefect;
       key = graph.key "gen-scope";
     })
-    buildRoots
+    mkRoots
     ;
   resolveLib = import ../../. { };
   ag = import ../../lib/graph.nix;
@@ -101,7 +101,7 @@ let
     "root"
   ];
   supp = who: builtins.genList (i: "${who}-${toString i}") n;
-  scope = buildRoots {
+  scope = mkRoots {
     parentGraph = ag.overlays [
       (ag.edge "leaf" "mid")
       (ag.edge "mid" "root")
@@ -113,7 +113,7 @@ let
         value.supp = supp who;
       }) chain
     );
-    types = { };
+    kindById = { };
   };
 
   extract = node: node.decls.supp or null;

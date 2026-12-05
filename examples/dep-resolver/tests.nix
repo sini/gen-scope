@@ -26,7 +26,7 @@
   manifest-resolved-deps = builtins.sort builtins.lessThan (
     result.get "resolved:app@1.0" "resolvedDeps"
   );
-  manifest-type = (result.node "resolved:app@1.0").type;
+  manifest-type = (result.node "resolved:app@1.0").kind;
 
   json-version-conflict =
     let
@@ -44,8 +44,8 @@
     in
     builtins.length jsonPkgs;
 
-  all-libs = builtins.sort builtins.lessThan (builtins.attrNames (genScope.nodesByType result "lib"));
-  lib-count = builtins.length (builtins.attrNames (genScope.nodesByType result "lib"));
+  all-libs = builtins.sort builtins.lessThan (builtins.attrNames (genScope.nodesByKind result "lib"));
+  lib-count = builtins.length (builtins.attrNames (genScope.nodesByKind result "lib"));
   workspace-children = builtins.sort builtins.lessThan (genScope.childrenIds result "workspace");
   json-siblings =
     let

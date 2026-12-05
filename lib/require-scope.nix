@@ -8,7 +8,7 @@
 # `graph`: the registry TYPE is decided beside the fold that mints its kinds, and the REFUSAL belongs
 # at the door where the defect is. The assembly point binds the two together.
 # ── THE INPUT TYPE, REFUSED BY NAME ──
-# Every entry taking a materialized node set takes the WHOLE record `buildRoots` returns, not a
+# Every entry taking a materialized node set takes the WHOLE record `mkRoots` returns, not a
 # bare node map. The two are near-indistinguishable to a caller and catastrophically different to
 # an enumerating read: handed a record, `allNodes` / `allNodeIds` / `allNodesWhere` all answer
 # `[ "nodeOrder" "nodes" ]` with no error, and only a lookup of a known id is loud. Making the
@@ -39,7 +39,7 @@
 # reader looking a kind up by name would silently get wrong.
 #
 # ★ ABSENT AND `null` ARE BOTH THE NO-KINDS CASE AND BOTH PASS, read as `scope.kinds or null`.
-# `buildRoots`' own default is `null`, callers that declare no types pass no registry, and a
+# `mkRoots`' own default is `null`, callers that declare no types pass no registry, and a
 # hand-built record need not carry the field — a node set with no kinds has nothing to spawn and
 # therefore nothing to bound.
 #
@@ -63,7 +63,7 @@
   requireScope =
     entry: scope:
     let
-      must = "gen-scope.${entry}: `scope` must be the record returned by `buildRoots` ({ nodes, nodeOrder })";
+      must = "gen-scope.${entry}: `scope` must be the record returned by `mkRoots` ({ nodes, nodeOrder })";
       pass = "A node map alone does not carry the declared order — pass the whole record.";
       bad = detail: throw "${must}; ${detail}. ${pass}";
 
@@ -81,13 +81,13 @@
             id:
             let
               n = scope.nodes.${id};
-              t = n.type or null;
+              t = n.kind or null;
             in
             n ? kindValue
             && builtins.isString t
             && kinds.kinds ? ${t}
             && !(sameKindValue
-              "gen-scope.${entry}: node '${id}' of kind '${t}': carry the kind's own value (`buildRoots` stamps it); two constructions of one kind are two kinds"
+              "gen-scope.${entry}: node '${id}' of kind '${t}': carry the kind's own value (`mkRoots` stamps it); two constructions of one kind are two kinds"
               n.kindValue
               kinds.kinds.${t}.kindValue
             )
@@ -110,7 +110,7 @@
     else
       let
         id = builtins.head contradicting;
-        t = scope.nodes.${id}.type;
+        t = scope.nodes.${id}.kind;
       in
-      throw "gen-scope.${entry}: node '${id}' of kind '${t}' carries a `kindValue` that is not the one its kind declares (compared by the kind value's mark and, at an equal mark, its sealed subjects). A node of a registered kind carries its kind's value, and a different one gives the node two kinds that disagree. Build the scope with `buildRoots`, which stamps the value, or carry the kind's own value.";
+      throw "gen-scope.${entry}: node '${id}' of kind '${t}' carries a `kindValue` that is not the one its kind declares (compared by the kind value's mark and, at an equal mark, its sealed subjects). A node of a registered kind carries its kind's value, and a different one gives the node two kinds that disagree. Build the scope with `mkRoots`, which stamps the value, or carry the kind's own value.";
 }

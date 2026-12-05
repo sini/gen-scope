@@ -27,7 +27,7 @@ let
       name = "n${toString i}";
       value = {
         id = "n${toString i}";
-        type = "n";
+        kind = "n";
         parent = if i == 0 then null else "n${toString (i - 1)}";
         decls.v = "v${toString i}";
       };

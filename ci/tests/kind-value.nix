@@ -26,14 +26,14 @@ let
 
   scopeWith =
     kinds:
-    S.buildRoots {
+    S.mkRoots {
       parentGraph = S.vertex "a";
-      types.a = "host";
+      kindById.a = "host";
       inherit kinds;
     };
   declared = scopeWith (S.mkKinds [ (S.mkKind { kindValue = hostA; } "host") ]);
   bare = scopeWith (S.mkKinds [ (S.mkKind { } "host") ]);
-  kindless = S.buildRoots { parentGraph = S.vertex "a"; };
+  kindless = S.mkRoots { parentGraph = S.vertex "a"; };
 
   # A `//`-merged registry whose two records under `host` carry the SAME value: coherent.
   plain = S.mkKinds [
@@ -68,7 +68,7 @@ let
       nodeOrder = [ "a" ];
       nodes.a = {
         id = "a";
-        type = "host";
+        kind = "host";
         parent = null;
         decls = { };
       }
@@ -78,9 +78,9 @@ let
   bareReg = S.mkKinds [ (S.mkKind { } "host") ];
 
   # `host` spawns `leaf` children; both kinds declare a value.
-  spawnScope = S.buildRoots {
+  spawnScope = S.mkRoots {
     parentGraph = S.vertex "a";
-    types.a = "host";
+    kindById.a = "host";
     kinds = S.mkKinds [
       (S.mkKind { kindValue = leafV; } "leaf")
       (S.mkKind {
@@ -111,8 +111,8 @@ in
       expected = [
         "decls"
         "id"
+        "kind"
         "parent"
-        "type"
       ];
     };
     # c13: and so does a kinded scope whose kinds declare no value — the per-scope choice.
@@ -121,8 +121,8 @@ in
       expected = [
         "decls"
         "id"
+        "kind"
         "parent"
-        "type"
       ];
     };
     # The node carries its kind's value itself — the same reference: one mark, one sealed subject.
@@ -138,8 +138,8 @@ in
     test-c11b-a-coherent-merged-registry-is-admitted = {
       expr =
         builtins.attrNames
-          (S.buildRoots {
-            types.a = "host";
+          (S.mkRoots {
+            kindById.a = "host";
             kinds = mergedCoherent;
           }).nodes;
       expected = [ "a" ];
@@ -165,7 +165,7 @@ in
     # live arm is a node carrying a different kind's value.
     test-dg8d1-a-sealed-kind-value-is-admitted-and-bucketed-by-its-mark = {
       expr = {
-        declared = (scopeWith sealedReg).nodes.a.type;
+        declared = (scopeWith sealedReg).nodes.a.kind;
         coherent = handBuilt sealedReg { kindValue = sealedHost; };
         contradicting = (builtins.tryEval (handBuilt sealedReg { kindValue = leafV; })).success;
       };
@@ -180,21 +180,21 @@ in
     test-gzjf7-one-sealed-value-at-one-mark-is-one-kind = {
       expr = {
         node = handBuilt sealedReg { kindValue = sealedHost; };
-        merge = (scopeWith mergedSealed).nodes.a.type;
+        merge = (scopeWith mergedSealed).nodes.a.kind;
       };
       expected = {
         node = [ "a" ];
         merge = "host";
       };
     };
-    # c14: a spawned child carries its PRODUCED kind's value, stamped with its `type`.
+    # c14: a spawned child carries its PRODUCED kind's value, stamped with its `kind`.
     test-c14-a-spawned-child-carries-its-kinds-value = {
       expr = {
-        inherit (sprout.sprout) type;
+        inherit (sprout.sprout) kind;
         mark = sprout.sprout.kindValue.__mint.minted;
       };
       expected = {
-        type = "leaf";
+        kind = "leaf";
         mark = "leaf:l";
       };
     };

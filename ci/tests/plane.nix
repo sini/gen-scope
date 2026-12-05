@@ -11,7 +11,7 @@
 let
   mkNode = id: parent: decls: {
     inherit id parent decls;
-    type = "t";
+    kind = "t";
   };
 
   roots = {
@@ -49,7 +49,7 @@ let
     _self: id:
     if id == "a" then
       {
-        # No `type`: the substrate stamps `d` from the key this builder is declared under, and a
+        # No `kind`: the substrate stamps `d` from the key this builder is declared under, and a
         # builder writing its own kind is refused.
         POISON-D = {
           id = "POISON-D";
@@ -330,8 +330,8 @@ in
           "_eval"
           "decls"
           "id"
+          "kind"
           "parent"
-          "type"
         ];
         viaParallelChannel = "fresh-kid";
         viaGet = "fresh-kid";

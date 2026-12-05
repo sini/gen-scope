@@ -5,7 +5,7 @@ let
   flatKinds = names: genScope.mkKinds (map (name: genScope.mkKind { } name) names);
 
   # Basic build
-  basic = genScope.buildRoots {
+  basic = genScope.mkRoots {
     kinds = flatKinds [
       "host"
       "user"
@@ -30,7 +30,7 @@ let
         z = 3;
       };
     };
-    types = {
+    kindById = {
       parent = "host";
       child = "user";
       lib = "library";
@@ -38,7 +38,7 @@ let
   };
 
   # No edges (vertices declared via parentGraph)
-  noEdges = genScope.buildRoots {
+  noEdges = genScope.mkRoots {
     kinds = flatKinds [ "x" ];
     parentGraph = genScope.vertices [
       "a"
@@ -53,7 +53,7 @@ let
         val = 2;
       };
     };
-    types = {
+    kindById = {
       a = "x";
     };
   };
@@ -64,7 +64,7 @@ let
   # as an absence. `collide` varies only the label the caller offers.
   collide =
     label:
-    genScope.buildRoots {
+    genScope.mkRoots {
       parentGraph = genScope.edge {
         from = "a";
         to = "root";
@@ -85,7 +85,7 @@ let
     };
 
   # Multiple import edges
-  multiImport = genScope.buildRoots {
+  multiImport = genScope.mkRoots {
     parentGraph = genScope.empty;
     importGraph = genScope.overlays [
       (genScope.edge {
@@ -102,7 +102,7 @@ let
       b = { };
       c = { };
     };
-    types = { };
+    kindById = { };
   };
 in
 {
@@ -122,7 +122,7 @@ in
     };
 
     test-node-shape-type = {
-      expr = basic.nodes.parent.type;
+      expr = basic.nodes.parent.kind;
       expected = "host";
     };
 
@@ -152,7 +152,7 @@ in
     };
 
     test-type-null-when-unset = {
-      expr = noEdges.nodes.b.type;
+      expr = noEdges.nodes.b.kind;
       expected = null;
     };
 
@@ -173,7 +173,7 @@ in
       # strict=true (default): P partial function violation throws eagerly
       expr =
         !(builtins.tryEval (
-          genScope.buildRoots {
+          genScope.mkRoots {
             parentGraph = genScope.overlays [
               (genScope.edge {
                 from = "x";
@@ -193,7 +193,7 @@ in
       # strict=false: throws only when conflicting node's parent is accessed
       expr =
         let
-          nodes = genScope.buildRoots {
+          nodes = genScope.mkRoots {
             strict = false;
             parentGraph = genScope.overlays [
               (genScope.edge {
@@ -250,7 +250,7 @@ in
 
     test-custom-edge-graphs =
       let
-        custom = genScope.buildRoots {
+        custom = genScope.mkRoots {
           parentGraph = genScope.empty;
           importGraph = genScope.empty;
           edgeGraphs = [
@@ -266,7 +266,7 @@ in
             a = { };
             b = { };
           };
-          types = { };
+          kindById = { };
         };
       in
       {
@@ -275,7 +275,7 @@ in
       };
 
     # ── NODE KINDS REGISTER, AND BOTH DIRECTIONS OF THE ABSENCE ARE REFUSED ──
-    # `type` was `types.${id} or null` with nothing behind it: any spelling was a kind and the kind
+    # `kind` was `kindById.${id} or null` with nothing behind it: any spelling was a kind and the kind
     # set grew as freely as the node set. The rule that replaces it is total in BOTH directions, and
     # that is the half a defaulted version would get wrong — declaring kinds with no registry is
     # just as much an undeclared vocabulary as declaring one the registry does not carry. WHICH of
@@ -283,9 +283,9 @@ in
     test-types-without-a-registry-are-refused = {
       expr = builtins.tryEval (
         builtins.deepSeq
-          (genScope.buildRoots {
+          (genScope.mkRoots {
             parentGraph = genScope.vertex "n";
-            types.n = "host";
+            kindById.n = "host";
           }).nodes
           null
       );
@@ -297,10 +297,10 @@ in
     test-a-type-the-registry-does-not-carry-is-refused = {
       expr = builtins.tryEval (
         builtins.deepSeq
-          (genScope.buildRoots {
+          (genScope.mkRoots {
             parentGraph = genScope.vertex "n";
             kinds = flatKinds [ "host" ];
-            types.n = "gost";
+            kindById.n = "gost";
           }).nodes
           null
       );
@@ -315,15 +315,15 @@ in
     # empty vocabulary is trivially well founded.
     test-control-a-registered-type-builds = {
       expr =
-        (genScope.buildRoots {
+        (genScope.mkRoots {
           parentGraph = genScope.vertex "n";
           kinds = flatKinds [ "host" ];
-          types.n = "host";
-        }).nodes.n.type;
+          kindById.n = "host";
+        }).nodes.n.kind;
       expected = "host";
     };
     test-control-declaring-no-types-needs-no-registry = {
-      expr = (genScope.buildRoots { parentGraph = genScope.vertex "n"; }).nodes.n.type;
+      expr = (genScope.mkRoots { parentGraph = genScope.vertex "n"; }).nodes.n.kind;
       expected = null;
     };
 
@@ -342,8 +342,8 @@ in
       expr = builtins.isFunction genScope.parseParent;
       expected = true;
     };
-    test-O1-control-buildRoots-is-still-exported = {
-      expr = lib.isFunction genScope.buildRoots; # a door: a functor, which `builtins.isFunction` does not read
+    test-O1-control-mkRoots-is-still-exported = {
+      expr = lib.isFunction genScope.mkRoots; # a door: a functor, which `builtins.isFunction` does not read
       expected = true;
     };
 
@@ -419,17 +419,17 @@ in
       expected = true;
     };
 
-    # O8/O9 — integration: `buildRoots` is UNCHANGED. A pre-multiplied `@`-suffixed id already
+    # O8/O9 — integration: `mkRoots` is UNCHANGED. A pre-multiplied `@`-suffixed id already
     # resolves correctly (O8, a regression oracle on the construction touching nothing in
-    # `buildRoots`), and the pre-existing partial-function refusal it composes with is untouched
+    # `mkRoots`), and the pre-existing partial-function refusal it composes with is untouched
     # (O9 — see `test-multiple-parent-edges-strict-throws` above, which is that same regression
     # oracle already in this suite).
-    test-O8-buildRoots-resolves-ids-minted-by-mintAttachmentId = {
+    test-O8-mkRoots-resolves-ids-minted-by-mintAttachmentId = {
       expr =
         let
           h1 = genScope.mintAttachmentId "heddle" [ "shaft1" "shaft2" ] "shaft1";
           h2 = genScope.mintAttachmentId "heddle" [ "shaft1" "shaft2" ] "shaft2";
-          built = genScope.buildRoots {
+          built = genScope.mkRoots {
             parentGraph = genScope.overlays [
               (genScope.edge {
                 from = h1;

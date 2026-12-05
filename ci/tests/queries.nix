@@ -11,11 +11,11 @@ let
     ancestors
     siblings
     descendants
-    nodesByType
+    nodesByKind
     ;
 
   # Tree: root → {a, b}; a → {c}
-  roots = genScope.buildRoots {
+  roots = genScope.mkRoots {
     kinds = flatKinds [
       "env"
       "host"
@@ -42,7 +42,7 @@ let
       b = { };
       c = { };
     };
-    types = {
+    kindById = {
       root = "env";
       a = "host";
       b = "host";
@@ -136,21 +136,21 @@ in
       expected = [ ];
     };
 
-    test-nodesByType-host = {
-      expr = builtins.sort builtins.lessThan (builtins.attrNames (nodesByType result "host"));
+    test-nodesByKind-host = {
+      expr = builtins.sort builtins.lessThan (builtins.attrNames (nodesByKind result "host"));
       expected = [
         "a"
         "b"
       ];
     };
 
-    test-nodesByType-user = {
-      expr = builtins.attrNames (nodesByType result "user");
+    test-nodesByKind-user = {
+      expr = builtins.attrNames (nodesByKind result "user");
       expected = [ "c" ];
     };
 
-    test-nodesByType-missing = {
-      expr = nodesByType result "nonexistent";
+    test-nodesByKind-missing = {
+      expr = nodesByKind result "nonexistent";
       expected = { };
     };
   };

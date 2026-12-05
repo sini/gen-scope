@@ -42,7 +42,7 @@ let
       name = name c.i c.j;
       value = {
         id = name c.i c.j;
-        type = "n";
+        kind = "n";
         parent = if arm == "neron" && c.j == 0 && c.i < d then name (c.i + 1) 0 else null;
         decls = if c.i == d && c.j == 0 then { v = "hit"; } else { };
         inherit (c) i j;

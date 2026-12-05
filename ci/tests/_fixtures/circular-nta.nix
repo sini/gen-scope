@@ -47,7 +47,7 @@ let
     circular
     mkKind
     mkKinds
-    buildRoots
+    mkRoots
     eval
     foldEquations
     ;
@@ -104,14 +104,14 @@ let
     };
   };
 
-  scope = buildRoots {
+  scope = mkRoots {
     inherit kinds;
     parentGraph = genScope.vertex "c";
     importGraph = genScope.empty;
     decls.c = {
       inherit members;
     };
-    types.c = "cluster";
+    kindById.c = "cluster";
   };
 
   # ── THE VALUES CARRIER: THE POINTWISE POWERSET OVER THE SPAWNED MEMBERS ──

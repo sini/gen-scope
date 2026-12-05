@@ -27,7 +27,7 @@ workspace
 | `evalDebug`            | --                      | Cycle-safe evaluation with structured traces           |
 | Synthesized attributes | Knuth 1968              | depDepth, depCount, allDeps roll up bottom-up          |
 | `siblings`             | --                      | Detect that lib-json@1.5 and lib-json@2.0 are siblings |
-| `nodesByType`          | --                      | Query all libs, find synthesized manifest              |
+| `nodesByKind`          | --                      | Query all libs, find synthesized manifest              |
 
 ## Tests
 

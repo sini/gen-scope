@@ -27,7 +27,7 @@ Parent edges encode directory/namespace nesting (deeper overrides shallower). Im
 | Parameterized attribute, hand-written | --                   | Parameterized config key lookup                      |
 | `childrenIds`                         | --                   | Enumerate environment override files under a dir     |
 | `ancestors`                           | --                   | Trace the full config inheritance chain              |
-| `nodesByType`                         | --                   | Find all environment override files                  |
+| `nodesByKind`                         | --                   | Find all environment override files                  |
 
 ## Tests
 

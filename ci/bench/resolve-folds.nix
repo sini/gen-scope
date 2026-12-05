@@ -142,7 +142,7 @@ let
       name = "c${toString i}";
       value = {
         id = "c${toString i}";
-        type = null;
+        kind = null;
         parent = "root";
         decls.supp = [ "c${toString i}" ];
       };
@@ -152,7 +152,7 @@ let
     nodes = kids // {
       root = {
         id = "root";
-        type = null;
+        kind = null;
         parent = null;
         decls = { };
       };
@@ -167,7 +167,7 @@ let
       name = "n${toString i}";
       value = {
         id = "n${toString i}";
-        type = null;
+        kind = null;
         parent = if i + 1 < n then "n${toString (i + 1)}" else null;
         decls.supp = [ "n${toString i}" ];
       };

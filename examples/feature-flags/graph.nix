@@ -22,7 +22,7 @@
 let
   # ── THE KIND VOCABULARY, AND THE ONE EXPANSION IN IT ──
   # An ORG expands into a ROLLOUT for beta-enabled orgs. The host kind is no longer something the
-  # builder tests for — it is the kind the declaration hangs on, so `node.type == "org"` stops being
+  # builder tests for — it is the kind the declaration hangs on, so `node.kind == "org"` stops being
   # a condition inside the body and becomes the reason the body runs at all. What is left in the
   # body is the genuine data condition.
   kinds = genScope.mkKinds [
@@ -50,7 +50,7 @@ let
     } "org")
   ];
 
-  roots = genScope.buildRoots {
+  roots = genScope.mkRoots {
     parentGraph = genScope.overlays [
       (genScope.star "global" [
         "org:acme"
@@ -105,7 +105,7 @@ let
       "user:dave" = { };
     };
     kinds = kinds;
-    types = {
+    kindById = {
       global = "global";
       "org:acme" = "org";
       "org:widgets" = "org";

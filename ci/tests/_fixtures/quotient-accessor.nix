@@ -14,11 +14,11 @@
 let
   inherit (genScope) circular;
 
-  roots = genScope.buildRoots {
+  roots = genScope.mkRoots {
     parentGraph = genScope.vertex "node";
     importGraph = genScope.empty;
     decls.node.target = 10;
-    types = { };
+    kindById = { };
   };
   base = {
     children = _self: _id: { };
@@ -139,7 +139,7 @@ in
         inherit (decls) enriched;
       }
       (
-        genScope.buildRoots {
+        genScope.mkRoots {
           parentGraph = genScope.overlays [
             (genScope.edge {
               from = "kid";
@@ -151,7 +151,7 @@ in
             p = { };
             kid = { };
           };
-          types = { };
+          kindById = { };
         }
       );
 }

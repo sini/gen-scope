@@ -15,7 +15,7 @@ let
   inherit (genScope)
     mkKind
     mkKinds
-    buildRoots
+    mkRoots
     childrenIds
     siblings
     descendants
@@ -44,12 +44,12 @@ let
     ];
   scopeOf =
     kinds:
-    buildRoots {
+    mkRoots {
       inherit kinds;
       parentGraph = genScope.empty;
       importGraph = genScope.empty;
       decls.h = { };
-      types.h = "host";
+      kindById.h = "host";
     };
   parseParent = id: if id == "h" then null else "h";
   attrs = {
@@ -90,7 +90,7 @@ let
   # A selected `z:sel` and a spawned `a:sp` on one host.
   mixedScope =
     form:
-    buildRoots {
+    mkRoots {
       kinds = hostWith [ "member" ] { member = _: _: form "a:sp"; };
       parentGraph = genScope.edge {
         from = "z:sel";
@@ -101,7 +101,7 @@ let
         h = { };
         "z:sel" = { };
       };
-      types = {
+      kindById = {
         h = "host";
         "z:sel" = "member";
       };
@@ -116,7 +116,7 @@ let
     ) s;
 
   # The selection channel, list form: two registered children selected against their name order.
-  selScope = buildRoots {
+  selScope = mkRoots {
     kinds = mkKinds [
       (mkKind { } "member")
       (mkKind { } "host")
@@ -137,7 +137,7 @@ let
       "s:a" = { };
       "s:b" = { };
     };
-    types = {
+    kindById = {
       h = "host";
       "s:a" = "member";
       "s:b" = "member";
@@ -187,12 +187,12 @@ let
       nta.sub = _: id: if id == "r" then { g.k1 = [ ]; } else { };
     } "host")
   ];
-  ntaScope = buildRoots {
+  ntaScope = mkRoots {
     kinds = ntaKinds;
     parentGraph = genScope.vertex "r";
     importGraph = genScope.empty;
     decls.r = { };
-    types.r = "host";
+    kindById.r = "host";
   };
   ntaAttrs = {
     children = _: _: { };

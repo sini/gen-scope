@@ -135,11 +135,11 @@ let
                 );
           }
           (
-            genScope.buildRoots {
+            genScope.mkRoots {
               parentGraph = genScope.vertex serverName;
               importGraph = genScope.empty;
               decls.${serverName} = { };
-              types = { };
+              kindById = { };
             }
           )
         ).getRepresentative

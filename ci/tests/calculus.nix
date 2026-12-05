@@ -1,6 +1,6 @@
 # THE ONE RESOLUTION CALCULUS (`lib/calculus.nix`, den-hoag-gayc U1b, U1c, U1d) — the gating cells.
 #
-# Every fixture is an EVALUATED scope: a node set lifted by `buildRoots`, each letter `l` read from
+# Every fixture is an EVALUATED scope: a node set lifted by `mkRoots`, each letter `l` read from
 # an `edges-l` attribute, `imports` from the import relation, `parent` from the node record, and the
 # boundary-mark floor from `marks`. The mode-law cells are the design's cycle-law fixtures
 # (reports/den-hoag-gayc-cycle-law-v0, design-gate-v0), whose reference is gen-graph 0db4e737's
@@ -34,7 +34,7 @@ let
       extra ? { },
     }:
     let
-      roots = S.buildRoots {
+      roots = S.mkRoots {
         parentGraph = S.overlays (
           map (
             n:
@@ -702,7 +702,7 @@ let
       inherit id;
       parent = parents.${id} or null;
       decls = { };
-      type = "t";
+      kind = "t";
     });
     nodeOrder = warmNodes;
   };
@@ -856,7 +856,7 @@ let
         marks = _: _: [ ];
       }
       (
-        S.buildRoots {
+        S.mkRoots {
           parentGraph =
             S.overlay
               (S.vertices [
@@ -1197,7 +1197,7 @@ in
           (
             label:
             throws
-              (S.buildRoots {
+              (S.mkRoots {
                 parentGraph = S.vertices [
                   "a"
                   "b"

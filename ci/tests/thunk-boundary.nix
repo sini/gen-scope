@@ -50,7 +50,7 @@ let
 
   scopeWith =
     carrier:
-    genScope.buildRoots {
+    genScope.mkRoots {
       kinds = genScope.mkKinds [ (genScope.mkKind { } "host") ];
       parentGraph = genScope.edge {
         from = "child";
@@ -63,7 +63,7 @@ let
         }
         // carrier;
       };
-      types = {
+      kindById = {
         parent = "host";
         child = "host";
       };

@@ -278,7 +278,7 @@ let
           subtreeOf = "Acquire the node through `self.node <id>`, or read its attribute through `self.get <id> <attr>`, with <id> declared among the node's dependencies; a walk declares the nodes it walks.";
           allNodes = "Enumerate `self.allNodeIds` and acquire each node through `self.node <id>`, declaring the range the traversal ranges over.";
           allNodesWhere = "Enumerate `self.allNodeIds` and acquire each node through `self.node <id>`, declaring the range the traversal ranges over.";
-          nodesOfType = "Enumerate `self.allNodeIds` and acquire each node through `self.node <id>`, declaring the range the traversal ranges over.";
+          nodesOfKind = "Enumerate `self.allNodeIds` and acquire each node through `self.node <id>`, declaring the range the traversal ranges over.";
           facade = "The facade is the evaluation record's published surface for a caller of the evaluation; a body reads through `self.get <id> <attr>`, with <id> declared.";
           structuralAttributes = "It is a field of the evaluation record, read by the caller of the evaluation (`(eval …).<field>`), never by a body; a body reads another node only through `self.get` or `self.node`, with the edge declared.";
           structuralEdges = "It is a field of the evaluation record, read by the caller of the evaluation (`(eval …).<field>`), never by a body; a body reads another node only through `self.get` or `self.node`, with the edge declared.";
@@ -522,7 +522,7 @@ let
         id = n.id or id;
         parent = n.parent or null;
         decls = n.decls or { };
-        type = n.type or null;
+        kind = n.kind or null;
       };
   };
 
@@ -616,7 +616,7 @@ let
   # ── A ONE-LEVEL CHILD CHANNEL'S VALUE: ONE PRODUCER VALUE, TWO PROJECTIONS ──
   # A spawn builder or a `children` body returns a list of `{ name; value; }` (`listToAttrs`' own
   # input shape), whose production order is the list's, or an attribute set keyed by child id,
-  # whose order is its names'. The channel normalizes it once into the record `buildRoots` returns
+  # whose order is its names'. The channel normalizes it once into the record `mkRoots` returns
   # for roots, `{ nodes; nodeOrder; }`: both fields derive from the one value, so they cannot
   # disagree. Normalizing reads names, never values, so the keys-eager, values-lazy strictness
   # `childRecordsOf` states is untouched. A name written twice is two records for one identity and
@@ -695,7 +695,7 @@ let
   # ── THE SPAWN CHANNEL ──
   # This attribute is the one that grows the NODE SET, and it is where the domain half of
   # well-definedness is bought or lost. It used to be a caller-written function returning whatever
-  # records it liked, each carrying whatever `type` string its author wrote — so a spawn minted a
+  # records it liked, each carrying whatever `kind` string its author wrote — so a spawn minted a
   # fresh kind per level as freely as it minted a fresh id, and an expansion that descended nothing
   # was indistinguishable from one that did.
   #
@@ -709,7 +709,7 @@ let
   #
   # WHAT REMAINS FOR THIS BINDING is to make the produced kind the DECLARATION'S rather than the
   # body's: the builder is written under the key naming what it produces, and the kind is stamped
-  # from that key. A builder that writes its own `type` is refused by name, because that field is
+  # from that key. A builder that writes its own `kind` is refused by name, because that field is
   # the firing-time choice the mandate removes — the only way one could still be attempted.
   #
   # ⇒ A NON-DESCENDING OR UNDECLARED SPAWN IS INEXPRESSIBLE rather than detected. Nothing here
@@ -718,14 +718,14 @@ let
   spawnChannel = "derived-children";
 
   # ── A NODE'S KIND, READ THROUGH ONE BINDING THAT FOLLOWS RECORDS ──
-  # A REGISTERED node's kind is the registry entry its `type` names. A SPAWNED node's kind is the
+  # A REGISTERED node's kind is the registry entry its `kind` names. A SPAWNED node's kind is the
   # record its host's kind resolved in `belowKinds` under the spawn key, and an `nta` child's is its
   # host's kind; both are stamped onto the child under `kindField` by the channel that makes it, in
-  # the same act that stamps `type`, so this read is one attribute lookup for every node — O(1),
+  # the same act that stamps `kind`, so this read is one attribute lookup for every node — O(1),
   # with no walk up the parent chain.
   #
   # ★ WHY RECORDS AND NOT NAMES. Looked up by name, a spawned node's kind is whatever the registry
-  # files under its `type`, so a registry that files a different kind there — a `//` merge of two
+  # files under its `kind`, so a registry that files a different kind there — a `//` merge of two
   # registries — re-routes the spawn chain, and a chain re-routed into a cycle diverges uncatchably.
   # Followed as records, every spawn descends a `depth` fixed when the kind was minted, whatever
   # registry value the evaluation started from: the expansion is finite by construction and does
@@ -736,18 +736,18 @@ let
     kinds: nodes: ev: id:
     kindOfNode kinds nodes id (ev.node id);
 
-  # The same read on a record already in hand. `type` is read in place rather than let-bound: the
+  # The same read on a record already in hand. `kind` is read in place rather than let-bound: the
   # read runs once per host, and a binding is an allocation per host.
   kindOfNode =
     kinds: nodes: id: n:
-    if (n.type or null) == null then
+    if (n.kind or null) == null then
       null
     else if !(nodes ? ${id}) then
       n.${kindField}
-    else if kinds.kinds ? ${n.type} then
-      kinds.kinds.${n.type}
+    else if kinds.kinds ? ${n.kind} then
+      kinds.kinds.${n.kind}
     else
-      throw "gen-scope: node '${id}' carries kind '${toString n.type}', which the supplied registry does not carry. A node's kind is a name in a registered vocabulary — register it with `mkKinds`, or build the scope through `buildRoots`, which refuses an unregistered kind at the door.";
+      throw "gen-scope: node '${id}' carries kind '${toString n.kind}', which the supplied registry does not carry. A node's kind is a name in a registered vocabulary — register it with `mkKinds`, or build the scope through `mkRoots`, which refuses an unregistered kind at the door.";
 
   # ── THE SELECTION CHANNEL ──
   # `children` names WHICH of the scope's nodes stand below this one. It does not make them. A
@@ -767,7 +767,7 @@ let
   # construction, with no second check and no cost to same-kind containment.
   #
   # THE MEMBERSHIP AUTHORITY IS THE SCOPE'S OWN NODE SET, and it is the only one that is
-  # well-founded. `buildRoots` closes that set before evaluation begins — every vertex of every
+  # well-founded. `mkRoots` closes that set before evaluation begins — every vertex of every
   # contribution becomes a node — so the selection shape `filterAttrs (_: n: n.parent == id) roots`
   # yields a SUBSET of it by construction and passes without an author doing anything. The spawned
   # set is deliberately NOT an authority: it is what the walk through this binding produces, so
@@ -800,9 +800,9 @@ let
       # A node of NO kind spawns nothing, and that is the honest reading rather than a hole: an
       # expansion descends a rank, and a node outside the kind vocabulary has no rank to descend
       # from. A registered node carrying a kind the registry does not know is refused by name in
-      # `kindOf`, for a hand-built scope record and a `buildRoots` one alike.
+      # `kindOf`, for a hand-built scope record and a `mkRoots` one alike.
       host = kindOf kinds nodes ev id;
-      hostKind = (ev.node id).type or null;
+      hostKind = (ev.node id).kind or null;
       spawns = if host == null then { } else host.spawns;
       stamped =
         produced:
@@ -834,7 +834,7 @@ let
           # The kind's value (`kindValue`, den-hoag-l0y) is stamped only when the kind declares one,
           # decided here and never per child.
           stamp = {
-            type = produced;
+            kind = produced;
             parent = id;
             ${kindField} = producedKind;
           }
@@ -859,12 +859,12 @@ let
             // {
               nodes = builtins.mapAttrs (
                 childId: record:
-                if record ? type then
-                  throw "gen-scope: kind '${hostKind}' spawns '${produced}' and its builder returned a child '${childId}' carrying its own `type`. A spawn does not choose its child's kind: the kind is the key the builder was declared under, and the substrate stamps it from there — a kind chosen while the spawn fires is one nothing can have checked descends. Drop the field."
+                if record ? kind then
+                  throw "gen-scope: kind '${hostKind}' spawns '${produced}' and its builder returned a child '${childId}' carrying its own `kind`. A spawn does not choose its child's kind: the kind is the key the builder was declared under, and the substrate stamps it from there — a kind chosen while the spawn fires is one nothing can have checked descends. Drop the field."
                 else if record ? kindValue then
-                  throw "gen-scope: kind '${hostKind}' spawns '${produced}' and its builder returned a child '${childId}' carrying its own `kindValue`. A spawn does not choose its child's kind value any more than its kind: the value is the one the produced kind declares (`mkKind { kindValue = …; }`), stamped by the substrate with its `type` — a value chosen while the spawn fires is one no kind declared. Drop the field."
+                  throw "gen-scope: kind '${hostKind}' spawns '${produced}' and its builder returned a child '${childId}' carrying its own `kindValue`. A spawn does not choose its child's kind value any more than its kind: the value is the one the produced kind declares (`mkKind { kindValue = …; }`), stamped by the substrate with its `kind` — a value chosen while the spawn fires is one no kind declared. Drop the field."
                 else if (record.parent or id) != id then
-                  throw "gen-scope: kind '${hostKind}' spawns '${produced}' and its builder returned a child '${childId}' whose `parent` is '${toString record.parent}' rather than its host '${id}'. A spawn descends one level of the registered kind order, so the host IS the parent: the substrate stamps the edge from the host id in the same act that stamps `type` from the declaration key, and a builder asserting a different containment is asserting an edge the registry never checked. Drop the field."
+                  throw "gen-scope: kind '${hostKind}' spawns '${produced}' and its builder returned a child '${childId}' whose `parent` is '${toString record.parent}' rather than its host '${id}'. A spawn descends one level of the registered kind order, so the host IS the parent: the substrate stamps the edge from the host id in the same act that stamps `kind` from the declaration key, and a builder asserting a different containment is asserting an edge the registry never checked. Drop the field."
                 # The key IS the identity: collisions are settled on `raw`'s keys, and the evaluator
                 # reads `id` off the record, so a second copy that disagrees is an identity nothing
                 # checked. Stamped from the key like `parent` from the host.
@@ -913,7 +913,7 @@ let
   # evaluated attribute of the host whose value is a list of definitions) and a non-empty path `at`
   # of attribute names and list indices inside it. The substrate reads the addressed sub-value; a
   # builder can only point into its host's definitions, so a constant-seed builder is inexpressible.
-  # The child record is STAMPED: `{ id; parent = host; type = <host's kind>; decls.seed = [ {
+  # The child record is STAMPED: `{ id; parent = host; kind = <host's kind>; decls.seed = [ {
   # address; value; } … ]; }` — `decls` stays an attribute set as every node's does, and each seed
   # element keeps its address beside its value, so the definition it came from stays reachable from
   # the host. The identifier is minted from (host, NTA name, group, key), never from the seed.
@@ -1112,12 +1112,12 @@ let
     in
     declared: ev: id:
     let
-      # The host is resolved ONCE and its kind and `type` are read off that one record: a reader
+      # The host is resolved ONCE and its kind and `kind` field are read off that one record: a reader
       # that resolves by identifier pays a resolution per call, and two per level compound into
       # 2^depth down a nested chain.
       hostNode = ev.node id;
       host = kindOfNode kinds nodes id hostNode;
-      hostKind = hostNode.type or null;
+      hostKind = hostNode.kind or null;
       # The host attributes a seed may address, each demanded once per host: every element of every
       # child's seed reads one, and a demand per element re-ran `get`'s checks per child.
       hostAttr = builtins.mapAttrs (a: _: ev.get id a) declared;
@@ -1151,7 +1151,7 @@ let
           builtins.mapAttrs (key: seed: {
             id = "${ntaIdPrefix}${toString (builtins.stringLength id)}:${id}${toString (builtins.stringLength name)}:${name}${toString (builtins.stringLength group)}:${group}${toString (builtins.stringLength key)}:${key}";
             parent = id;
-            type = hostKind;
+            kind = hostKind;
             ${kindField} = host;
             decls.seed = seedOf hostAttr hostKind id name group key seed;
           }) members
@@ -1159,7 +1159,7 @@ let
           builtins.mapAttrs (key: seed: {
             id = "${ntaIdPrefix}${toString (builtins.stringLength id)}:${id}${toString (builtins.stringLength name)}:${name}${toString (builtins.stringLength group)}:${group}${toString (builtins.stringLength key)}:${key}";
             parent = id;
-            type = hostKind;
+            kind = hostKind;
             ${kindField} = host;
             inherit (host) kindValue;
             decls.seed = seedOf hostAttr hostKind id name group key seed;
@@ -1377,7 +1377,7 @@ let
                   subtreeOf = null;
                   allNodes = null;
                   allNodesWhere = null;
-                  nodesOfType = null;
+                  nodesOfKind = null;
                   facade = null;
                   structuralAttributes = null;
                   structuralEdges = null;
@@ -2575,7 +2575,7 @@ let
             #    producer wrote (`childSetOf`: a list's order, or an attribute set's names in
             #    bytewise codepoint order, `[ "1" "A" "_b" "a" "z" ]`), and `_walkFrom` descends
             #    `childRecordsOf`'s `nodeOrder`. ROOTS follow `checked.nodeOrder`, the
-            #    declaration-ordered vertex list `buildRoots` returns beside the node set
+            #    declaration-ordered vertex list `mkRoots` returns beside the node set
             #    (`lib/graph.nix` carries vertices as a LIST, and `lib/build-nodes.nix` keeps that
             #    order rather than leaving it to be `attrNames`' residue), so a flat scope answers
             #    exactly as it was written and so does a builder that returns a list.
@@ -2589,7 +2589,7 @@ let
             #
             # Repeats are dropped FIRST-OCCURRENCE-WINS, the same rule `listToAttrs` applies to
             # `allNodes`, so `allNodeIds` is exactly `attrNames allNodes` as a set. A node
-            # reached both as a root and as another root's child is common (`buildRoots` makes
+            # reached both as a root and as another root's child is common (`mkRoots` makes
             # every vertex a root), so the walk really does repeat. The dedup is index-based —
             # one `listToAttrs` recording first positions, one pass reading them back — because
             # a fold carrying a `seen` attrset copies that attrset per node (quadratic) and
@@ -2627,10 +2627,10 @@ let
             # O(subtree size). Does not touch nodes outside the subtree.
             subtreeOf = rootId: byKey (self._walkFrom rootId);
 
-            # Type-targeted materialization: all nodes of a given type.
-            # Walks full tree but only includes matching types.
-            # O(n) walk, result size = nodes of that type.
-            nodesOfType = type: self.allNodesWhere (node: node.type == type);
+            # Kind-targeted materialization: all nodes of a given kind.
+            # Walks full tree but only includes matching kinds.
+            # O(n) walk, result size = nodes of that kind.
+            nodesOfKind = kind: self.allNodesWhere (node: node.kind == kind);
 
             # --- The plane interface ---
 

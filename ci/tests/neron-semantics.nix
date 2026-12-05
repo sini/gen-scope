@@ -4,7 +4,7 @@
 { lib, genScope, ... }:
 let
   # Helper: build the scope record from the constructor
-  mkRoots = args: genScope.buildRoots args;
+  mkRoots = args: genScope.mkRoots args;
 
   # Attributes that wire __edges.I as computed imports, and state no boundary mark (the calculus
   # reads `marks` in every resolution; `[ ]` is the declaration of none).

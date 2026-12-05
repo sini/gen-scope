@@ -4,7 +4,7 @@
     test-empty = {
       expr = genScope.empty;
       expected = {
-        vertices = [ ];
+        nodes = [ ];
         edges = [ ];
       };
     };
@@ -12,7 +12,7 @@
     test-vertex = {
       expr = genScope.vertex "a";
       expected = {
-        vertices = [ "a" ];
+        nodes = [ "a" ];
         edges = [ ];
       };
     };
@@ -23,7 +23,7 @@
         to = "b";
       };
       expected = {
-        vertices = [
+        nodes = [
           "a"
           "b"
         ];
@@ -37,7 +37,7 @@
     };
 
     test-overlay-vertices = {
-      expr = (genScope.overlay (genScope.vertex "a") (genScope.vertex "b")).vertices;
+      expr = (genScope.overlay (genScope.vertex "a") (genScope.vertex "b")).nodes;
       expected = [
         "a"
         "b"
@@ -110,7 +110,7 @@
           "x"
           "y"
           "z"
-        ]).vertices;
+        ]).nodes;
       expected = [
         "x"
         "y"
@@ -140,7 +140,7 @@
     test-path-single = {
       expr = genScope.path [ "a" ];
       expected = {
-        vertices = [ "a" ];
+        nodes = [ "a" ];
         edges = [ ];
       };
     };
@@ -148,7 +148,7 @@
     test-path-empty = {
       expr = genScope.path [ ];
       expected = {
-        vertices = [ ];
+        nodes = [ ];
         edges = [ ];
       };
     };
@@ -203,7 +203,7 @@
         }
       );
       expected = {
-        vertices = [
+        nodes = [
           "a-mapped"
           "b-mapped"
         ];
@@ -225,7 +225,7 @@
         ]
       );
       expected = {
-        vertices = [
+        nodes = [
           "a"
           "c"
         ];
@@ -255,7 +255,7 @@
           (genScope.vertex "a")
           (genScope.vertex "b")
           (genScope.vertex "c")
-        ]).vertices;
+        ]).nodes;
       expected = [
         "a"
         "b"
@@ -280,7 +280,7 @@
         "c"
       ];
       expected = {
-        vertices = [
+        nodes = [
           "a"
           "b"
           "c"
@@ -307,7 +307,7 @@
     test-clique-empty = {
       expr = genScope.clique [ ];
       expected = {
-        vertices = [ ];
+        nodes = [ ];
         edges = [ ];
       };
     };
@@ -361,7 +361,7 @@
         ]
       );
       expected = {
-        vertices = [
+        nodes = [
           "a"
           "c"
         ];

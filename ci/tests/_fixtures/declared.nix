@@ -8,7 +8,7 @@
 # one while both suites stayed green.
 #
 # THE MEMBERSHIP AUTHORITY IS THE SCOPE'S OWN NODE MAP, so these fixtures go THROUGH the
-# constructor's registration check rather than around it — a target no `buildRoots` call declared is
+# constructor's registration check rather than around it — a target no `mkRoots` call declared is
 # refused at construction here exactly as it would be in a consumer. A fixture declaring an edge to
 # a SPAWNED node cannot use this helper and should not: such a node is absent from the registration
 # set by definition, and `mkSpawnedNodeRef` is its route (`_fixtures/circular-nta.nix`).

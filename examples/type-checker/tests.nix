@@ -66,10 +66,10 @@
 
   pair-exists = result.allNodes ? "Pair<Num,String>";
   pair-fields = (result.node "Pair<Num,String>").decls;
-  pair-type = (result.node "Pair<Num,String>").type;
+  pair-type = (result.node "Pair<Num,String>").kind;
 
   all-records = builtins.sort builtins.lessThan (
-    builtins.attrNames (genScope.nodesByType result "record")
+    builtins.attrNames (genScope.nodesByKind result "record")
   );
 
   # --- Custom edge labels ----------------------------------------

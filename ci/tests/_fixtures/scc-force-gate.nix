@@ -29,7 +29,7 @@ let
   };
   inherit (genScope) circular;
 
-  scope = genScope.buildRoots {
+  scope = genScope.mkRoots {
     parentGraph = genScope.vertices [
       "drv"
       "dsc"
@@ -41,7 +41,7 @@ let
       dsc = { };
       tgt = { };
     };
-    types = { };
+    kindById = { };
   };
 
   run =

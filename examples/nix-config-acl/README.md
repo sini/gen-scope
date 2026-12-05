@@ -77,7 +77,7 @@ system ∩ gates    = [] → enable = false
 | Parameterized attribute, hand-written | --                      | Per-user resolution on a per-host basis              |
 | `shadow`                              | Neron 2015 §5           | Merging effective gate lists                         |
 | `collect` with scope filter           | --                      | Partition groups by scope (kanidm/unix/system)       |
-| `nodesByType`                         | --                      | Query all users, hosts, environments, groups         |
+| `nodesByKind`                         | --                      | Query all users, hosts, environments, groups         |
 | Parent edges                          | Neron 2015 §2.3         | Host-environment-root hierarchy                      |
 | `ancestors` / `childrenIds`           | --                      | Host ancestry, environment children                  |
 

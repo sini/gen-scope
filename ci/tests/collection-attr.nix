@@ -3,7 +3,7 @@ let
   inherit (genScope) collectionAttr collectImports;
 
   # Tree: root → {a, b}; a imports b
-  roots = genScope.buildRoots {
+  roots = genScope.mkRoots {
     parentGraph = genScope.overlays [
       (genScope.edge {
         from = "a";
@@ -29,7 +29,7 @@ let
         tags = [ "b-tag" ];
       };
     };
-    types = { };
+    kindById = { };
   };
 
   result =

@@ -19,7 +19,7 @@
 { genScope, genGraph, ... }:
 let
   inherit (genScope)
-    buildRoots
+    mkRoots
     circular
     eval
     foldEquations
@@ -28,7 +28,7 @@ let
 
   # Two peers under one root: `a` and `b` are siblings, so an acquisition between them crosses an
   # edge that no structural containment supplies and that only a declaration can license.
-  scope = buildRoots {
+  scope = mkRoots {
     parentGraph = genScope.overlays [
       (genScope.edge {
         from = "a";
@@ -44,7 +44,7 @@ let
       a.v = 1;
       b.v = 2;
     };
-    types = { };
+    kindById = { };
   };
 
   peerOf = id: if id == "a" then "b" else "a";

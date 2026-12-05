@@ -5,7 +5,7 @@ let
   flatKinds = names: genScope.mkKinds (map (name: genScope.mkKind { } name) names);
 
   # Minimal graph: two roots, a and b
-  roots = genScope.buildRoots {
+  roots = genScope.mkRoots {
     kinds = flatKinds [
       "host"
       "user"
@@ -24,7 +24,7 @@ let
         x = 10;
       };
     };
-    types = {
+    kindById = {
       parent = "host";
       child = "user";
     };
@@ -54,7 +54,7 @@ let
       roots;
 
   # Single root, no children
-  singleRoots = genScope.buildRoots {
+  singleRoots = genScope.mkRoots {
     kinds = flatKinds [ "host" ];
     parentGraph = genScope.vertex "solo";
     importGraph = genScope.empty;
@@ -63,7 +63,7 @@ let
         val = 42;
       };
     };
-    types = {
+    kindById = {
       solo = "host";
     };
   };
@@ -80,7 +80,7 @@ let
   # honestly answers `{ }`. Evaluated under a declared `children` and under none, they give the
   # pair the cells below assert: only the UNDECLARED arm may refuse, and the flat graph — the one
   # whose materialization the undeclared arm used to imitate — must keep answering.
-  chainScope = genScope.buildRoots {
+  chainScope = genScope.mkRoots {
     parentGraph = genScope.overlays [
       (genScope.edge {
         from = "a";
@@ -97,7 +97,7 @@ let
       c = { };
     };
   };
-  flatScope = genScope.buildRoots {
+  flatScope = genScope.mkRoots {
     parentGraph = genScope.overlays [
       (genScope.vertex "root")
       (genScope.vertex "a")
@@ -134,7 +134,7 @@ in
     };
 
     test-node-type = {
-      expr = (result.node "parent").type;
+      expr = (result.node "parent").kind;
       expected = "host";
     };
 
@@ -184,7 +184,7 @@ in
     # `allNodeIds` is `allNodes`' key set in MATERIALIZATION order. Here the walk reaches
     # `child` twice — once as a root in its own right, once by descending from `parent` —
     # and the repeat is dropped first-occurrence-wins, the same rule `listToAttrs` applies
-    # when it builds `allNodes`. `buildRoots` makes every vertex a root, so this repeat is
+    # when it builds `allNodes`. `mkRoots` makes every vertex a root, so this repeat is
     # the ordinary case rather than a contrived one.
     test-allNodeIds-dedups-repeat-visit = {
       expr = result.allNodeIds;
@@ -282,25 +282,25 @@ in
           roots = {
             "env:prod" = {
               id = "env:prod";
-              type = "env";
+              kind = "env";
               parent = null;
               decls = { };
             };
             "env:dev" = {
               id = "env:dev";
-              type = "env";
+              kind = "env";
               parent = null;
               decls = { };
             };
             "host:web@env:prod" = {
               id = "host:web@env:prod";
-              type = "host";
+              kind = "host";
               parent = "env:prod";
               decls = { };
             };
             "host:dev-1@env:dev" = {
               id = "host:dev-1@env:dev";
-              type = "host";
+              kind = "host";
               parent = "env:dev";
               decls = { };
             };
@@ -321,25 +321,25 @@ in
       ];
     };
 
-    test-nodesOfType = {
+    test-nodesOfKind = {
       expr =
         let
           roots = {
             "env:prod" = {
               id = "env:prod";
-              type = "env";
+              kind = "env";
               parent = null;
               decls = { };
             };
             "host:web@env:prod" = {
               id = "host:web@env:prod";
-              type = "host";
+              kind = "host";
               parent = "env:prod";
               decls = { };
             };
             "host:db@env:prod" = {
               id = "host:db@env:prod";
-              type = "host";
+              kind = "host";
               parent = "env:prod";
               decls = { };
             };
@@ -353,7 +353,7 @@ in
             nodeOrder = builtins.attrNames roots;
           };
         in
-        builtins.sort builtins.lessThan (builtins.attrNames (result.nodesOfType "host"));
+        builtins.sort builtins.lessThan (builtins.attrNames (result.nodesOfKind "host"));
       expected = [
         "host:db@env:prod"
         "host:web@env:prod"
@@ -366,7 +366,7 @@ in
           roots = {
             "env:prod" = {
               id = "env:prod";
-              type = "env";
+              kind = "env";
               parent = null;
               decls = {
                 secure = true;
@@ -374,7 +374,7 @@ in
             };
             "env:dev" = {
               id = "env:dev";
-              type = "env";
+              kind = "env";
               parent = null;
               decls = {
                 secure = false;
@@ -382,7 +382,7 @@ in
             };
             "host:web@env:prod" = {
               id = "host:web@env:prod";
-              type = "host";
+              kind = "host";
               parent = "env:prod";
               decls = {
                 secure = true;
@@ -390,7 +390,7 @@ in
             };
             "host:dev-1@env:dev" = {
               id = "host:dev-1@env:dev";
-              type = "host";
+              kind = "host";
               parent = "env:dev";
               decls = {
                 secure = false;
@@ -428,7 +428,7 @@ in
         let
           nodes = lib.mapAttrs (id: d: {
             inherit id;
-            type = "t";
+            kind = "t";
             parent = null;
             decls = d;
           }) decls;
@@ -446,7 +446,7 @@ in
         let
           nodes = lib.mapAttrs (id: p: {
             inherit id;
-            type = "t";
+            kind = "t";
             parent = p;
             decls = { };
           }) parents;
@@ -684,7 +684,7 @@ in
             pRoots = {
               nodes.p = {
                 id = "p";
-                type = "host";
+                kind = "host";
                 parent = null;
                 decls = { };
               };

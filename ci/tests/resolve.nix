@@ -19,7 +19,7 @@ let
       id,
     }:
     let
-      roots = genScope.buildRoots { inherit parentGraph decls; };
+      roots = genScope.mkRoots { inherit parentGraph decls; };
       result =
         genScope.eval
           {
@@ -46,7 +46,7 @@ let
       order ? genScope.neron.order,
     }:
     let
-      roots = genScope.buildRoots {
+      roots = genScope.mkRoots {
         parentGraph = genScope.overlays [
           (genScope.edge {
             from = "c";
@@ -213,7 +213,7 @@ in
 
     test-inherit-walks-parent =
       let
-        roots = genScope.buildRoots {
+        roots = genScope.mkRoots {
           parentGraph = genScope.edge {
             from = "child";
             to = "parent";
@@ -225,7 +225,7 @@ in
             };
             child = { };
           };
-          types = { };
+          kindById = { };
         };
         result =
           genScope.eval
@@ -247,7 +247,7 @@ in
 
     test-inherit-stops-at-first =
       let
-        roots = genScope.buildRoots {
+        roots = genScope.mkRoots {
           parentGraph = genScope.overlays [
             (genScope.edge {
               from = "c";
@@ -268,7 +268,7 @@ in
             };
             c = { };
           };
-          types = { };
+          kindById = { };
         };
         result =
           genScope.eval
@@ -290,7 +290,7 @@ in
 
     test-inheritAll-accumulates =
       let
-        roots = genScope.buildRoots {
+        roots = genScope.mkRoots {
           parentGraph = genScope.overlays [
             (genScope.edge {
               from = "c";
@@ -313,7 +313,7 @@ in
               tags = [ "leaf" ];
             };
           };
-          types = { };
+          kindById = { };
         };
         result =
           genScope.eval

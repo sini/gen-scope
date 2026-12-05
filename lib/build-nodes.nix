@@ -1,6 +1,6 @@
 # Scope graph construction: produces the node set AND the declared vertex order.
 #
-# Output shape: { nodes = { id = { id, type, parent, decls }; }; nodeOrder = [ id … ]; }
+# Output shape: { nodes = { id = { id, kind, parent, decls }; }; nodeOrder = [ id … ]; }
 # No pre-indexed edges — relationships are computed via attributes.
 # Edge declarations stored in decls.__edges for consumers to use in attribute definitions.
 #
@@ -79,40 +79,40 @@ let
     }
   ];
 
-  nonEmpty = g: g.vertices != [ ] || g.edges != [ ];
+  nonEmpty = g: g.nodes != [ ] || g.edges != [ ];
 
   # ── NODE KINDS REGISTER ──
-  # `type` used to be `types.${id} or null` and nothing else: a per-id, free-form string with no
-  # registry behind it and no validation in front of it. Any spelling was a kind, an id absent from
-  # `types` was a node of no kind at all, and a node minted during evaluation carried whatever its
+  # A node's `kind` used to be `kindById.${id} or null` and nothing else: a per-id, free-form string
+  # with no registry behind it and no validation in front of it. Any spelling was a kind, an id
+  # absent from `kindById` was a node of no kind at all, and a node minted during evaluation carried whatever its
   # producer wrote — so the kind set grew as freely as the node set, and neither growth was
   # observable from anywhere. A well-founded order over kinds cannot live on a set like that: an
   # order needs a domain, and this one had none.
   #
   # So a caller that declares kinds declares them AGAINST A REGISTRY, and an unregistered name is
   # refused BY NAME. The formal is sentinel-guarded rather than required, and the rule underneath it
-  # is total in both directions: declaring a `type` with no registry is refused just as an
+  # is total in both directions: declaring a `kind` with no registry is refused just as an
   # unregistered spelling is. It is the absent-declaration case that the free-form version got
   # wrong, and defaulting it to "anything goes" is the same defect wearing a default.
   #
-  # A caller declaring NO types is unaffected and pays nothing — there is no kind to be unregistered,
+  # A caller declaring NO kinds is unaffected and pays nothing — there is no kind to be unregistered,
   # and the kind order over an empty vocabulary is trivially well founded. What such a caller cannot
   # do is spawn, because an expansion descends a rank and a node with no kind has none.
   unregisteredKinds =
-    kinds: types:
+    kinds: kindById:
     let
-      declared = prelude.filter (t: t != null) (builtins.attrValues types);
+      declared = prelude.filter (t: t != null) (builtins.attrValues kindById);
       registered = builtins.attrNames (kinds.kinds or { });
     in
     prelude.unique (prelude.filter (t: !(builtins.elem t registered)) declared);
 
-  buildRoots =
+  mkRoots =
     {
       parentGraph ? graph.empty,
       importGraph ? graph.empty,
       edgeGraphs ? [ ],
       decls ? { },
-      types ? { },
+      kindById ? { },
       kinds ? null,
       strict ? true,
     }:
@@ -121,14 +121,14 @@ let
       # aborts uncatchably on `{ ${ctxId} = …; }`. Every id-keyed table below is keyed by the id's
       # context-free TEXT (`toKey`), while `node.id`, `parent` and the edge targets keep the id as
       # the caller wrote it, so the answer carries its context (den-hoag-di165).
-      toKey = key.attrKey "buildRoots";
+      toKey = key.attrKey "mkRoots";
 
       reservedOffenders = prelude.filter (
         r: prelude.any (c: c.label == r.label) edgeGraphs
       ) reservedLabels;
 
-      declaredTypes = prelude.filter (t: t != null) (builtins.attrValues types);
-      unregistered = if kinds == null then [ ] else unregisteredKinds kinds types;
+      declaredKinds = prelude.filter (t: t != null) (builtins.attrValues kindById);
+      unregistered = if kinds == null then [ ] else unregisteredKinds kinds kindById;
 
       # A label names a DIMENSION, not a node, so two contributions claiming one label is a genuine
       # collision with no order semantics to resolve it. The list form makes that expressible where
@@ -154,25 +154,25 @@ let
       # hand-built record, which this library's own suite uses and the published surface permits.
       #
       # ★ `null` PASSES AND SO DOES AN ABSENT `kinds`. The formal's own default is `null`, and
-      # `gen-link` calls `buildRoots { importGraph; decls; }` with no registry at all — reading this
+      # `gen-link` calls `mkRoots { importGraph; decls; }` with no registry at all — reading this
       # arm as "require a registry" breaks every kindless caller, which is most of them.
       registryDefect = if kinds == null then null else kindSetDefect kinds;
 
       contributions =
         if registryDefect != null then
-          throw "gen-scope.buildRoots: `scope.kinds` must be a kind registry, whose `kinds` maps each name to the kind `mkKinds` minted under it; ${registryDefect}. Mint the kinds with `mkKinds` over their declarations and pass the result."
-        else if kinds == null && declaredTypes != [ ] then
-          throw "gen-scope.buildRoots: `types` declares kind(s) ${builtins.toJSON (prelude.unique declaredTypes)} but no `kinds` registry was supplied. A kind is a name in a registered vocabulary, not a free string: without the registry there is no order for the kinds to be ranked in, so nothing can say that an expansion descends and every spelling is its own kind. Register them with `mkKinds` and pass the result as `kinds`, or declare no types."
+          throw "gen-scope.mkRoots: `scope.kinds` must be a kind registry, whose `kinds` maps each name to the kind `mkKinds` minted under it; ${registryDefect}. Mint the kinds with `mkKinds` over their declarations and pass the result."
+        else if kinds == null && declaredKinds != [ ] then
+          throw "gen-scope.mkRoots: `kindById` declares kind(s) ${builtins.toJSON (prelude.unique declaredKinds)} but no `kinds` registry was supplied. A kind is a name in a registered vocabulary, not a free string: without the registry there is no order for the kinds to be ranked in, so nothing can say that an expansion descends and every spelling is its own kind. Register them with `mkKinds` and pass the result as `kinds`, or declare no kinds."
         else if unregistered != [ ] then
-          throw "gen-scope.buildRoots: `types` declares kind(s) ${builtins.toJSON unregistered} that the supplied `kinds` registry does not carry. An unregistered kind has no rank, so nothing can decide whether an expansion into or out of it descends — register the kind, or use one that is registered."
+          throw "gen-scope.mkRoots: `kindById` declares kind(s) ${builtins.toJSON unregistered} that the supplied `kinds` registry does not carry. An unregistered kind has no rank, so nothing can decide whether an expansion into or out of it descends — register the kind, or use one that is registered."
         else if reservedOffenders != [ ] then
-          throw "gen-scope.buildRoots: `edgeGraphs` carries reserved label(s) ${
+          throw "gen-scope.mkRoots: `edgeGraphs` carries reserved label(s) ${
             builtins.toJSON (map (r: r.label) reservedOffenders)
           }: ${
             prelude.concatMapStringsSep "; " (r: "'${r.label}' is ${r.relation}") reservedOffenders
           }. A reserved label is this library's own name for a relation it privileges, and `edgeGraphs` does not extend to it — supply those edges as the argument named, or relabel them."
         else if duplicateLabels != [ ] then
-          throw "gen-scope.buildRoots: `edgeGraphs` claims label(s) ${builtins.toJSON duplicateLabels} more than once. A label names a dimension, not a node, so two contributions under one label is a collision with no order semantics to resolve it — merge them with `overlay` before contributing, or give each its own label."
+          throw "gen-scope.mkRoots: `edgeGraphs` claims label(s) ${builtins.toJSON duplicateLabels} more than once. A label names a dimension, not a node, so two contributions under one label is a collision with no order semantics to resolve it — merge them with `overlay` before contributing, or give each its own label."
         else
           # `P` and `I` become contributions IFF their graph is non-empty. Including them
           # unconditionally would emit `decls.__edges.I = [ ]` on every node of every import-free
@@ -191,14 +191,14 @@ let
       # Segments, each ordered by something written down. `parentGraph` and `importGraph` lead
       # because they are the two relations this constructor privileges by name, and their position
       # is THIS SIGNATURE's declaration, fixed for every caller rather than an enumeration artefact.
-      # `decls` and `types` are attrset formals, so a vertex known only from their keys has no
+      # `decls` and `kindById` are attrset formals, so a vertex known only from their keys has no
       # declared position anywhere: it takes the codepoint TAIL, which is stated rather than left to
       # be whatever `attrNames` happened to return. No sort is introduced — the tail is already in
       # `attrNames` order and the leading segments preserve.
       declaredSequence =
-        prelude.concatMap (c: c.graph.vertices) contributions
+        prelude.concatMap (c: c.graph.nodes) contributions
         ++ builtins.attrNames decls
-        ++ builtins.attrNames types;
+        ++ builtins.attrNames kindById;
 
       # First-occurrence dedup, INDEX-BASED: one `listToAttrs` recording first positions, one pass
       # reading them back. A fold carrying a `seen` attrset copies that attrset per element and is
@@ -269,7 +269,7 @@ let
           id: k: {
             inherit id;
             # Checked above against the registry, so this is a lookup rather than an admission.
-            type = types.${k} or null;
+            kind = kindById.${k} or null;
             parent = parentIndex.${k} or null;
             decls = (decls.${k} or { }) // {
               # Store edge declarations for consumers to build computed attributes from
@@ -279,8 +279,9 @@ let
         else
           id: k: {
             inherit id;
-            type = types.${k} or null;
-            kindValue = if (types.${k} or null) == null then null else kinds.kinds.${types.${k}}.kindValue;
+            kind = kindById.${k} or null;
+            kindValue =
+              if (kindById.${k} or null) == null then null else kinds.kinds.${kindById.${k}}.kindValue;
             parent = parentIndex.${k} or null;
             decls = (decls.${k} or { }) // {
               __edges = prelude.mapAttrs (_label: idx: idx.${k} or [ ]) edgeIndex;
@@ -312,11 +313,11 @@ let
   # `parentIndex`'s own throw above recommends minting a distinct `@`-suffixed id per parent when one
   # root is conceptually attached under N>1 parents, but ships neither direction of that convention.
   # These two pure functions ship it, as an opt-in the CALLER applies before building `parentGraph` —
-  # `buildRoots` itself is untouched, because a pre-multiplied id already resolves correctly today
+  # `mkRoots` itself is untouched, because a pre-multiplied id already resolves correctly today
   # (each minted id carries exactly one `P` edge, so the partial-function constraint is never
   # violated in the first place). Co-located here because the recommending error string lives here;
   # each reaches the top-level surface through its name in `lib/default.nix`'s `inherit
-  # (modules.buildRoots)` clause, which the suite holds equal to this module's exports.
+  # (modules.mkRoots)` clause, which the suite holds equal to this module's exports.
   #
   # Neither function calls `hashIdentity` or reaches `mint.nix`: an `@`-suffixed id is an
   # IDENTIFIER (ADR-0016 ruling 5's "taken by declaration"), never routed through the one minting
@@ -330,7 +331,7 @@ let
     else if !(builtins.isString parent) then
       throw "gen-scope: mintAttachmentId: parent must be a string, got ${builtins.typeOf parent}"
     else if builtins.match ".*@.*" bareId != null then
-      throw "gen-scope: mintAttachmentId: bareId '${bareId}' contains '@', reserved to separate a multiply-attached id from its parent (Neron §2.2, buildRoots' own throw). Choose a bareId with no '@'."
+      throw "gen-scope: mintAttachmentId: bareId '${bareId}' contains '@', reserved to separate a multiply-attached id from its parent (Neron §2.2, mkRoots' own throw). Choose a bareId with no '@'."
     else if builtins.length parents <= 1 then
       bareId
     else if !(builtins.elem parent parents) then
@@ -358,5 +359,5 @@ in
     parseParent
     ;
   # Every field defaulted: one closed options set and nothing after it (den-hoag-7gp66 P2).
-  buildRoots = door.options "buildRoots" [ ] buildRoots;
+  mkRoots = door.options "mkRoots" [ ] mkRoots;
 }

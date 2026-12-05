@@ -129,10 +129,10 @@ let
     notAList = _: _: { };
   };
 
-  root = type: decls: {
+  root = kind: decls: {
     r = {
       id = "r";
-      inherit type decls;
+      inherit kind decls;
       parent = null;
     };
   };

@@ -44,7 +44,7 @@ let
     "allNodesWhere"
     "decisionFindings"
     "facade"
-    "nodesOfType"
+    "nodesOfKind"
     "projectionFindings"
     "provenance"
     "resolutional"
@@ -119,7 +119,7 @@ let
   # record is inert (reads answer from the registered roots), and its co-located `_eval` is the cache.
   scopeAt =
     edits:
-    genScope.buildRoots {
+    genScope.mkRoots {
       inherit kinds;
       parentGraph = genScope.overlays (
         map genScope.edge [
@@ -146,7 +146,7 @@ let
         gk.v = 1;
       }
       // edits;
-      types = builtins.listToAttrs (
+      kindById = builtins.listToAttrs (
         map (n: {
           name = n;
           value = "host";
@@ -240,10 +240,10 @@ let
       t = "producer";
       f = s: if has s "allNodesWhere" then (s.allNodesWhere (_: true)).producer.decls.v else "ABSENT";
     };
-    nodesOfType = {
+    nodesOfKind = {
       r = "consumer";
       t = "producer";
-      f = s: if has s "nodesOfType" then (s.nodesOfType "host").producer.decls.v else "ABSENT";
+      f = s: if has s "nodesOfKind" then (s.nodesOfKind "host").producer.decls.v else "ABSENT";
     };
     facade = {
       r = "consumer";
@@ -321,10 +321,10 @@ let
       t = "kid";
       f = s: genScope.parent s "kid";
     };
-    q-nodesByType = {
+    q-nodesByKind = {
       r = "consumer";
       t = "producer";
-      f = s: builtins.attrNames (genScope.nodesByType s "host");
+      f = s: builtins.attrNames (genScope.nodesByKind s "host");
     };
     collection-children = {
       r = "parent";
@@ -613,13 +613,13 @@ let
   qFold =
     relation: edits:
     genScope.foldEquations { } {
-      scope = genScope.buildRoots {
+      scope = genScope.mkRoots {
         decls = {
           a.v = 1;
           b.v = 2;
         }
         // edits;
-        types = { };
+        kindById = { };
       };
       declaredDependencies = relation;
       schedule.equations = builtins.mapAttrs (name: compute: {
@@ -643,7 +643,7 @@ let
     bytype = res "bytype" (
       self: id:
       if id == "consumer" then
-        builtins.mapAttrs (_: r: r.decls.v or "NO_DECLS") (genScope.nodesByType self "host")
+        builtins.mapAttrs (_: r: r.decls.v or "NO_DECLS") (genScope.nodesByKind self "host")
       else
         { }
     );
@@ -660,7 +660,7 @@ let
       if id == "consumer" then
         {
           children = builtins.mapAttrs (_: builtins.attrNames) (genScope.children self "parent");
-          bytype = builtins.mapAttrs (_: builtins.attrNames) (genScope.nodesByType self "host");
+          bytype = builtins.mapAttrs (_: builtins.attrNames) (genScope.nodesByKind self "host");
         }
       else
         { }

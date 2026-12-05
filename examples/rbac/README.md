@@ -25,9 +25,9 @@ Role hierarchy:           Users:                Resources:
 | Parameterized attribute, hand-written | --                      | hasPermission, isDenied, canAccess parameterized checks |
 | `inherit'`                            | Neron 2015 §2.3         | Resource sensitivity inherited from parent resources    |
 | Scoped relations                      | van Antwerpen 2018 §2.1 | Deny rules as named relations on user nodes             |
-| `nodesByType`                         | --                      | Query all users, roles, resources independently         |
+| `nodesByKind`                         | --                      | Query all users, roles, resources independently         |
 | `ancestors` / `childrenIds`           | --                      | Resource tree structure for documents                   |
-| `collectByType`                       | --                      | Gather all roles via typed collection                   |
+| `collectByKind`                       | --                      | Gather all roles via typed collection                   |
 | `collectByLabel`                      | --                      | Gather a user's assigned roles via A edges              |
 
 ## Tests

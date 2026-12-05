@@ -12,7 +12,7 @@
 # the parent is declared), so with one spawned child that cell could not fail.
 #
 # Every spawn record writes `parent`, as a PRECONDITION: the substrate stamps a spawned child's
-# `type` and nothing else, `siblings` reads `.parent` off the record, and the missing-field
+# `kind` and nothing else, `siblings` reads `.parent` off the record, and the missing-field
 # failure is an `attribute missing` abort `tryEval` does not catch.
 { lib, genScope }:
 let
@@ -38,13 +38,13 @@ let
   nodes = {
     millstone = {
       id = "millstone";
-      type = "quern";
+      kind = "quern";
       parent = null;
       decls = { };
     };
     husk = {
       id = "husk";
-      type = "chaff";
+      kind = "chaff";
       parent = "millstone";
       decls = { };
     };

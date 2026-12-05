@@ -58,7 +58,7 @@ rec {
   # returns, and two measured channels show why:
   #
   # 1. **A child-bearing attribute hands back NODE RECORDS.** `get id "children"` answers an
-  #    attrset of nodes, and each carries `id` / `type` / `parent` / `decls` AND the co-located
+  #    attrset of nodes, and each carries `id` / `kind` / `parent` / `decls` AND the co-located
   #    `_eval` cache — so `(get id "children").<kid>._eval.<attr>` is a complete parallel
   #    evaluation channel that never passes through `get`, and `.decls` / `.parent` are read
   #    straight off the record. Raw node records are therefore REACHABLE, not unreachable.

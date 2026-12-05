@@ -169,7 +169,7 @@ let
       # Theta(n^2) allocation this replaces, so the prefix is expressed as the `j < i` guard below.
       idx = prelude.genList (i: i) (builtins.length all);
     in
-    # First-occurrence dedup, INDEX-BASED, the shape `buildRoots`' `nodeOrder` ships: one pass
+    # First-occurrence dedup, INDEX-BASED, the shape `mkRoots`' `nodeOrder` ships: one pass
     # emitting each element no earlier element is equivalent to. The fold form it replaces re-copied
     # the kept list at every element (`acc ++ [ x ]`) and allocated Theta(n^2) to emit Theta(n);
     # this one allocates its output and one index list. `ci/bench/resolve-inherit-set.sh` holds it
@@ -347,10 +347,10 @@ let
       if filter node then extract self id else [ ]
     ) self.allNodeIds;
 
-  # Typed collection: filter nodes by type field.
-  collectByType =
-    type: extract: self:
-    collect { filter = n: n.type == type; } extract self;
+  # Kinded collection: filter nodes by their `kind` field.
+  collectByKind =
+    kind: extract: self:
+    collect { filter = n: n.kind == kind; } extract self;
 
   # Follow a custom edge label from a node.
   followEdge =
@@ -379,7 +379,7 @@ in
 {
   inherit
     collectImports
-    collectByType
+    collectByKind
     followEdge
     collectByLabel
     ;

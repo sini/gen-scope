@@ -50,7 +50,7 @@ let
   # below: the registry TYPE is decided beside the fold that mints its kinds, and the refusal is
   # minted at the door where the defect is. `cascade.nix` takes `{ prelude }` and reaches neither of
   # these two modules, so the binding is acyclic.
-  buildRoots = import ./build-nodes.nix {
+  mkRoots = import ./build-nodes.nix {
     inherit prelude;
     inherit (cascadeModule) kindSetDefect;
     key = scopeKey;
@@ -158,7 +158,7 @@ in
 {
   inherit
     algebraicGraph
-    buildRoots
+    mkRoots
     queries
     resolve
     calculus

@@ -713,7 +713,7 @@ let
   # refused by name rather than read as one kind.
   #
   # COST: one pass over the entries and one over each entry's resolved `below`, paid per door
-  # crossing (every `eval` and `buildRoots` handed a registry) and never per node.
+  # crossing (every `eval` and `mkRoots` handed a registry) and never per node.
   #
   # Internal: `default.nix` binds it into the two doors and keeps it off the published surface.
   sameSet = xs: ys: all (x: elem x ys) xs && all (y: elem y xs) ys;

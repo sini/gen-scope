@@ -62,20 +62,20 @@ let
       inherit prelude kindSetDefect;
       key = graph.key "gen-scope";
     })
-    buildRoots
+    mkRoots
     ;
   ag = import ../../lib/graph.nix;
 
   # A two-node acyclic grammar: the traced attribute lives on the child, and the three places it
   # is read from are two consumer `get`s and the body of `reader` on the parent.
-  scope = buildRoots {
+  scope = mkRoots {
     parentGraph = ag.overlays [ (ag.edge "c" "p") ];
     importGraph = ag.empty;
     decls = {
       p = { };
       c = { };
     };
-    types = { };
+    kindById = { };
   };
   attributes = {
     children =

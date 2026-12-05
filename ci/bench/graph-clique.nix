@@ -47,7 +47,7 @@ let
       ag.clique ids
     else if arm == "linear-control" then
       {
-        vertices = ids;
+        nodes = ids;
         edges = builtins.concatMap (
           j:
           builtins.genList (i: {
@@ -61,7 +61,7 @@ let
     else
       throw "graph-clique: unknown arm '${arm}'";
 
-  nv = builtins.length graph.vertices;
+  nv = builtins.length graph.nodes;
   ne = builtins.length graph.edges;
   at = xs: i: builtins.elemAt xs i;
   e = i: "${(at graph.edges i).from}->${(at graph.edges i).to}";
@@ -69,4 +69,4 @@ in
 # Forcing both lists end to end is the point: `++` allocates when forced, so a digest that only
 # reached the head would leave the accumulator's copies unbuilt and every cell would read the
 # evaluator's own baseline.
-"nv=${toString nv} ne=${toString ne} v0=${at graph.vertices 0} vlast=${at graph.vertices (nv - 1)} e0=${e 0} elast=${e (ne - 1)}"
+"nv=${toString nv} ne=${toString ne} v0=${at graph.nodes 0} vlast=${at graph.nodes (nv - 1)} e0=${e 0} elast=${e (ne - 1)}"

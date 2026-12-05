@@ -33,7 +33,7 @@ let
     ]
   );
 
-  roots = genScope.buildRoots {
+  roots = genScope.mkRoots {
     # Parent edges: hosts -> environments -> root
     parentGraph = genScope.overlays (
       [ (genScope.star "root" (map (e: "env:${e}") envNames)) ]
@@ -105,7 +105,7 @@ let
     );
 
     kinds = kinds;
-    types = lib.listToAttrs (
+    kindById = lib.listToAttrs (
       [
         {
           name = "root";

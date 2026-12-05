@@ -12,7 +12,7 @@ let
   };
 
   # --- Test 1: P-only chain (root → mid → leaf) ---
-  pOnlyRoots = genScope.buildRoots {
+  pOnlyRoots = genScope.mkRoots {
     parentGraph = genScope.overlays [
       (genScope.edge {
         from = "leaf";
@@ -28,14 +28,14 @@ let
       mid.val = "mid-val";
       leaf.val = "leaf-val";
     };
-    types = { };
+    kindById = { };
   };
   pOnlyResult = genScope.eval {
     parseParent = id: (pOnlyRoots.nodes.${id} or { parent = null; }).parent;
   } (mkAttrs pOnlyRoots) pOnlyRoots;
 
   # --- Test 2: I-edge graph (leaf imports dep; leaf → root via P) ---
-  iEdgeRoots = genScope.buildRoots {
+  iEdgeRoots = genScope.mkRoots {
     parentGraph = genScope.edge {
       from = "leaf";
       to = "root";
@@ -49,14 +49,14 @@ let
       leaf.val = "leaf-val";
       dep.val = "dep-val";
     };
-    types = { };
+    kindById = { };
   };
   iEdgeResult = genScope.eval {
     parseParent = id: (iEdgeRoots.nodes.${id} or { parent = null; }).parent;
   } (mkAttrs iEdgeRoots) iEdgeRoots;
 
   # --- Test 3: Diamond dedup (leaf imports a and b; a also imports b) ---
-  diamondRoots = genScope.buildRoots {
+  diamondRoots = genScope.mkRoots {
     importGraph = genScope.overlays [
       (genScope.edge {
         from = "leaf";
@@ -76,14 +76,14 @@ let
       a.val = "a-val";
       b.val = "b-val";
     };
-    types = { };
+    kindById = { };
   };
   diamondResult = genScope.eval {
     parseParent = id: (diamondRoots.nodes.${id} or { parent = null; }).parent;
   } (mkAttrs diamondRoots) diamondRoots;
 
   # --- Test 4: Parent has its own imports ---
-  parentImportsRoots = genScope.buildRoots {
+  parentImportsRoots = genScope.mkRoots {
     parentGraph = genScope.edge {
       from = "leaf";
       to = "root";
@@ -104,7 +104,7 @@ let
       root.val = "root-val";
       root-dep.val = "root-dep-val";
     };
-    types = { };
+    kindById = { };
   };
   parentImportsResult = genScope.eval {
     parseParent = id: (parentImportsRoots.nodes.${id} or { parent = null; }).parent;
@@ -114,7 +114,7 @@ let
   # Reuse pOnlyRoots/pOnlyResult, query at root
 
   # --- Test 6: Cycle — a imports b, b imports a, both children of root ---
-  cycleRoots = genScope.buildRoots {
+  cycleRoots = genScope.mkRoots {
     parentGraph = genScope.overlays [
       (genScope.edge {
         from = "a";
@@ -146,14 +146,14 @@ let
         val = "b-val";
       };
     };
-    types = { };
+    kindById = { };
   };
   cycleResult = genScope.eval {
     parseParent = id: (cycleRoots.nodes.${id} or { parent = null; }).parent;
   } (mkAttrs cycleRoots) cycleRoots;
 
   # --- Test 7: Null skip — mid has no val field ---
-  nullRoots = genScope.buildRoots {
+  nullRoots = genScope.mkRoots {
     parentGraph = genScope.overlays [
       (genScope.edge {
         from = "leaf";
@@ -173,7 +173,7 @@ let
         val = "leaf-val";
       };
     };
-    types = { };
+    kindById = { };
   };
   nullResult = genScope.eval {
     parseParent = id: (nullRoots.nodes.${id} or { parent = null; }).parent;

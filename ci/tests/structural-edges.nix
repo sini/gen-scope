@@ -13,7 +13,7 @@
 let
   mkNode = id: parent: decls: {
     inherit id parent decls;
-    type = "t";
+    kind = "t";
   };
 
   roots = {

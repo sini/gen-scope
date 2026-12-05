@@ -7,7 +7,7 @@ let
   S = genScope;
   node = id: parent: decls: {
     inherit id parent decls;
-    type = "n";
+    kind = "n";
   };
   scope =
     {

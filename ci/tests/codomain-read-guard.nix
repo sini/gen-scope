@@ -17,7 +17,7 @@
 { genScope, genGraph, ... }:
 let
   inherit (genScope)
-    buildRoots
+    mkRoots
     circular
     eval
     foldEquations
@@ -25,7 +25,7 @@ let
     ;
 
   # `a` and `b` are siblings under `root`, so an edge between them is one only a declaration supplies.
-  scope = buildRoots {
+  scope = mkRoots {
     parentGraph = genScope.overlays [
       (genScope.edge {
         from = "a";
@@ -41,7 +41,7 @@ let
       a.v = 1;
       b.v = 2;
     };
-    types = { };
+    kindById = { };
   };
   peerOf = id: if id == "a" then "b" else "a";
   contracted = import ./_fixtures/declared.nix { inherit genGraph scope; };

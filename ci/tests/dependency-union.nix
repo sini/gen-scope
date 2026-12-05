@@ -45,7 +45,7 @@ let
   # is built structural-first, so a fixture whose declared member sorts after the structural one
   # would produce an already-sorted list and an order cell over it would be unable to tell a
   # first-occurrence order from a canonical one.
-  roots = genScope.buildRoots {
+  roots = genScope.mkRoots {
     kinds = flatKinds [ "host" ];
     parentGraph = genScope.edge {
       from = "kid";
@@ -65,7 +65,7 @@ let
         v = 3;
       };
     };
-    types = {
+    kindById = {
       host = "host";
       kid = "host";
       alpha = "host";

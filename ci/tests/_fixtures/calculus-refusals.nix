@@ -38,7 +38,7 @@ let
   scope =
     attrs:
     let
-      roots = S.buildRoots {
+      roots = S.mkRoots {
         parentGraph = S.vertices (ab ++ [ "c" ]);
         decls = {
           b.x = "vb";
@@ -128,7 +128,7 @@ let
               [ ];
         }
         (
-          S.buildRoots {
+          S.mkRoots {
             parentGraph = S.overlay (S.vertices nodes) (
               S.edges (
                 map (c: {
@@ -524,7 +524,7 @@ in
   row16-parent-cycle = {
     plant =
       let
-        roots = S.buildRoots {
+        roots = S.mkRoots {
           parentGraph = S.overlays [
             (S.edge {
               from = "a";
@@ -618,7 +618,7 @@ in
   };
   row21-reserved-lifted-label = {
     plant =
-      (S.buildRoots {
+      (S.mkRoots {
         parentGraph = S.vertices ab;
         edgeGraphs = [
           {
@@ -631,7 +631,7 @@ in
         ];
       }).nodes;
     twin =
-      (S.buildRoots {
+      (S.mkRoots {
         parentGraph = S.vertices ab;
         edgeGraphs = [
           {

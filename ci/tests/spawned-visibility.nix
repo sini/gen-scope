@@ -137,7 +137,7 @@ in
     # ── the debug evaluator keeps the query surface ──
     # Two regressions in one cell: the forgotten debug half (`_childRecords` missing from the
     # debug accessor throws on ANY fixture), and the newly-forced node acquisition — the composed
-    # read forces `(ev.node id).type` through the spawn channel, which on a debug accessor needs
+    # read forces `(ev.node id).kind` through the spawn channel, which on a debug accessor needs
     # `parseParent` for a non-root id and is INVISIBLE on a kindless fixture, which every other
     # debug fixture in this suite tree is. The refusal arm (no `parseParent`, by name) is the
     # message cell in `tests-error.nix`.
@@ -181,7 +181,7 @@ in
     # go red while every cell above stays green.
     test-kindless-scope-childrenIds-answers =
       let
-        kindlessRoots = genScope.buildRoots {
+        kindlessRoots = genScope.mkRoots {
           parentGraph = genScope.edge {
             from = "kid";
             to = "top";
@@ -191,7 +191,7 @@ in
             top = { };
             kid = { };
           };
-          types = { };
+          kindById = { };
         };
         kindless = genScope.eval { } {
           children = _self: id: lib.filterAttrs (_: n: n.parent == id) kindlessRoots.nodes;

@@ -29,7 +29,7 @@ let
   # exercised end to end by `examples.test-config-cascade-tests-force-under-deepSeq`
   # (`ci/tests/examples.nix`); the shape is reproduced here so this channel's claim rests on a
   # fixture it owns rather than on an example whose tests may move.
-  dirScope = genScope.buildRoots {
+  dirScope = genScope.mkRoots {
     kinds = flatKinds [
       "root"
       "dir"
@@ -45,7 +45,7 @@ let
         "web"
       ])
     ];
-    types = {
+    kindById = {
       global = "root";
       apps = "dir";
       api = "dir";
@@ -63,13 +63,13 @@ let
     nodes = {
       host = {
         id = "host";
-        type = "t";
+        kind = "t";
         parent = null;
         decls = { };
       };
       kid = {
         id = "kid";
-        type = "t";
+        kind = "t";
         parent = "host";
         decls = { };
       };
@@ -87,7 +87,7 @@ let
       {
         minted = {
           id = "minted";
-          type = "t";
+          kind = "t";
           parent = "host";
           decls = { };
         };
@@ -103,13 +103,13 @@ let
     nodes = {
       host = {
         id = "host";
-        type = "container";
+        kind = "container";
         parent = null;
         decls = { };
       };
       kid = {
         id = "kid";
-        type = "sub";
+        kind = "sub";
         parent = "host";
         decls = { };
       };
@@ -122,7 +122,7 @@ let
       (genScope.mkKind { } "sub")
       (genScope.mkKind {
         below = [ "sub" ];
-        # No `type` on the record: the substrate stamps `sub` from the key this builder is
+        # No `kind` on the record: the substrate stamps `sub` from the key this builder is
         # declared under.
         spawns.sub = _self: id: {
           "${id}-mint" = {
@@ -198,8 +198,8 @@ in
     test-control-nested-directories-of-the-same-kind-stay-expressible = {
       expr = {
         childrenOfApps = genScope.childrenIds dirResult "apps";
-        hostKind = (dirResult.node "apps").type;
-        childKind = (dirResult.node "api").type;
+        hostKind = (dirResult.node "apps").kind;
+        childKind = (dirResult.node "api").kind;
         walked = builtins.sort builtins.lessThan dirResult.allNodeIds;
       };
       expected = {

@@ -44,21 +44,21 @@ let
   };
   contribution = label: graph: { inherit label graph; };
 
-  ordered = genScope.buildRoots {
+  ordered = genScope.mkRoots {
     parentGraph = pg;
     edgeGraphs = [
       (contribution "M" gM)
       (contribution "N" gN)
     ];
   };
-  renamed = genScope.buildRoots {
+  renamed = genScope.mkRoots {
     parentGraph = pg;
     edgeGraphs = [
       (contribution "Z" gM)
       (contribution "A" gN)
     ];
   };
-  reordered = genScope.buildRoots {
+  reordered = genScope.mkRoots {
     parentGraph = pg;
     edgeGraphs = [
       (contribution "N" gN)
@@ -147,7 +147,7 @@ let
       };
     } "root")
   ];
-  o10Roots = genScope.buildRoots {
+  o10Roots = genScope.mkRoots {
     parentGraph = genScope.vertices [
       "z"
       "a"
@@ -158,7 +158,7 @@ let
       z = { };
       a = { };
     };
-    types = {
+    kindById = {
       z = "root";
       a = "root";
     };
@@ -261,7 +261,7 @@ in
     # The seeded defect is the collapse this construction exists to stop doing: `attrNames` over the
     # node map, which is what the codepoint arm below spells out.
     test-O1-nodeOrder-is-the-declared-sequence = {
-      expr = (genScope.buildRoots { parentGraph = pg; }).nodeOrder;
+      expr = (genScope.mkRoots { parentGraph = pg; }).nodeOrder;
       expected = [
         "z"
         "root"
@@ -271,7 +271,7 @@ in
       ];
     };
     test-O1-seed-the-collapse-and-the-order-becomes-codepoint = {
-      expr = builtins.attrNames (genScope.buildRoots { parentGraph = pg; }).nodes;
+      expr = builtins.attrNames (genScope.mkRoots { parentGraph = pg; }).nodes;
       expected = [
         "a"
         "b"
@@ -327,7 +327,7 @@ in
     test-O4a-node-values-carry-the-import-label = {
       expr =
         let
-          r = genScope.buildRoots {
+          r = genScope.mkRoots {
             parentGraph = genScope.edge {
               from = "a";
               to = "root";
@@ -367,7 +367,7 @@ in
     test-O4b-an-empty-import-graph-contributes-no-label = {
       expr =
         builtins.attrNames
-          (genScope.buildRoots {
+          (genScope.mkRoots {
             parentGraph = genScope.edge {
               from = "a";
               to = "root";
@@ -387,7 +387,7 @@ in
 
     # ── O8 — the walk enters at the declared order ──
     test-O8-the-walk-enters-at-nodeOrder = {
-      expr = walkOf (genScope.buildRoots { parentGraph = pg; });
+      expr = walkOf (genScope.mkRoots { parentGraph = pg; });
       expected = [
         "z"
         "root"
@@ -401,7 +401,7 @@ in
     test-O8-seed-a-codepoint-order-and-the-walk-follows-it = {
       expr =
         let
-          built = genScope.buildRoots { parentGraph = pg; };
+          built = genScope.mkRoots { parentGraph = pg; };
         in
         walkOf {
           inherit (built) nodes;
@@ -422,7 +422,7 @@ in
     # and a vertex named in BOTH a graph and `decls` keeps its GRAPH position.
     test-O9-the-tail-follows-the-graph-segments = {
       expr =
-        (genScope.buildRoots {
+        (genScope.mkRoots {
           parentGraph = pg;
           decls = {
             d2 = { };
@@ -430,7 +430,7 @@ in
             a = { };
           };
           kinds = flatKinds [ "x" ];
-          types = {
+          kindById = {
             t2 = "x";
             t1 = "x";
           };
@@ -491,12 +491,12 @@ in
           n = (o10Build o10PatchedEval { }).node "shared";
         in
         {
-          inherit (n) id type parent;
+          inherit (n) id kind parent;
           origin = n.decls.origin;
         };
       expected = {
         id = "shared";
-        type = "leaf";
+        kind = "leaf";
         parent = "a";
         origin = "a";
       };
@@ -519,12 +519,12 @@ in
               "shared";
         in
         {
-          inherit (n) id type parent;
+          inherit (n) id kind parent;
           origin = n.decls.origin;
         };
       expected = {
         id = "shared";
-        type = "leaf";
+        kind = "leaf";
         parent = "z";
         origin = "z";
       };
@@ -549,7 +549,7 @@ in
     # ── O11 — queryReverse's ANSWER ORDER, the contract this remedy changes ──
     # The converse enumerates `allNodeIds`, so the declared order reaches a published answer.
     test-O11-the-answer-follows-the-declared-order = {
-      expr = answerOf (genScope.buildRoots { importGraph = importers; });
+      expr = answerOf (genScope.mkRoots { importGraph = importers; });
       expected = [
         "z"
         "m"
@@ -559,7 +559,7 @@ in
     # is the arm that could have failed and is why the arm above is evidence of the declaration
     # rather than of an unconditional reordering.
     test-O11-control-a-declaration-agreeing-with-codepoint-does-not-move-it = {
-      expr = answerOf (genScope.buildRoots { importGraph = agreeing; });
+      expr = answerOf (genScope.mkRoots { importGraph = agreeing; });
       expected = [
         "m"
         "z"
@@ -573,8 +573,7 @@ in
     # asserting it is `vertex-order-refusals` in the message suite. What lives here is its control.
     test-O13-control-the-correct-migration-evaluates = {
       expr =
-        (builtins.tryEval (builtins.deepSeq (walkOf (genScope.buildRoots { parentGraph = pg; })) 1))
-        .success;
+        (builtins.tryEval (builtins.deepSeq (walkOf (genScope.mkRoots { parentGraph = pg; })) 1)).success;
       expected = true;
     };
 

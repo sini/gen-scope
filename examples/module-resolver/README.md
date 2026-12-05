@@ -35,7 +35,7 @@ module Cycle2 { import Cycle1 }
 | `shadow`                              | Neron 2015 §5 Def. 1  | visibleDecls composes local, import, and parent with shadowing |
 | `resolve` (mode `witnesses`)          | Neron 2015 §2.3       | All reachable declarations in cyclic import scenario           |
 | Parameterized attribute, hand-written | --                    | Parameterized name lookup                                      |
-| Structural queries                    | --                    | ancestors, childrenIds, descendants, nodesByType               |
+| Structural queries                    | --                    | ancestors, childrenIds, descendants, nodesByKind               |
 
 ## Tests
 

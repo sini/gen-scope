@@ -61,7 +61,7 @@ let
       inherit prelude kindSetDefect;
       key = graph.key "gen-scope";
     })
-    buildRoots
+    mkRoots
     ;
   ag = import "${libSrc}/graph.nix";
   # The declaration constructor, inlined rather than imported: `resolve.nix` is not needed for
@@ -85,11 +85,11 @@ let
     quotient = true;
   };
 
-  scope = buildRoots {
+  scope = mkRoots {
     parentGraph = ag.vertex "n";
     importGraph = ag.empty;
     decls.n = { };
-    types = { };
+    kindById = { };
   };
   run =
     attrs: target:
@@ -353,7 +353,7 @@ let
       {
         nodes.h = {
           id = "h";
-          type = "tree";
+          kind = "tree";
           parent = null;
           decls = { };
         };
@@ -447,7 +447,7 @@ let
       {
         nodes.h = {
           id = "h";
-          type = "nest";
+          kind = "nest";
           parent = null;
           decls = { };
         };
@@ -537,7 +537,7 @@ let
           {
             nodes.h = {
               id = "h";
-              type = "nest";
+              kind = "nest";
               parent = null;
               decls = { };
             };
@@ -585,7 +585,7 @@ let
             children = _: _: { };
             v = _: _: 1;
           }
-          (buildRoots {
+          (mkRoots {
             kinds = mkKinds [
               (mkKind { } "leaf")
               (mkKind {
@@ -595,7 +595,7 @@ let
             ];
             parentGraph = ag.vertex "h";
             decls.h = { };
-            types.h = "host";
+            kindById.h = "host";
           });
     in
     builtins.length ev.allNodeIds + builtins.foldl' (a: i: a + ev.get i "v") 0 ev.allNodeIds;
@@ -615,11 +615,11 @@ let
             depth = self: id: if id == "r" then 0 else self.getHostAt "pos";
             pos = self: id: { sub.g.k = self.get id "depth" + 1; };
           }
-          (buildRoots {
+          (mkRoots {
             parentGraph = ag.vertex "r";
             importGraph = ag.empty;
             decls.r = { };
-            types.r = "tree";
+            kindById.r = "tree";
             kinds = mkKinds [
               (mkKind {
                 nta.sub = self: id: if self.get id "depth" < n then { g.k = [ ]; } else { };

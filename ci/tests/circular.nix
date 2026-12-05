@@ -14,7 +14,7 @@
 let
   inherit (genScope) circular;
 
-  roots = genScope.buildRoots {
+  roots = genScope.mkRoots {
     parentGraph = genScope.vertex "node";
     importGraph = genScope.empty;
     decls = {
@@ -23,7 +23,7 @@ let
         target = 10;
       };
     };
-    types = { };
+    kindById = { };
   };
 
   # The integer carrier: bottom 0, the arithmetic order, and a height that is the exact number of
@@ -73,13 +73,13 @@ let
     );
   };
 
-  divergingRoots = genScope.buildRoots {
+  divergingRoots = genScope.mkRoots {
     parentGraph = genScope.vertex "div";
     importGraph = genScope.empty;
     decls = {
       div = { };
     };
-    types = { };
+    kindById = { };
   };
 
   # Monotone and unbounded: the step ascends forever on a carrier declared finite. The cell this

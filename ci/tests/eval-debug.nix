@@ -3,7 +3,7 @@ let
   inherit (genScope) evalDebug;
 
   # Simple case: no cycles
-  scope = genScope.buildRoots {
+  scope = genScope.mkRoots {
     parentGraph = genScope.vertex "a";
     importGraph = genScope.empty;
     decls = {
@@ -11,7 +11,7 @@ let
         val = 42;
       };
     };
-    types = { };
+    kindById = { };
   };
 
   debugResult =
@@ -27,13 +27,13 @@ let
       scope;
 
   # Cycle case: a.x depends on a.y depends on a.x
-  cycleRoots = genScope.buildRoots {
+  cycleRoots = genScope.mkRoots {
     parentGraph = genScope.vertex "a";
     importGraph = genScope.empty;
     decls = {
       a = { };
     };
-    types = { };
+    kindById = { };
   };
 
   cycleResult =
@@ -50,7 +50,7 @@ let
       cycleRoots;
 
   # Indirect cycle: a.p → b.q → a.p
-  indirectRoots = genScope.buildRoots {
+  indirectRoots = genScope.mkRoots {
     parentGraph = genScope.vertices [
       "a"
       "b"
@@ -60,7 +60,7 @@ let
       a = { };
       b = { };
     };
-    types = { };
+    kindById = { };
   };
 
   indirectResult =

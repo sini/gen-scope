@@ -29,7 +29,7 @@ let
   );
 in
 {
-  roots = genScope.buildRoots {
+  roots = genScope.mkRoots {
     inherit kinds;
     parentGraph = genScope.overlays [
       (genScope.star "global" [
@@ -82,7 +82,7 @@ in
         REGION = "us-east-1";
       };
     };
-    types = {
+    kindById = {
       global = "root";
       apps = "dir";
       api = "dir";

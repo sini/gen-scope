@@ -138,7 +138,7 @@ let
           base = 9;
           node = k: {
             id = "s${toString k}";
-            type = "n";
+            kind = "n";
             parent =
               if cyclic then
                 (if modn (r (base + 6 * k)) 3 == 0 then null else "s${toString (modn (r (50 + k)) nn)}")
@@ -302,7 +302,7 @@ let
                       name = "sink-${id}";
                       value = {
                         id = "sink-${id}";
-                        type = "n";
+                        kind = "n";
                         parent = null;
                         decls = { };
                       };

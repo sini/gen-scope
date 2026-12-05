@@ -100,5 +100,5 @@ in
   std-submodules = builtins.sort builtins.lessThan (genScope.childrenIds result "Std");
   app-sub-ancestors = genScope.ancestors result "App.Sub";
   module-count = result.get "root" "moduleCount";
-  typed-modules = builtins.length (builtins.attrNames (genScope.nodesByType result "module"));
+  typed-modules = builtins.length (builtins.attrNames (genScope.nodesByKind result "module"));
 }

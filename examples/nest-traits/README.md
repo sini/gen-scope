@@ -43,12 +43,12 @@ result = nest.evalNest {
 
 Each library handles one concern:
 
-| Layer                | Library     | Role                                                                                                                            |
-| -------------------- | ----------- | ------------------------------------------------------------------------------------------------------------------------------- |
-| **Type definitions** | gen-schema  | Trait sidecars (`needs`, `neededBy`, `synth`, `class`), node instance registry, ref validation, refinement contracts            |
-| **Rule content**     | gen-aspects | Class-separated `deferredModule` output via `aspectsType`, `is` selector injected via `aspectModules`                           |
-| **Graph evaluation** | gen-scope   | DOM hierarchy as parent edges, structural queries (`childrenIds`, `ancestors`, `siblings`), `buildRoots` for graph construction |
-| **Graph queries**    | gen-graph   | Monotonic query combinators over scope graphs: `select`, `reachableFrom`, `dependents`, `cycles`, `leaves`                      |
+| Layer                | Library     | Role                                                                                                                         |
+| -------------------- | ----------- | ---------------------------------------------------------------------------------------------------------------------------- |
+| **Type definitions** | gen-schema  | Trait sidecars (`needs`, `neededBy`, `synth`, `class`), node instance registry, ref validation, refinement contracts         |
+| **Rule content**     | gen-aspects | Class-separated `deferredModule` output via `aspectsType`, `is` selector injected via `aspectModules`                        |
+| **Graph evaluation** | gen-scope   | DOM hierarchy as parent edges, structural queries (`childrenIds`, `ancestors`, `siblings`), `mkRoots` for graph construction |
+| **Graph queries**    | gen-graph   | Monotonic query combinators over scope graphs: `select`, `reachableFrom`, `dependents`, `cycles`, `leaves`                   |
 
 Template-local code provides the CSS selector engine and the 5-phase evaluation pipeline.
 

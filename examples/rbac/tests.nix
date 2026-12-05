@@ -68,20 +68,20 @@
   doc1-ancestors = genScope.ancestors result "doc-1";
 
   all-users = builtins.sort builtins.lessThan (
-    builtins.attrNames (genScope.nodesByType result "user")
+    builtins.attrNames (genScope.nodesByKind result "user")
   );
   all-roles = builtins.sort builtins.lessThan (
-    builtins.attrNames (genScope.nodesByType result "role")
+    builtins.attrNames (genScope.nodesByKind result "role")
   );
   all-resources = builtins.sort builtins.lessThan (
-    builtins.attrNames (genScope.nodesByType result "resource")
+    builtins.attrNames (genScope.nodesByKind result "resource")
   );
   bob-role-count = builtins.length (genScope.followEdge "A" result "bob");
   alice-role-count = builtins.length (genScope.followEdge "A" result "alice");
 
-  # collectByType: all roles via typed collection
+  # collectByKind: all roles via typed collection
   role-names-via-collect = builtins.sort builtins.lessThan (
-    genScope.collectByType "role" (self: id: [ id ]) result
+    genScope.collectByKind "role" (self: id: [ id ]) result
   );
 
   # collectByLabel: alice's role names via A edges

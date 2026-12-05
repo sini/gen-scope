@@ -49,9 +49,9 @@ let
     };
   buildWith =
     kinds:
-    genScope.buildRoots {
+    genScope.mkRoots {
       parentGraph = genScope.vertex "root";
-      types.root = "leaf";
+      kindById.root = "leaf";
       decls.root = { };
       inherit kinds;
     };
@@ -109,12 +109,12 @@ let
         defs = _: _: [ ];
       }
       (
-        genScope.buildRoots {
+        genScope.mkRoots {
           kinds = orderKinds onDemand;
           parentGraph = genScope.vertex "r";
           importGraph = genScope.empty;
           decls.r = { };
-          types.r = "host";
+          kindById.r = "host";
         }
       );
   orderOd = orderRun true;
@@ -148,7 +148,7 @@ in
         allNodeIds = orderOd.allNodeIds == builtins.filter (i: !(isNext i)) orderEn.allNodeIds;
         odNext = builtins.length (builtins.filter isNext orderOd.allNodeIds);
         enNext = builtins.length (builtins.filter isNext orderEn.allNodeIds);
-        nextIsANode = (orderOd.node (nextOf "r")).type;
+        nextIsANode = (orderOd.node (nextOf "r")).kind;
       };
       expected = {
         children = true;
@@ -176,7 +176,7 @@ in
       expected = [ ];
     };
     test-an-on-demand-child-is-a-node-by-identifier = {
-      expr = (ev.node (nextOf "r")).type;
+      expr = (ev.node (nextOf "r")).kind;
       expected = "lazy";
     };
     test-an-on-demand-child-fifty-levels-down-is-a-node = {

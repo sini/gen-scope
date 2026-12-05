@@ -66,7 +66,7 @@ in
     # One declared root, six spawned nodes, each carrying the kind its builder was declared under.
     # Nothing in any builder body chose a kind: the substrate stamps it from the key.
     test-control-the-spawned-subtree-materializes-under-its-declared-kinds = {
-      expr = builtins.mapAttrs (_: n: n.type) ev.allNodes;
+      expr = builtins.mapAttrs (_: n: n.kind) ev.allNodes;
       expected = {
         c = "cluster";
         "c-a" = "member";
@@ -84,7 +84,7 @@ in
     # agreeing by coincidence.
     test-control-the-lattices-index-set-is-the-spawned-member-set = {
       expr = builtins.attrNames converged;
-      expected = builtins.attrNames (lib.filterAttrs (_: n: n.type == "member") ev.allNodes);
+      expected = builtins.attrNames (lib.filterAttrs (_: n: n.kind == "member") ev.allNodes);
     };
 
     # ── THE FIXED POINT ──

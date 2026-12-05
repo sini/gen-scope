@@ -122,14 +122,14 @@ let
       go { ${toKey id} = true; } id
     );
 
-  # Delegates to eval's nodesOfType (selective walk) instead of forcing allNodes.
+  # Delegates to eval's nodesOfKind (selective walk) instead of forcing allNodes.
   # Armed (`self ? reader`), the walk is the enumeration `allNodeIds` read through `node`, so every node it ranges
-  # over is a declared read; unarmed, `nodesOfType`'s selective walk, unchanged.
-  nodesByType =
-    self: type:
+  # over is a declared read; unarmed, `nodesOfKind`'s selective walk, unchanged.
+  nodesByKind =
+    self: kind:
     if self ? reader then
       let
-        t = string "nodesByType" "a kind name" type;
+        t = string "nodesByKind" "a kind name" kind;
       in
       builtins.listToAttrs (
         prelude.concatMap (
@@ -137,14 +137,14 @@ let
           let
             n = self.node nid;
           in
-          prelude.optional (n.type == t) {
+          prelude.optional (n.kind == t) {
             name = toKey nid;
             value = n;
           }
         ) self.allNodeIds
       )
     else
-      self.nodesOfType (string "nodesByType" "a kind name" type);
+      self.nodesOfKind (string "nodesByKind" "a kind name" kind);
 in
 {
   inherit
@@ -156,6 +156,6 @@ in
     descendants
     isAncestor
     isDescendant
-    nodesByType
+    nodesByKind
     ;
 }

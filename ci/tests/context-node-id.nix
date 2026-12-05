@@ -24,7 +24,7 @@ let
   has = builtins.hasContext;
   sorted = builtins.sort builtins.lessThan;
 
-  roots = S.buildRoots {
+  roots = S.mkRoots {
     parentGraph = S.overlays [
       (S.edge {
         from = ctx;
@@ -159,7 +159,7 @@ in
 {
   flake.tests.context-node-id = {
     # ── build-nodes.nix: the node set ──
-    test-buildRoots-keys-by-text-and-keeps-the-id = {
+    test-mkRoots-keys-by-text-and-keeps-the-id = {
       expr = {
         order = ctxIn roots.nodeOrder;
         keys = sorted (builtins.attrNames roots.nodes);

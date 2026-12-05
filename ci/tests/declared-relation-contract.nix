@@ -33,10 +33,10 @@ let
   # One node and no edges. The contract is about what the entry ACCEPTS, so the smallest substrate
   # that can answer an attribute is the right fixture: a richer graph would add ways for a cell to
   # go red that have nothing to do with the type.
-  scope = genScope.buildRoots {
+  scope = genScope.mkRoots {
     parentGraph = genScope.vertex "solo";
     decls.solo.v = 1;
-    types = { };
+    kindById = { };
   };
 
   attributes = {

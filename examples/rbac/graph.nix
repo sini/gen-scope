@@ -33,7 +33,7 @@ let
   );
 in
 {
-  roots = genScope.buildRoots {
+  roots = genScope.mkRoots {
     # Resource hierarchy (parent edges)
     parentGraph = genScope.overlays [
       (genScope.star "org" [
@@ -157,7 +157,7 @@ in
       };
     };
     kinds = kinds;
-    types = {
+    kindById = {
       viewer = "role";
       editor = "role";
       admin = "role";

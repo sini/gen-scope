@@ -211,18 +211,18 @@ let
 
   buildScope =
     kinds: rootKind:
-    genScope.buildRoots {
+    genScope.mkRoots {
       parentGraph = genScope.vertex "root";
-      types.root = rootKind;
+      kindById.root = rootKind;
       decls.root = { };
       inherit kinds;
     };
 
-  # The hand-built record: the route `buildRoots` does not stand in front of.
-  handBuilt = kinds: type: {
+  # The hand-built record: the route `mkRoots` does not stand in front of.
+  handBuilt = kinds: kind: {
     nodes.root = {
       id = "root";
-      inherit type;
+      inherit kind;
       parent = null;
       decls = { };
     };
@@ -284,7 +284,7 @@ in
       expr = caught (runEval (handBuilt merged "host"));
       expected = refused;
     };
-    test-G3-buildRoots-refuses-the-same-merge = {
+    test-G3-mkRoots-refuses-the-same-merge = {
       expr = caught (buildScope merged "host");
       expected = refused;
     };
@@ -371,7 +371,7 @@ in
       expr = caught (runEval (handBuilt { kinds.k = w1; } "k"));
       expected = refused;
     };
-    test-G4-buildRoots-refuses-a-registry-of-declarations-catchably = {
+    test-G4-mkRoots-refuses-a-registry-of-declarations-catchably = {
       expr = caught (buildScope { kinds.k = w1; } "k");
       expected = refused;
     };
@@ -455,7 +455,7 @@ in
     };
 
     # ── THE NO-KINDS CASES, WHICH ARE NOT A DEGENERATE CORNER ──
-    # `buildRoots`' own default is `null` and `gen-link` calls it with no `kinds` at all. Absent and
+    # `mkRoots`' own default is `null` and `gen-link` calls it with no `kinds` at all. Absent and
     # `null` are the same case and both pass.
     test-control-an-explicitly-null-registry-passes = {
       expr = runEval (handBuilt null null);
@@ -465,7 +465,7 @@ in
       expr = runEval {
         nodes.root = {
           id = "root";
-          type = null;
+          kind = null;
           parent = null;
           decls = { };
         };
@@ -473,9 +473,9 @@ in
       };
       expected = [ "root" ];
     };
-    test-control-buildRoots-with-no-registry-still-builds = {
+    test-control-mkRoots-with-no-registry-still-builds = {
       expr = runEval (
-        genScope.buildRoots {
+        genScope.mkRoots {
           parentGraph = genScope.vertex "root";
           decls.root = { };
         }

@@ -102,13 +102,13 @@
   );
 
   all-groups = builtins.sort builtins.lessThan (
-    builtins.attrNames (genScope.nodesByType result "group")
+    builtins.attrNames (genScope.nodesByKind result "group")
   );
   all-hosts = builtins.sort builtins.lessThan (
-    builtins.attrNames (genScope.nodesByType result "host")
+    builtins.attrNames (genScope.nodesByKind result "host")
   );
   all-environments = builtins.sort builtins.lessThan (
-    builtins.attrNames (genScope.nodesByType result "environment")
+    builtins.attrNames (genScope.nodesByKind result "environment")
   );
 
   cortex-env = genScope.parent result "host:cortex";
@@ -117,18 +117,18 @@
   prod-hosts = builtins.sort builtins.lessThan (genScope.childrenIds result "env:prod");
 
   kanidm-groups = builtins.sort builtins.lessThan (
-    genScope.collect { filter = n: n.type == "group" && (n.decls.scope or "") == "kanidm"; } (
+    genScope.collect { filter = n: n.kind == "group" && (n.decls.scope or "") == "kanidm"; } (
       self: id: [
         (self.node id).decls.name
       ]) result
   );
   unix-groups = builtins.sort builtins.lessThan (
-    genScope.collect { filter = n: n.type == "group" && (n.decls.scope or "") == "unix"; } (self: id: [
+    genScope.collect { filter = n: n.kind == "group" && (n.decls.scope or "") == "unix"; } (self: id: [
       (self.node id).decls.name
     ]) result
   );
   system-groups = builtins.sort builtins.lessThan (
-    genScope.collect { filter = n: n.type == "group" && (n.decls.scope or "") == "system"; } (
+    genScope.collect { filter = n: n.kind == "group" && (n.decls.scope or "") == "system"; } (
       self: id: [
         (self.node id).decls.name
       ]) result
