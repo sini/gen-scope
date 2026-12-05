@@ -14,12 +14,12 @@ let
   # ── A NODE IS A STRING, AT EVERY CONSTRUCTOR THAT TAKES ONE (den-hoag-7gp66 OQ13 arm a) ──
   # A non-string node is refused by the name of the constructor it was handed to, catchably, ahead
   # of the record that would carry it: one `isString` per node when the singleton graph is forced,
-  # and no thunk beside the node, so a graph of well-typed nodes costs what it did. The message
-  # names the type and never the value: interpolating a non-string is the coercion abort the
-  # refusal exists to replace.
-  notANode =
-    door: id: "gen-scope.${door}: got ${builtins.typeOf id}, expected a node identifier (a string)";
-
+  # and no thunk beside the node. The message names the type and never the value: interpolating a
+  # non-string is the coercion abort the refusal exists to replace.
+  #
+  # ★ THIS IS THE ONE BINDING THE REFUSAL ADDS TO THIS LET. Every binding here is a thunk allocated
+  # when the library is instantiated, whatever the caller then reads, so each derived constructor
+  # binds its own door-named singleton in a let LOCAL to it, paid only by a caller that forces it.
   vertexAt =
     door: id:
     if builtins.isString id then
@@ -28,7 +28,7 @@ let
         edges = [ ];
       }
     else
-      throw (notANode door id);
+      throw "gen-scope.${door}: got ${builtins.typeOf id}, expected a node identifier (a string)";
   vertex = vertexAt "vertex";
 
   # Mokhov's connect: cross-product edges from all vertices in g1 to all in g2.
@@ -63,54 +63,69 @@ let
     nodes = builtins.concatMap (g: g.nodes) gs;
     edges = builtins.concatMap (g: g.edges) gs;
   };
-  # Each derived constructor is built ONCE over the singleton constructor bound to its own name, so
-  # a refusal names the constructor the caller called and a call allocates what it did before the
-  # guard: the bound constructor is a shared value, never a fresh application per call.
-  verticesWith = v: vs: overlays (map v vs);
-  vertices = verticesWith (vertexAt "vertices");
-  edgeWith =
-    v: from: to:
-    connect (v from) (v to);
-  edge = edgeWith (vertexAt "edge");
-  edgesWith = e: es: overlays (map (x: e x.from x.to) es);
-  edges = edgesWith (edgeWith (vertexAt "edges"));
-  # Mokhov 2017 §5.1: path xs = edges (zip xs (tail xs)). O(n).
-  pathWith =
-    v: es: vs:
+  vertices =
+    let
+      v = vertexAt "vertices";
+    in
+    vs: overlays (map v vs);
+  edge =
+    let
+      v = vertexAt "edge";
+    in
+    from: to: connect (v from) (v to);
+  edges =
+    let
+      v = vertexAt "edges";
+      e = from: to: connect (v from) (v to);
+    in
+    es: overlays (map (x: e x.from x.to) es);
+  # Mokhov 2017 §5.1: path xs = edges (zip xs (tail xs)). O(n). `circuit` is the same walk under
+  # its own name, closed back to its head.
+  path =
+    let
+      v = vertexAt "path";
+      e = from: to: connect (v from) (v to);
+      es = ps: overlays (map (x: e x.from x.to) ps);
+    in
+    vs:
     if vs == [ ] then
       empty
     else if builtins.length vs == 1 then
       v (builtins.head vs)
     else
-      let
-        pairs = builtins.genList (i: {
+      es (
+        builtins.genList (i: {
           from = builtins.elemAt vs i;
           to = builtins.elemAt vs (i + 1);
-        }) (builtins.length vs - 1);
-      in
-      es pairs;
-  pathAt =
-    door:
-    let
-      v = vertexAt door;
-    in
-    pathWith v (edgesWith (edgeWith v));
-  path = pathAt "path";
+        }) (builtins.length vs - 1)
+      );
   circuit =
     let
-      p = pathAt "circuit";
+      v = vertexAt "circuit";
+      e = from: to: connect (v from) (v to);
+      es = ps: overlays (map (x: e x.from x.to) ps);
     in
-    vs: if vs == [ ] then empty else p (vs ++ [ (builtins.head vs) ]);
+    vs0:
+    if vs0 == [ ] then
+      empty
+    else
+      let
+        vs = vs0 ++ [ (builtins.head vs0) ];
+      in
+      es (
+        builtins.genList (i: {
+          from = builtins.elemAt vs i;
+          to = builtins.elemAt vs (i + 1);
+        }) (builtins.length vs - 1)
+      );
   # Mokhov 2017 §5.1 defines star as center→leaves. Inverted here: leaves→center.
   # Convention: parent edges point from child to parent.
-  starAt =
-    door:
+  star =
     let
-      v = vertexAt door;
-      vs = verticesWith v;
+      v = vertexAt "star";
+      vs = leaves: overlays (map v leaves);
     in
     center: leaves: connect (vs leaves) (v center);
-  star = starAt "star";
   # `connect` is associative, so folding it over the singleton vertices and emitting the cross
   # product in one indexed pass are the SAME VALUE — vertex sequence and edge sequence included.
   # The fold form re-copied the edge list it had built so far at every one of the n steps and paid
@@ -131,7 +146,7 @@ let
       bad = builtins.filter (v: !builtins.isString v) vs;
     in
     if bad != [ ] then
-      throw (notANode "clique" (builtins.head bad))
+      throw "gen-scope.clique: got ${builtins.typeOf (builtins.head bad)}, expected a node identifier (a string)"
     else
       {
         nodes = vs;
@@ -145,10 +160,11 @@ let
       };
   # Construct graph from recursive tree structure (Mokhov 2017 §5.1).
   # Input: { root: string, children: [tree] } where tree = { root, children }.
-  treeAt =
-    door:
+  tree =
     let
-      st = starAt door;
+      v = vertexAt "tree";
+      vs = leaves: overlays (map v leaves);
+      st = center: leaves: connect (vs leaves) (v center);
       go =
         t:
         let
@@ -158,13 +174,21 @@ let
         overlays ([ (st t.root childRoots) ] ++ childGraphs);
     in
     go;
-  tree = treeAt "tree";
   # Construct graph from a list of trees (forest).
   forest =
     let
-      tr = treeAt "forest";
+      v = vertexAt "forest";
+      vs = leaves: overlays (map v leaves);
+      st = center: leaves: connect (vs leaves) (v center);
+      go =
+        t:
+        let
+          childRoots = map (c: c.root) t.children;
+          childGraphs = map go t.children;
+        in
+        overlays ([ (st t.root childRoots) ] ++ childGraphs);
     in
-    ts: overlays (map tr ts);
+    ts: overlays (map go ts);
   # Flip all edge directions.
   transpose = graph: {
     inherit (graph) nodes;
