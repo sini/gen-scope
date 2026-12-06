@@ -1,5 +1,5 @@
 # THE ONE RESOLUTION CALCULUS — van Antwerpen, Poulsen, Rouvoet & Visser 2018 ("Scopes as Types"),
-# Fig. 1, run over an EVALUATED scope (den-hoag-gayc; ADR-0008, ADR-0024 carrier (L, E, <, r) + k).
+# Fig. 1, run over an EVALUATED scope (ADR-0008, ADR-0024 carrier (L, E, <, r) + k).
 #
 #   resolve { wf; dataFilter; mode ? "reachable"; order ?; group ? | groupBy ?; bound ?; direction ? "outbound"; } self from
 #
@@ -9,9 +9,9 @@
 # L̂ = L ∪ {$}, total over `wf`'s alphabet. The competition key k, the `d′ ≤d d` conjunct of (NR-Vis),
 # is stated as exactly one of `group`, a declared constant read before any datum, under which
 # resolution stays LAZY in data it shadows, and `groupBy`, a function of the answer, which reads data
-# and so forces every candidate it groups (den-hoag-gayc C1).
+# and so forces every candidate it groups.
 #
-# TWO CYCLE LAWS, ONE PER MODE (den-hoag-gayc Q4 = S):
+# TWO CYCLE LAWS, ONE PER MODE:
 #   · `reachable` is THE WALK LAW — a `genericClosure` over ⟨node, derivative-state⟩, so a revisit in
 #     a new state is a new item and the closure is the quotient of the walk by that pair. Exact on any
 #     graph, cyclic included, and linear in |nodes| × |states|.
@@ -36,7 +36,7 @@
 # warm evaluation recomputes every one. A letter whose attribute is undeclared is refused by name at
 # that read (`eval.nix`), never read as no edges.
 #
-# THE BOUNDARY MARKS ARE READ IN EVERY RESOLUTION (ADR-0026; den-hoag-gayc N1 (α), O8 (i)). At the
+# THE BOUNDARY MARKS ARE READ IN EVERY RESOLUTION (ADR-0026). At the
 # source of every edge the walk considers it reads `marks` (`structural.markAttribute`) and admits an
 # edge labelled `l` iff every mark in `marks src ++ bound src` admits `l`. `bound` is the query's
 # narrowing: it only removes edges, and the floor is never reachable from here. A scope that declares
@@ -144,8 +144,8 @@ let
     map (x: x.n.l) (filter (x: x.n.t == "lit") reached);
 
   # ── E — label well-formedness ──────────────────────────────────────────────────────────────────
-  # `expression` is a string, parsed under `maxLength` (the parser's recursion cap, a parameter:
-  # den-hoag-2dx7j), or a term the WFL constructors built. Every literal is checked against the
+  # `expression` is a string, parsed under `maxLength` (the parser's recursion cap, a parameter),
+  # or a term the WFL constructors built. Every literal is checked against the
   # alphabet, so a name outside L is refused rather than silently matching nothing.
   wellFormed =
     prelude.door
@@ -797,7 +797,7 @@ let
           [ ]
       ) visits;
 
-      # (NR-Vis) UNDER A DECLARED KEY, `group` (den-hoag-gayc C1, owner-ruled 2026-09-30): resolution
+      # (NR-Vis) UNDER A DECLARED KEY, `group`: resolution
       # stays lazy in data it shadows. Every candidate (a nullable visit) is in group `group` before
       # any datum is read, and presence is tested in shadowing order, rank class by rank class down
       # the trie of step prefixes: at a trie node the symbols (`$` for its nullable visits, then its
@@ -1056,7 +1056,7 @@ let
             builtins.seq (parentReadChecked (concatMap (s: s.st.examined or [ ]) steps))
               (builtins.elemAt steps (length steps - 1)).st.done;
           # The selection in walk order, as `answers` is everywhere else: sorted by `ix`, so no visit
-          # the selection did not examine is read (ADR-0008 item 1; den-hoag-gayc U1 rework).
+          # the selection did not examine is read (ADR-0008 item 1).
           picked = pick [ tree ];
           chosen = if length picked < 2 then picked else builtins.sort (a: b: a.ix < b.ix) picked;
           chosenKeys = builtins.listToAttrs (
@@ -1271,7 +1271,7 @@ let
         else if o ? group && o ? groupBy then
           refuse "resolve" "`group` and `groupBy` are both given; state exactly one competition key: `group`, a declared constant read before any datum (lazy in shadowed data), or `groupBy`, a function of the answer (strict: it forces every candidate it groups)"
         else if mode == "visible" && (o.groupBy or null) == null && !(o ? group) then
-          refuse "resolve" "mode \"visible\" requires a competition key, and it is never defaulted (den-hoag-l7af / ADR-0024 ruling 3): state `group = \"k\";` (a declared constant, lazy in shadowed data) or `groupBy = ans: …;` (a function of the answer, strict); a caller wanting the per-node reading states `groupBy = ans: ans.node;` explicitly"
+          refuse "resolve" "mode \"visible\" requires a competition key, and it is never defaulted (ADR-0024 ruling 3): state `group = \"k\";` (a declared constant, lazy in shadowed data) or `groupBy = ans: …;` (a function of the answer, strict); a caller wanting the per-node reading states `groupBy = ans: ans.node;` explicitly"
         else if o ? group && !(isString o.group) then
           refuse "resolve" "group is a ${typeOf o.group}, not a string; `group` is the competition key as a declared constant (a key computed from the answer is `groupBy`)"
         else if mode == "visible" && !(o ? order) then

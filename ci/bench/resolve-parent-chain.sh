@@ -4,7 +4,7 @@
 #
 #   nix develop ./ci --command ./ci/bench/resolve-parent-chain.sh   -> arm d rc nrThunks value, then the per-step exponents
 #
-# THE DEPTHS ARE FIXED at 10, 100 and 400: the gate's C2 isolate (den-hoag-gayc U1 landing gate),
+# THE DEPTHS ARE FIXED at 10, 100 and 400: the landing gate's isolate,
 # where the per-read D9 chain walk measured `inherit'` at 3,247 / 51,307 / 679,507 thunks.
 #
 # THE BUDGET is an exponent of 1.15 on `nrThunks` per step, as exact integer ratios so the refusal

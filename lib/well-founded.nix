@@ -317,7 +317,7 @@ in
     verdictNames
     Pos
     ;
-  # Positional (den-hoag-7gp66 P2, R7 rule 4): `wellFoundedModel interpretation program` — the
+  # Positional (R7 rule 4): `wellFoundedModel interpretation program` — the
   # program is the subject, the carried interpretation its configuration.
   wellFoundedModel = interpretation: program: wellFoundedModel { inherit program interpretation; };
 }

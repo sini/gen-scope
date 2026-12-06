@@ -1,7 +1,7 @@
 # A one-hop edge read is LINEAR in the edges it reads and in the calls made — the arms, read by
 # `resolve-one-hop.sh`.
 #
-# WHY THIS CANNOT BE A SUITE CELL. Each one-hop read is a resolution `wf = l` (den-hoag-4or0a U2),
+# WHY THIS CANNOT BE A SUITE CELL. Each one-hop read is a resolution `wf = l`,
 # and the suite pins its DENOTATION (the B cells of `ci/tests/walks-through-resolve.nix`). A dedup
 # that rebuilt its list per target answers the same set and reads green there; only a sweep over
 # sizes sees its class.

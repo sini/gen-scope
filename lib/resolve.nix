@@ -26,7 +26,7 @@ let
   door = import ./door.nix { inherit prelude; };
   relations = import ./traversal-names.nix;
 
-  # A one-hop edge read is the resolution `wf = l` under mode "reachable" (den-hoag-4or0a U2): the
+  # A one-hop edge read is the resolution `wf = l` under mode "reachable": the
   # targets of the edges labelled `l` that leave `id`, each once, in the edge list's declared order.
   # Mode "reachable" because the read answers TARGET SCOPES, and a scope's reachable set is
   # "reachable" by definition — not because edges form a set: the store keeps parallel identical
@@ -62,8 +62,8 @@ let
   # `parent*` under mode "visible", one rank (`$ < parent`, so the nearest declaration shadows every
   # farther one), one DECLARED competition group, and `single`. The declared `group` is what keeps a
   # shadowed ancestor's datum unforced: `default = throw "set X"` on an ancestor, overridden below,
-  # answers the override (den-hoag-gayc C1). A parent chain that returns to itself is
-  # refused by name at the calculus's `parent` read (den-hoag-gayc D9), which is the refusal this
+  # answers the override. A parent chain that returns to itself is
+  # refused by name at the calculus's `parent` read (D9), which is the refusal this
   # attribute always carried. Like every resolution it reads `marks` at each node it steps from.
   inheritWf = calculus.wellFormed {
     alphabet = [ "parent" ];
@@ -88,7 +88,7 @@ let
 
   # Inherited accumulator: the data along `parent*` from `id`, nearest first, one segment per scope.
   #
-  # ★ THE CHAIN IS A RESOLUTION, NOT A HAND WALK (den-hoag-4or0a). It is the calculus's `parent*`
+  # ★ THE CHAIN IS A RESOLUTION, NOT A HAND WALK. It is the calculus's `parent*`
   # under mode "reachable", whose answers come in first-reach order — nearest first on a chain — at
   # a cost linear in the chain on both the list and the update axis (`ci/bench/resolve-folds.sh`).
   # So it inherits the calculus's whole contract: a boundary mark at a scope withholds every edge it
@@ -276,7 +276,7 @@ let
             p = (self.node id).parent;
           in
           if p == null then [ ] else builtins.filter (cid: cid != id) (self._childOrder p)
-        # The two multi-step traversals are resolutions (den-hoag-4or0a), so each reads the marks, D9
+        # The two multi-step traversals are resolutions, so each reads the marks, D9
         # and the text-keyed id exactly as `resolve` does; a withheld edge drops its scopes silently.
         else if traverse == "ancestors" then
           map (a: a.node)
@@ -383,7 +383,7 @@ in
     followEdge
     collectByLabel
     ;
-  # THE DOORS (den-hoag-7gp66 P2, R7): options first, one closed set checked when `f opts` is formed,
+  # THE DOORS (R7): options first, one closed set checked when `f opts` is formed,
   # then the operands, then the protocol tail (`self id`), which stays positional and last (OQ5).
   inherit' = door.options "inherit'" [ "resolve" ] inherit';
   inheritAll = door.options "inheritAll" [ "extract" ] inheritAll;

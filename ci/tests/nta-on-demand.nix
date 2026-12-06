@@ -1,4 +1,4 @@
-# AN ON-DEMAND `nta` (`mkKind { ntaOnDemand = [ <name> ]; }`, den-hoag-8qenh OQ6 (c′)): its children are nodes of
+# AN ON-DEMAND `nta` (`mkKind { ntaOnDemand = [ <name> ]; }`): its children are nodes of
 # the one evaluation, reached by identifier and by `getNta`, and absent from every enumerating read. The kinds
 # and the graph are `_fixtures/nta-on-demand.nix`, shared with the circular refusal in `../tests-error.nix`.
 { genScope, ... }:
@@ -15,7 +15,7 @@ let
   # fifty `next` hops below the root, by identifier
   deep = builtins.foldl' (h: _: nextOf h) "r" (builtins.genList (i: i) 50);
   isNext = i: builtins.match ".*4:next1:g.*" i != null;
-  # `ntaOnDemand` is a set (den-hoag-bs7q7): two registries mint one `host` whose on-demand families
+  # `ntaOnDemand` is a set: two registries mint one `host` whose on-demand families
   # are declared in the order given, and `leaf` from the second is merged into the first, so the
   # registry door compares the first's `host` with the one the second's `leaf` resolved.
   hostDecl =
@@ -55,7 +55,7 @@ let
       decls.root = { };
       inherit kinds;
     };
-  # ── THE ORDER HOLDS ON THE ENUMERATED VIEW (den-hoag-jlmmr) ──
+  # ── THE ORDER HOLDS ON THE ENUMERATED VIEW ──
   # A host spawning `leaf` children written `z:sp` then `a:sp`, with an enumerable `sub` (keys `k2`,
   # `k1`) and a bounded `next`. Arm `od` declares `next` on demand; arm `en` does not. An on-demand
   # family is never enumerated, so it carries no order, and the enumerated order is `en`'s with the

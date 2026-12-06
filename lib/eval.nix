@@ -36,7 +36,7 @@ let
   # accessor's name before it reaches an attribute lookup. It answers the identifier's TEXT: an id
   # may carry store-path string context (`baseNameOf pkgs.hello`) and an attribute name cannot, so
   # every table the evaluator keys by id is read through this key, while the records it answers
-  # keep the id as the caller wrote it (den-hoag-di165). The refusal text is the one
+  # keep the id as the caller wrote it. The refusal text is the one
   # `string-argument.nix` words, since gen-graph's key former says it in the same words.
   identifier = key.attrKey;
 
@@ -831,7 +831,7 @@ let
             childId: builtins.substring 0 4 childId == ntaIdPrefix && decodeNta childId != null
           ) raw.nodeOrder;
           # The fields the substrate stamps, built once per produced kind and shared by its children.
-          # The kind's value (`kindValue`, den-hoag-l0y) is stamped only when the kind declares one,
+          # The kind's value (`kindValue`) is stamped only when the kind declares one,
           # decided here and never per child.
           stamp = {
             kind = produced;
@@ -955,7 +955,7 @@ let
   # product (`ntaTarget`). What they are not is ENUMERATED: the node set a walk materializes, a
   # node's child records and the structural projection are this view, the product without the
   # on-demand families. It is for a family whose children are unbounded and lazy, the reference
-  # fold's own regress (gen-merge's evaluation's own type, den-hoag-8qenh): every enumeration is
+  # fold's own regress (gen-merge's evaluation's own type): every enumeration is
   # total because it never descends one, and a demand descends exactly as far as it reads.
   # `onDemand` is `null` where no registered kind declares one, so such an evaluation pays nothing.
   ntaOnDemandOf =
@@ -1141,7 +1141,7 @@ let
           throw "${at hostKind id name}: group '${group}' key '${builtins.head colliding}' mints the identifier '${
             mintNtaId id name group (builtins.head colliding)
           }', which is already a registered node's. A registered id is answered from the scope's roots, so this child would be discarded silently. Register the node under another id."
-        # The host kind's value (`kindValue`, den-hoag-l0y) is stamped only when that kind declares
+        # The host kind's value (`kindValue`) is stamped only when that kind declares
         # one, and the child constructor is chosen here, once per group, never tested per child: an
         # `nta` kind nests (gen-merge's module tree), so a per-child charge compounds per tree.
         # Each constructor spells `mintNtaId`'s body in place, with the host bound to `id`, rather
@@ -1644,7 +1644,7 @@ let
             # child, as `demand` does. The host's product resolves first: an absent NTA, group or key
             # is refused by name before anything else is checked (`ntaMember`'s text, naming the
             # host). Only once that resolves does an unknown or quotient attribute refuse — as
-            # `getNta`'s own door-named text (7gp66 R6), not by `get`'s reused message, since the
+            # `getNta`'s own door-named text (R6), not by `get`'s reused message, since the
             # caller invoked `getNta` and never minted or saw the child's identifier.
             getNtaAt =
               acc: host:
@@ -2860,7 +2860,7 @@ let
           # exactly as the production accessor's round-open arm applies it on `child.id`
           # (`getNtaAt`): the child is never re-read through the public `get`, so `getNta` mints
           # no identifier, decodes none, and never resolves the child through one — its own
-          # door-named refusals fire (7gp66 R6) rather than `get`'s reused, id-naming text, since
+          # door-named refusals fire (R6) rather than `get`'s reused, id-naming text, since
           # the caller invoked `getNta` and never minted or saw the child's identifier.
           debugGetNta =
             s: host: name: group: key: attrName:
@@ -3071,7 +3071,7 @@ in
     # refusal. `tryEval` catches the throw and discards its text, so the validator is the only
     # CI-testable form of a guard whose message names the reader, the target and the relation.
     ;
-  # THE DOORS (den-hoag-7gp66 P2, R7): options first, one closed set, then the operands.
+  # THE DOORS (R7): options first, one closed set, then the operands.
   #   eval      { decision?; declaredDependencies?; parseParent?; prior?; provenance?; } attributes scope
   #   evalDebug { parseParent?; } attributes scope
   # The scope is the subject — what is evaluated — and the attribute set is the grammar it is

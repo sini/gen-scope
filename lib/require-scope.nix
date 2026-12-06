@@ -43,7 +43,7 @@
 # hand-built record need not carry the field — a node set with no kinds has nothing to spawn and
 # therefore nothing to bound.
 #
-# ── AND EVERY NODE'S KIND VALUE AGREES WITH ITS KIND'S (den-hoag-l0y) ──
+# ── AND EVERY NODE'S KIND VALUE AGREES WITH ITS KIND'S ──
 # A kind carries its gen-schema kind value and every node of it carries the same one; gen-select
 # matches `sel.kind` on the NODE's copy. A hand-built record whose node of registered kind K carries
 # a value K does not declare gives the node two kinds that silently disagree — the registry's and

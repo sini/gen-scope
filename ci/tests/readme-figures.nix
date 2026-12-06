@@ -1,4 +1,4 @@
-# THE README'S SUITE FIGURES, BOUND TO THE SUITES THEMSELVES (den-hoag-7q7r4).
+# THE README'S SUITE FIGURES, BOUND TO THE SUITES THEMSELVES.
 #
 # WHAT WENT WRONG. README.md's "Testing" section recorded `850 tests across 55 suites` and
 # `125 tests across 15 suites` while the planes measured 928/61 and 141/19 — all four numbers stale,

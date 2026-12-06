@@ -1,5 +1,5 @@
-# THE REACH CENSUS (premise §7.1 P14, "one query vocabulary"; den-hoag-25dd7, owner arm (a)
-# 2026-10-05): every relation this substrate CARRIES is reached by a ONE-LETTER resolution, and by
+# THE REACH CENSUS (premise §7.1 P14, "one query vocabulary"):
+# every relation this substrate CARRIES is reached by a ONE-LETTER resolution, and by
 # no caller predicate.
 #
 # THE DOMAIN is the lift, not a list written here. `mkRoots` carries exactly `edgeGraphs ∪ {P, I}`

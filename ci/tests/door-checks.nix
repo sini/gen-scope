@@ -1,4 +1,4 @@
-# THE DOORS (den-hoag-7gp66 P2 — `prelude.door`) — every published step taking a record catches its
+# THE DOORS (`prelude.door`) — every published step taking a record catches its
 # own violations.
 #
 # A native closed formal (`{ dataFilter, … }:`) aborts UNCATCHABLY on an unknown or a missing
@@ -296,7 +296,7 @@ in
     # pass here.
     test-every-options-step-publishes-the-row-as-its-contract = {
       # `next` is the chained rows' record step, pinned by the parity cell; here only WHICH rows
-      # publish one (den-hoag-ak8va).
+      # publish one.
       expr = builtins.mapAttrs (n: _: {
         contract = builtins.removeAttrs S.${n}.__contract [ "next" ];
         hasNext = S.${n}.__contract ? next;
@@ -343,7 +343,7 @@ in
       ) guarded;
       expected = each (_: [ ]) guarded;
     };
-    # PARITY (den-hoag-ak8va, gate C1; gating): every guarded record step is published AS DATA by
+    # PARITY (gating): every guarded record step is published AS DATA by
     # its options step, `__contract.next` (past a positional node), and the nest, read without
     # application, equals the contract the record step answers with.
     test-every-guarded-record-step-is-its-options-step-next = {

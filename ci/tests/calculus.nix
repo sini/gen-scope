@@ -1,9 +1,9 @@
-# THE ONE RESOLUTION CALCULUS (`lib/calculus.nix`, den-hoag-gayc U1b, U1c, U1d) — the gating cells.
+# THE ONE RESOLUTION CALCULUS (`lib/calculus.nix`) — the gating cells.
 #
 # Every fixture is an EVALUATED scope: a node set lifted by `mkRoots`, each letter `l` read from
 # an `edges-l` attribute, `imports` from the import relation, `parent` from the node record, and the
-# boundary-mark floor from `marks`. The mode-law cells are the design's cycle-law fixtures
-# (reports/den-hoag-gayc-cycle-law-v0, design-gate-v0), whose reference is gen-graph 0db4e737's
+# boundary-mark floor from `marks`. The mode-law cells are the design's cycle-law fixtures,
+# whose reference is gen-graph 0db4e737's
 # opposite-law mode on the same graph: `reachable` is the walk law, `witnesses` the acyclic-path law.
 #
 # Refusal TEXT is pinned in `ci/tests-error.nix`'s `calculus-refusals`; here each refusal is shown
@@ -1312,7 +1312,7 @@ in
       };
     };
 
-    # ── U1c (den-hoag-gayc §3a): the intended answer changes, each against the retired surface ──
+    # ── U1c: the intended answer changes, each against the retired surface ──
 
     # T4: c —P→ p —I→ c. The acyclic-path law drops the return to c; `queryAll` counted it again.
     test-U1c-T4-witnesses-drop-the-revisit = {
@@ -1478,7 +1478,7 @@ in
       };
     };
 
-    # ── U1d (den-hoag-gayc; ADR-0024 `direction`): the converse ──
+    # ── U1d (ADR-0024 `direction`): the converse ──
     # O3: the retired `queryReverse`'s counting contract IS (NR-Cons) witnesses over the converse,
     # order included — read against the frozen reference on the spec's own fixture.
     test-U1d-O3-witnesses-over-the-converse-are-queryReverse = {
@@ -1591,7 +1591,7 @@ in
         undeclared = true;
       };
     };
-    # ── U2e (den-hoag-gayc; ADR-0024 `direction`): `parent` has a converse ──
+    # ── U2e (ADR-0024 `direction`): `parent` has a converse ──
     # Inbound, `parent` steps to every node whose `.parent` is the node read (the scopes it
     # contains), read from `.parent` and never from `children`, which a lift leaves empty. The same
     # alphabet walked outbound climbs.
@@ -1728,7 +1728,7 @@ in
       }) refusals;
     };
 
-    # ── the visibility order compares the same head scope at every step (den-hoag-vvu9r) ──
+    # ── the visibility order compares the same head scope at every step ──
     # van Antwerpen 2018 Fig. 1's `<p` recurses only through an equal STEP. `s —imports→ x` and
     # `s —imports→ y —imports→ z` share the label and part at the scope, so under `$ < imports` both
     # declarers `x` and `z` are visible under either competition key, where a label-word reading
@@ -1884,7 +1884,7 @@ in
         ];
       };
     };
-    # ── a context-carrying letter (den-hoag-we7kr) ──
+    # ── a context-carrying letter ──
     # A letter built from a store path carries string context, and a context-carrying string as an
     # attribute name aborts the evaluator uncatchably. Every rank, converse, edge-attribute,
     # competition-id and withheld-index table is keyed through `attrKey`, so the letter is ranked,
@@ -1989,7 +1989,7 @@ in
       };
     };
 
-    # THE AUTOMATON IS UNFOLDED ON DEMAND (den-hoag-9z993; gen-demo
+    # THE AUTOMATON IS UNFOLDED ON DEMAND (gen-demo
     # `derivative-automaton-built-on-demand`). `(a|b)* a (a|b)^20` has about 2^21 derivative
     # states and this walk visits 22, so the answer is a value only while states are built as the
     # walk reads them. ★ THE RED IS NOT A VALUE: an eager or depth-unbounded construction would

@@ -1965,11 +1965,11 @@ in
     # `mkRoots`' own partial-function refusal recommends but did not, until now, ship. 93 rather
     # than 89: the `nta` channel publishes `mintNtaId`/`decodeNta` from `eval.nix` and
     # `childDepth`/`flattenChildren` from `structural.nix`. 92 rather than 93: `paramAttr` is
-    # retired (`den-hoag-4kh.53.54`, R§10.1 carry note in `README.md`). 93 rather than 92: the
-    # minting module publishes `argumentBinding` beside `mintStrata` (`den-hoag-0cmbt`).
+    # retired (R§10.1 carry note in `README.md`). 93 rather than 92: the
+    # minting module publishes `argumentBinding` beside `mintStrata`.
     # 97 rather than 93: the calculus (`calculus.nix`) publishes `wellFormed`, `labelOrder`, `neron` and
     # `wfl` beside `resolve`, a name it takes over from the retired selector. 91 rather than 97:
-    # `buildNodes` and the five retired resolution names are no published names (den-hoag-ufv7b).
+    # `buildNodes` and the five retired resolution names are no published names.
     test-the-comparand-is-the-library-without-this-module = {
       expr = builtins.length incumbentNames;
       expected = 91;

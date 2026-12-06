@@ -15,14 +15,14 @@
 }:
 let
   # The key former under THIS library's name, applied once: every module that keys by a node id takes
-  # it rather than applying gen-graph's former again (den-hoag-di165).
+  # it rather than applying gen-graph's former again.
   scopeKey = graph.key "gen-scope";
 
   # The library's OWN algebraic-graph constructors, which are a different thing from the graph
   # library bound as `graph`: these build a scope graph out of vertices and overlays, that one
   # answers reachability and partition questions about a graph already built.
   #
-  # `connect` and `edge` publish as R7 (b) records, `{ from; to; }` (den-hoag-7gp66 P2): both
+  # `connect` and `edge` publish as R7 (b) records, `{ from; to; }`: both
   # operands are of one sort and the direction is the whole meaning, so each is named rather than
   # remembered by position. `lib/graph.nix` depends on nothing and keeps the positional cores, which
   # its own derived constructors (`star`, `edges`, `path`) call; the doors are bound here, where the
@@ -61,7 +61,7 @@ let
   };
   # The one resolution calculus. It takes gen-graph's published key former applied under THIS
   # library's name, so a refusal it raises reads `gen-scope.<door>` and the key discipline is the
-  # one gen-graph states, bound once rather than copied (den-hoag-gayc C7).
+  # one gen-graph states, bound once rather than copied.
   calculus = import ./calculus.nix {
     inherit prelude;
     key = scopeKey;

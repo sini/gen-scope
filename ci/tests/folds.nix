@@ -264,7 +264,7 @@ let
     tag = "from-emission";
   };
 
-  # ── CONTRIBUTOR EDGES (den-hoag-bluqd) ──
+  # ── CONTRIBUTOR EDGES ──
   # A checker in gen-types' contract (`verify : value -> null | string`), written by shape: the
   # vocabulary reads `verify` and nothing else, and gen-scope takes no gen-types input.
   intChecker = {
@@ -556,7 +556,7 @@ in
       };
     };
 
-    # ── CONTRIBUTOR EDGES: WHAT A FOLD IS HANDED (den-hoag-bluqd) ──
+    # ── CONTRIBUTOR EDGES: WHAT A FOLD IS HANDED ──
     # Every refusal's TEXT, the sited one, is pinned in `../tests-error.nix` `folds-refusals`.
     test-typed-is-in-the-vocabulary = {
       expr = folds ? typed;
@@ -660,8 +660,8 @@ in
     };
   };
 
-  # ── `set` AND `mergeAttrsDeep` (den-hoag-izo7a) ──
-  # The two `==`-collapsing folds. Each collapse is a quotient (den-hoag-kunjm): the kept value
+  # ── `set` AND `mergeAttrsDeep` ──
+  # The two `==`-collapsing folds. Each collapse is a quotient: the kept value
   # carries its twins' store contexts, so the context cells count the paths the kept value carries,
   # against `unique`'s own count on the same twins as the control. Every refusal's TEXT is pinned in
   # `../tests-error.nix` `folds-refusals`; the cells here pin that each is reached.
@@ -822,7 +822,7 @@ in
           && deep reversed == deep fleet;
         expected = true;
       };
-      # A `_type`-tagged set is a LEAF (den-hoag-izo7a OQ-2): two equal ones collapse as leaves, and
+      # A `_type`-tagged set is a LEAF: two equal ones collapse as leaves, and
       # one beside an untagged namespace sharing a field name is refused, never read as a namespace.
       test-mergeAttrsDeep-collapses-equal-tagged-leaves = {
         expr = deep [

@@ -1,4 +1,4 @@
-# PRODUCER-BOUNDED DELEGATION — a reader handed out as a value (den-hoag-9pt45, ruled arm (a)).
+# PRODUCER-BOUNDED DELEGATION — a reader handed out as a value.
 #
 # The routes and their bound, cold, read off `_fixtures/reader-delegation.nix`. The warm half (gen-memo's
 # real warm fold: the target edited, warm = a fresh cold fold) is gen-memo's, in its

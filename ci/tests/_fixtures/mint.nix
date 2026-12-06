@@ -47,7 +47,7 @@ let
   # here. `mintModule` is the module before injection, and substituting one of its formals is how a
   # cell observes what the minting instance hands its driver.
   #
-  # The entry is positional, `mintStrata kinds emitters` (den-hoag-7gp66 P2); the fixtures stay the
+  # The entry is positional, `mintStrata kinds emitters`; the fixtures stay the
   # two named values they always were, and this handle applies them in the entry's order.
   mint = args: genScope.mintStrata args.kinds args.emitters;
   mintModule = import ../../../lib/mint.nix;
@@ -286,7 +286,7 @@ let
   # A second cross-pass pair, complementing the one above: this one has a key the LATER pass
   # repeats with the SAME value the earlier pass already settled (agreement, not replacement) next
   # to a key only the later pass declares (addition). Both merge onto the one node, which is the
-  # merge arm den-hoag-bp6u rules distinctly from the refuse arm below.
+  # merge arm, distinct from the refuse arm below.
   crossPassAgreeingEarly = mkEmitter {
     pass = 0;
     identifier = "csvc";
@@ -308,7 +308,7 @@ let
   ];
 
   # A cross-pass pair where the LATER pass DISAGREES on a key the earlier pass already settled —
-  # the replacement den-hoag-bp6u refuses by name. Same mechanism as `conflictA`/`conflictB` above;
+  # the replacement refused by name. Same mechanism as `conflictA`/`conflictB` above;
   # only the two emitters' passes differ, which is what makes this cross-pass rather than same-pass.
   crossPassConflictA = mkEmitter {
     pass = 0;
@@ -361,7 +361,7 @@ let
     site = "site-y";
   };
 
-  # ── THE SILENT-DROP PAIR (den-hoag-mintone-silent-drop-1wjov) ──
+  # ── THE SILENT-DROP PAIR ──
   # `wellFormedEmitter` carries exactly the six fields an emitter has; `smuggledFieldEmitter` is that
   # same record plus one `mintOne` never reads, standing for a kind-option contribution smuggled onto
   # an emitter. `mkEmitter`'s own formals are closed the same way `mintOne`'s now are, so the surplus

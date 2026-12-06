@@ -17,7 +17,7 @@ let
     }
     // extra;
 
-  # The retired `query` and `ambiguous`, read through the one calculus (den-hoag-gayc U1c). Néron's
+  # The retired `query` and `ambiguous`, read through the one calculus. Néron's
   # D < I < P is `neron` under mode "visible" with one competition group; `transitiveImports` is
   # the WFL `parent* imports*`; a retired shadowing flag is a stated `order`. An ambiguity is more
   # than one DISTINCT declaring node among the witnesses (D10).
@@ -131,8 +131,8 @@ in
 
     # The retired `importShadowsParent = false` as the order its name states: `imports` and `parent`
     # share one rank (I ∥ P), so the import and the inherited value are two origins and `single`
-    # refuses the AMBIGUITY. The retired flag was inert here and answered "imported" (den-hoag-gayc
-    # U1c flag cells); `imports` before `parent` is `neron`, the cell above.
+    # refuses the AMBIGUITY. The retired flag was inert here and answered "imported";
+    # `imports` before `parent` is `neron`, the cell above.
     test-import-does-not-shadow-parent = {
       expr = didRefuse (
         let

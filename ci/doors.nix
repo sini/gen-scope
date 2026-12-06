@@ -1,4 +1,4 @@
-# THE DOOR TABLE (den-hoag-7gp66 P2 — `prelude.door`, R7 argument structure / R5 field closure) —
+# THE DOOR TABLE (`prelude.door`, R7 argument structure / R5 field closure) —
 # every published step of gen-scope that takes a RECORD, read by `ci/tests/door-checks.nix`
 # (catchability, contracts, the guard, G3) and `ci/tests-error.nix`'s `door-checks` (the refusal
 # bytes). It lives outside ./tests so the harness does not collect it as a test module.

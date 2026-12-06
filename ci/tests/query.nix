@@ -5,8 +5,8 @@ let
     collectByKind
     ;
 
-  # The retired `query`, `queryAll` and `ambiguous`, read through the one calculus (den-hoag-gayc
-  # U1c): Néron's D < I < P is `neron` under mode "visible"; the identify-all reading is mode
+  # The retired `query`, `queryAll` and `ambiguous`, read through the one calculus:
+  # Néron's D < I < P is `neron` under mode "visible"; the identify-all reading is mode
   # "witnesses"; an ambiguity is more than one DISTINCT declaring node among the witnesses (D10).
   transitiveWf = genScope.wellFormed {
     alphabet = [
@@ -37,7 +37,7 @@ let
   ambiguous =
     dataFilter: self: id:
     builtins.length (lib.unique (map (a: a.node) (witnesses dataFilter self id))) > 1;
-  # The retired `queryReverse` (den-hoag-gayc U1d): witnesses over the converse of `imports`, one
+  # The retired `queryReverse`: witnesses over the converse of `imports`, one
   # answer per acyclic reverse path, importers in `allNodeIds` order.
   queryReverse =
     {
@@ -278,7 +278,7 @@ let
 in
 {
   flake.tests."query" = {
-    # The retired resolution surfaces and `buildNodes` are no published names (den-hoag-ufv7b); the
+    # The retired resolution surfaces and `buildNodes` are no published names; the
     # one calculus and `mkRoots` are.
     test-the-retired-names-are-absent = {
       expr =
@@ -322,7 +322,7 @@ in
       expected = "from-b";
     };
 
-    # ★ RE-EXPECTED UNDER THE CALCULUS (den-hoag-gayc U1c, T6). `b` and `c` both declare `val`, and
+    # ★ RE-EXPECTED UNDER THE CALCULUS. `b` and `c` both declare `val`, and
     # under transitive imports `a` reaches `b` along `imports` and `c` along `imports imports`. The
     # retired `query` refused the pair as an AMBIGUITY; the visibility order ranks `$` before
     # `imports`, so the one-step path is strictly more specific and `b` shadows `c`. An ambiguity is

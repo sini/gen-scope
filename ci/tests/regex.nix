@@ -499,7 +499,7 @@ in
       expected = false;
     };
 
-    # ── a constructor-built term keys at any depth (den-hoag-regex-statekey-ceiling-4ok8y) ──
+    # ── a constructor-built term keys at any depth ──
     # `chain n` nests n levels through the constructors, no parse, folded strictly. Each node's
     # key is forced when the node is built, so reading the root's key walks nothing: before
     # that, forcing it walked the chain and met the call-depth ceiling (near 2,500 levels under

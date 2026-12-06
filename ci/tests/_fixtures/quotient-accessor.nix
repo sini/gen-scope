@@ -106,7 +106,7 @@ in
       )
       roots;
 
-  # The same reuse path handed the PLANE's facade as its prior (den-hoag-fja3w). The facade carries
+  # The same reuse path handed the PLANE's facade as its prior. The facade carries
   # `get`, `nodeIds` and `resolutional`, no representative demand, so serving the clean quotient
   # attribute is refused by name rather than aborting on a missing attribute.
   warmFacade =

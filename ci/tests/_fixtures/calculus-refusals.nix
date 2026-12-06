@@ -1,4 +1,4 @@
-# The calculus's refusal table (den-hoag-gayc build spec §2.4), one planted value per row and arm,
+# The calculus's refusal table, one planted value per row and arm,
 # each beside its unplanted twin. `ci/tests/calculus.nix` reads catchability (`tryEval` false on the
 # plant, the twin answers); `ci/tests-error.nix` pins the text. Row 6 is dropped (D8); row 17 is the
 # engine's ADR-0033 guard, unchanged, and is pinned by that guard's own cells.
@@ -273,7 +273,7 @@ in
     plant = goodOrder.pathPrecedes [ { label = "c"; } ] [ ];
     twin = goodOrder.pathPrecedes [ { label = "a"; } ] [ ];
   };
-  # `pathPrecedes` reads a step's `to` at an equal label and the heads' `from` (den-hoag-vvu9r).
+  # `pathPrecedes` reads a step's `to` at an equal label and the heads' `from`.
   row7-step-without-to = {
     plant = goodOrder.pathPrecedes [ (step "o" "a" null) ] [ (step "o" "a" "x") ];
     twin = goodOrder.pathPrecedes [ (step "o" "a" "x") ] [ (step "o" "a" "x") ];
@@ -303,7 +303,7 @@ in
     plant = go (builtins.removeAttrs vis [ "groupBy" ]) ok;
     twin = go vis ok;
   };
-  # ── the declared key `group` (den-hoag-gayc C1): G1–G5 ──
+  # ── the declared key `group`: G1–G5 ──
   rowG1-group-and-groupBy = {
     plant = go (vis // { group = "x"; }) ok;
     twin = go gvis ok;
@@ -555,7 +555,7 @@ in
         dataFilter = x;
       } ok "a").answers;
   };
-  # D9 under the converse (den-hoag-gayc U2e): the walk reads `parent` at the start, so a cycle at
+  # D9 under the converse: the walk reads `parent` at the start, so a cycle at
   # it, or above it, is refused there; the twin is the same scope with the cycle broken.
   row16-parent-cycle-inbound = {
     plant = upward {

@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Reads the `resolve-datafilter-calls.nix` arms and REFUSES if a `visible` read applies `dataFilter`
-# more than once per visit it reads (den-hoag-gayc C1 spec §2.2 item 4: the value is the datum the
+# more than once per visit it reads (the value is the datum the
 # presence test already forced).
 #
 #   ./ci/bench/resolve-datafilter-calls.sh   -> arm rc applications want value

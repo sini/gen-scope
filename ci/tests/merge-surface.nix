@@ -1,7 +1,7 @@
 # The refusing merge: over the library's real module record, and over module sets this file builds.
 #
 # `lib/default.nix` publishes a literal of `inherit (modules.<m>)` clauses, lazy per name, so the
-# fold no longer runs at load (den-hoag-9lg69). It runs here instead, over the same record
+# fold no longer runs at load. It runs here instead, over the same record
 # `lib/modules.nix` returns, and the literal is held equal to what the fold produces, name for name.
 # Totality over the module set is kept: the fold reads every module, whoever authored it. What
 # moved is when it is checked, and no caller input reaches it (the formals cell below).

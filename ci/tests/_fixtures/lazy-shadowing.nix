@@ -1,4 +1,4 @@
-# Resolution stays lazy in data it shadows (den-hoag-gayc C1, owner-ruled 2026-09-30) — the fixtures
+# Resolution stays lazy in data it shadows — the fixtures
 # `ci/tests/lazy-shadowing.nix` (answers) and `ci/tests-error.nix`'s `lazy-shadowing` (what must
 # still throw) share. Every throwing datum names itself, so an expected error says WHICH datum was
 # forced.
@@ -177,7 +177,7 @@ rec {
     } cycleRead "s").single
       "k";
 
-  # FORCING ORDER inside one tried rank class (den-hoag-f8ikh): `r` imports the class in kid order,
+  # FORCING ORDER inside one tried rank class: `r` imports the class in kid order,
   # one rank under `imports*`, and two reads in it throw. The selection reads a class's members in
   # kid order, each member's edges then its datum, so the earlier read is the error reported: which
   # error surfaces, and whether a later abort is reached at all, is part of the denotation.

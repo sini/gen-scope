@@ -313,7 +313,7 @@ let
     }
   ) "t2";
 
-  # ── U1-h · an `nta` cycle pays the stated price (den-hoag-n6dh7 spec item 8) ──
+  # ── U1-h · an `nta` cycle pays the stated price ──
   # A `tree` host whose one NTA's key set reads `n`, and `n` counts the host's children through the
   # published composed read — which includes the `nta` ones. The key set therefore depends on a value
   # that depends on the children the key set decides. Unit 1 adds no re-entry guard: the production
@@ -386,7 +386,7 @@ let
       )
     );
 
-  # U2.0-c · one evaluation per node (den-hoag-n6dh7 Unit 2.0). Three children, each carrying one
+  # U2.0-c · one evaluation per node. Three children, each carrying one
   # grandchild. A child (depth 1) or a grandchild (depth 2, read inside its host's own body) is read
   # through the host's record with `getNta` AND by identifier, in either order, and its probe
   # applies ONCE: n firings. The live control reads by identifier through a SECOND evaluation: 2n.
@@ -502,7 +502,7 @@ let
     else
       builtins.seq byId (viaRecord + byId);
 
-  # U2.0-h — the `nta` channel's cost per child (den-hoag-n6dh7 D2). A host with `n` children,
+  # U2.0-h — the `nta` channel's cost per child. A host with `n` children,
   # each seeded by one two-step address into the host's `defs`, reads every child through its own
   # record with `getNta`, and each child reads its seed and its host's `pos` at its coordinates
   # with `getHostAt`: the seed read, the channel and the host read, once per child. The runner
@@ -567,7 +567,7 @@ let
     in
     ev.get "h" "sum";
 
-  # den-hoag-jlmmr — the spawn channel's walk cost per child. A host spawns `n` leaf children as an
+  # The spawn channel's walk cost per child. A host spawns `n` leaf children as an
   # attribute set, and the program walks `allNodeIds` and reads one attribute per node: the walk the
   # child order rides on, and every leaf's two empty child channels. The value is n + 1 + (n + 1).
   walkCost =
@@ -638,7 +638,7 @@ let
     in
     if what == "ids" then builtins.length ev.allNodeIds else ev.get deepest "depth";
 
-  # den-hoag-izo7a — the two `==`-collapsing folds' cost, beside the constructions their specs
+  # The two `==`-collapsing folds' cost, beside the constructions their specs
   # reject, built here (never in lib/) as the runner's live controls. Each value is `deepSeq`'d,
   # so a counter reads the whole fold and never an unforced spine.
   inherit (import "${libSrc}/folds.nix" { inherit prelude; }) folds;
@@ -767,7 +767,7 @@ let
     in
     forced r (builtins.length r);
 
-  # den-hoag-hm8t1 — one dedup group of `n` claims, each writing its own resource key: the
+  # One dedup group of `n` claims, each writing its own resource key: the
   # group's per-key combination over `n` keys and `n` contributors. The runner reads the
   # evaluator's function calls at three sizes and requires linear growth; a per-key scan of the
   # group grows as keys × claims. The value is the hand-derived key count, n.

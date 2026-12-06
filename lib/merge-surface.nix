@@ -8,7 +8,7 @@
 # remembered a cell.
 #
 # WHERE IT RUNS: in the suite (`ci/tests/merge-surface.nix`), over the record `lib/modules.nix`
-# returns, and not at load (den-hoag-9lg69). `lib/default.nix` publishes a literal of
+# returns, and not at load. `lib/default.nix` publishes a literal of
 # `inherit (modules.<m>)` clauses, lazy per name, and the suite holds that literal equal to this
 # fold's result. Folding at load forced all nineteen modules for every caller, demanded or not, and
 # no caller input can reach the refusal: the module name sets read none of the library's formals.

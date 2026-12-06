@@ -1,4 +1,4 @@
-# THE ARGUMENT-BINDING CONSTRUCTOR'S ADMITTING HALF (den-hoag-0cmbt U5, K1). Each key of the preimage
+# THE ARGUMENT-BINDING CONSTRUCTOR'S ADMITTING HALF. Each key of the preimage
 # separates two bindings that differ in it alone, so a constructor that dropped a key reds the arm
 # naming it. The refusals — the closed route set and the definer rule — are message cells in
 # `ci/tests-error.nix`'s `argument-binding-refusals`.

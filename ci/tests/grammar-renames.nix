@@ -1,4 +1,4 @@
-# THE GRAMMAR'S NAMES FOR THE SCOPE GRAPH (den-hoag-7gp66 P3 L2, rows 1, 10, 11 and 14).
+# THE GRAMMAR'S NAMES FOR THE SCOPE GRAPH.
 #
 # A node's category is its KIND and the scope graph's points are NODES, so the published names say
 # so: `mkRoots` constructs the scope record, `nodesByKind` / `collectByKind` / the evaluated scope's

@@ -1,4 +1,4 @@
-# THE BENCH HEADERS' DENOTATION CLAIMS, DERIVED RATHER THAN TYPED (den-hoag-wmrpf).
+# THE BENCH HEADERS' DENOTATION CLAIMS, DERIVED RATHER THAN TYPED.
 #
 # WHAT WAS WRONG. Every complexity bench under `ci/bench/` opens by saying the suite already pins
 # its constructor's DENOTATION, and names the cells that do it. That sentence is COPIED when the

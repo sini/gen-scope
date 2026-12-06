@@ -271,7 +271,7 @@ let
     );
     unguarded-key-empty-wrapped = didThrow (unguardedKeySame 42 [ ]);
 
-    # ── `set` AND `mergeAttrsDeep` (den-hoag-izo7a): `same`'s precondition at both ──
+    # ── `set` AND `mergeAttrsDeep`: `same`'s precondition at both ──
     # The deep merge's leaves: refused by name, where the unguarded join ends on the diagnostic.
     deep-guarded-wrapped = didThrow (
       folds.mergeAttrsDeep "k" (sited [

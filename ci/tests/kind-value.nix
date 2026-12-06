@@ -1,11 +1,11 @@
-# A KIND CARRIES ITS KIND VALUE, AND EVERY NODE OF THAT KIND CARRIES IT (den-hoag-l0y, arm (B′)).
+# A KIND CARRIES ITS KIND VALUE, AND EVERY NODE OF THAT KIND CARRIES IT.
 # The refusals are message cells in `ci/tests-error.nix`'s `kind-value-refusals`; these are the
 # admitting half over the same fixtures.
 #
 # The kind values here are SHAPE fixtures: records carrying gen-schema's tagged sum
 # (`kind`, `__mint.minted`) and its total `__sealed` without having been minted. That is the whole
 # of what gen-scope reads — it takes no gen-schema input; its door asks `__mint ? minted`, and two
-# values at one mark are decided over `__sealed` (den-hoag-gzjf7) — so a minted value and this
+# values at one mark are decided over `__sealed` — so a minted value and this
 # fixture cross the door identically. The minted value's behaviour at `sel.kind` is gen-select's to
 # test.
 { genScope, ... }:
@@ -159,7 +159,7 @@ in
       expr = handBuilt bareReg { kindValue = hostA; };
       expected = [ "a" ];
     };
-    # den-hoag-dg8d1: a kind value beside sealed components is admitted and bucketed by its MARK
+    # A kind value beside sealed components is admitted and bucketed by its MARK
     # (gen-algebra's `hasMark`/`markOf`), where `identityOf` answers the compared arm for it. Both
     # doors read it: `mkKinds` admission and the eval door's node-against-registry comparison, whose
     # live arm is a node carrying a different kind's value.
@@ -175,7 +175,7 @@ in
         contradicting = false;
       };
     };
-    # gzjf7: at one mark the sealed subjects decide, so a node carrying its kind's OWN sealed value
+    # At one mark the sealed subjects decide, so a node carrying its kind's OWN sealed value
     # is admitted, and so is a `//` merge whose two records carry that one value.
     test-gzjf7-one-sealed-value-at-one-mark-is-one-kind = {
       expr = {

@@ -34,7 +34,7 @@
   key,
 }:
 # `foldEquations { settings?; prior?; decision?; } { scope; parseParent; schedule; declaredDependencies; }`
-# (den-hoag-7gp66 P2, R7): the one option leaves to a closed set first, and the four operands stay ONE
+# (R7): the one option leaves to a closed set first, and the four operands stay ONE
 # open record — R7 (a): the scope is the subject, and the schedule, the parent reading and the
 # declared relation are three configuration operands with no order among them a caller could read
 # off the call. The record is guarded against the options step, so `settings` given on it is refused
@@ -283,7 +283,7 @@ builtins.mapAttrs (import ./door.nix { inherit prelude; }).chained {
         trace =
           id:
           # `trace` is keyed by the id's text: an id carrying store-path string context names no
-          # attribute (den-hoag-di165).
+          # attribute.
           trace.${key.attrKey "trace" id}
           or (throw "gen-scope: no trace for node '${id}' — node not reachable from roots");
       };

@@ -342,7 +342,7 @@ in
     # `//`; it is a resolution now (`parent*`, mode "reachable"). The cell below covers behaviour the
     # 895 did not reach, and its value was derived by running the PRIOR implementation and the
     # replacement side by side rather than by reading either one. Its sibling, the cycle cell, is a
-    # refusal since den-hoag-4or0a (D9): `tests-error.nix`'s `walks-through-resolve`.
+    # refusal (D9): `tests-error.nix`'s `walks-through-resolve`.
 
     # A SUPPLIED `combine` FOLDS RIGHT — `combine local (combine parent (combine grandparent …))` —
     # and the association is the assertion, not the membership. The recursion got it from its own

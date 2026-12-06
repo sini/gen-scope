@@ -10,7 +10,7 @@
 # integers: thunk counts are deterministic for one evaluator, and an exact bound is what lets a
 # planted regression of one thunk per visit read.
 #
-# EXIT CODES are the hub perf-bench's (den-hoag-r8y89, as built): 0 every arm equals its bound ·
+# EXIT CODES are the hub perf-bench's: 0 every arm equals its bound ·
 # 1 a regression, or an arm that did not measure · 7 RE-ANCHOR OWED · 8 RATCHET OWED (a reading below
 # its bound; lower the bound in the same change) · 9 RE-ANCHOR BLOCKED. 1 outranks 7 and 9, which
 # outrank 8.
@@ -18,7 +18,7 @@
 # ★ THE BOUNDS BELONG TO ONE EVALUATOR AND ONE SOURCE, recorded beside them: `anchor` is the
 # `nix-instantiate --version` they were read under, and `anchor_source` digests the source they were
 # read from (`lib/`, `default.nix`, the root `flake.lock` and the fixture). Only the ENVIRONMENT
-# re-anchors (r8y89 P5 (i)): this bench has no reference pin, so that is the evaluator alone. The
+# re-anchors: this bench has no reference pin, so that is the evaluator alone. The
 # source, member pins included, is the change under test. A different evaluator compares nothing:
 #   · 7 when the source equals `anchor_source`: record the printed readings as the bounds, with the
 #     new `anchor`;

@@ -506,7 +506,7 @@ in
         "reusable"
       ];
     };
-    # A Decision cannot carry values: the constructor is a RECORD door (den-hoag-7gp66 P1, R5), so a
+    # A Decision cannot carry values: the constructor is a RECORD door (R5), so a
     # missing field is refused by name, catchably, and an extra field — one holding results, say — is
     # admitted and never read: the Decision carries exactly its two fields either way. The same holds
     # of the facade. Admitting the extra is R5's stated price; refusing it was an arity error that

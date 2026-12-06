@@ -1,8 +1,8 @@
 # THE RETIRED RESOLUTION SURFACES, FROZEN AS THE REFERENCE THE CALCULUS IS READ AGAINST.
 #
 # gen-scope `query`, `queryAll`, `ambiguous` and `inherit'` as they stood at `gayc-u1b` (c8785fb,
-# `lib/resolve.nix`), copied without their doors and with the `_seen` citation corrected (den-hoag-gayc
-# U1c; it read "rule X", the seen-IMPORTS rule, for a set of scope ids), and `queryReverse` as it
+# `lib/resolve.nix`), copied without their doors and with the `_seen` citation corrected
+# (it read "rule X", the seen-IMPORTS rule, for a set of scope ids), and `queryReverse` as it
 # stood at `gayc-u1c` (00977a7, U1d). They are no
 # longer the library's: the library publishes tombstones under these names and resolves through
 # `resolve`. This copy is what "today" means in `tests/calculus.nix`'s grid cells, so each intended
@@ -228,8 +228,7 @@ let
 
   # Reverse reference attribute: gather `dataFilter` over every node that imports `id`, importers
   # enumerated in `allNodeIds` order, pre-order over the reverse relation with a per-path seen set,
-  # no sort, no dedup. As it stood at `gayc-u1c` (00977a7), before `resolve`'s converse retired it
-  # (den-hoag-gayc U1d).
+  # no sort, no dedup. As it stood at `gayc-u1c` (00977a7), before `resolve`'s converse retired it.
   queryReverse =
     {
       dataFilter,

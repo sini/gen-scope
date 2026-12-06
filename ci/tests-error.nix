@@ -88,7 +88,7 @@ let
         "in member 'port': expected type 'int' but value ${builtins.toJSON v.port} is of type '${builtins.typeOf v.port}'";
   };
   # gen-prelude's refusal text, composed with this library's own literal door, field and accepted
-  # set (den-hoag-7jltk): every assertion kept, none of gen-prelude's wording copied.
+  # set: every assertion kept, none of gen-prelude's wording copied.
   inherit (genPreludeLib) refusals;
 
   # The assembly's own fold, over module sets the cell builds: the real module set has no duplicate
@@ -1127,7 +1127,7 @@ in
       };
     };
 
-    # ── `set` AND `mergeAttrsDeep` (den-hoag-izo7a) ──
+    # ── `set` AND `mergeAttrsDeep` ──
     # `set`'s function refusal is `same`'s sentence under its own name; its PATH refusal carries the
     # plain-data ground, because `set` never reports a conflict. The deep merge's leaf refusals name
     # the deep merge, never `same`, with the contributors' sites at the full key.
@@ -1267,7 +1267,7 @@ in
       expected = 1;
     };
 
-    # ── CONTRIBUTOR EDGES: EACH REFUSAL NAMES ITS CONTRIBUTOR (den-hoag-bluqd) ──
+    # ── CONTRIBUTOR EDGES: EACH REFUSAL NAMES ITS CONTRIBUTOR ──
     # A typed fold refuses the ill-typed fragment by the site of the contributor that wrote it.
     test-typed-names-the-ill-typed-fragments-site = {
       expr = folds.typed endpointChecker folds.list "endpoint" [
@@ -1464,7 +1464,7 @@ in
     };
   };
 
-  # ── THE ARGUMENT-BINDING CONSTRUCTOR'S REFUSALS (den-hoag-0cmbt U5, K1) ──
+  # ── THE ARGUMENT-BINDING CONSTRUCTOR'S REFUSALS ──
   # The admitting half is `flake.tests.argument-binding`. The route set is closed, so a misspelt route
   # is refused rather than minting an id nothing else mints; `definer` is required exactly on
   # `moduleArgs`. The missing-field and non-set refusals are the door table's (`door-checks`).
@@ -1598,7 +1598,7 @@ in
       };
     };
 
-    # ── CROSS-PASS, A SETTLED KEY DISAGREEING REFUSES BY NAME (den-hoag-bp6u) ──
+    # ── CROSS-PASS, A SETTLED KEY DISAGREEING REFUSES BY NAME ──
     # Same merge-time mechanism as the cell above; only the two emitters' passes differ (0 and 2
     # rather than both 1), which is what makes the replacement cross-pass rather than same-pass.
     # `tests/mint.nix`'s cross-pass comment marks this RULED and reads the merge arm this refuses.
@@ -1638,12 +1638,12 @@ in
       };
     };
 
-    # ── AN UNKNOWN EMITTER FIELD REFUSES BY NAME (den-hoag-mintone-silent-drop-1wjov) ──
+    # ── AN UNKNOWN EMITTER FIELD REFUSES BY NAME ──
     # `smuggledFieldEmitter` is `wellFormedEmitter` (asserted admitted, `tests/mint.nix`'s green
     # twin) plus one field neither `mintOne` nor anything upstream of it reads — standing for a
     # kind-option contribution smuggled onto an emitter record, which is what the measured defect
     # let through silently. The emitter is checked at intake by the shared checks, closed on purpose
-    # beyond R5's open record (den-hoag-7gp66 P1), so the refusal is a `throw` naming the door, the
+    # beyond R5's open record, so the refusal is a `throw` naming the door, the
     # field and the accepted set — catchable, where `mintOne`'s closed pattern aborted past `tryEval`.
     test-an-unknown-emitter-field-refuses-by-name = {
       expr = mint (withKinds [ smuggledFieldEmitter ]);
@@ -2603,7 +2603,7 @@ in
       };
 
       # A prior without the representative demand (a plane facade) is refused by name at the serve,
-      # not left to abort on a missing attribute (den-hoag-fja3w).
+      # not left to abort on a missing attribute.
       test-a-warm-prior-without-getRepresentative-is-refused-by-name = {
         expr = warmFacade.getRepresentative "node" "enriched";
         expectedError = {
@@ -2672,7 +2672,7 @@ in
     };
   };
 
-  # ── A CIRCULAR ATTRIBUTE ON AN ON-DEMAND `nta` CHILD (den-hoag-8qenh K1) ──
+  # ── A CIRCULAR ATTRIBUTE ON AN ON-DEMAND `nta` CHILD ──
   # A shared round's universe is the ENUMERATED node set × the eligible circular names, and an
   # on-demand child is outside the enumeration by construction, so a demand on one is refused by name
   # rather than iterated over a universe that does not hold it. The same attribute converges on the
@@ -2689,7 +2689,7 @@ in
           msg = exactly "gen-scope: circular instance 'nta:1:r4:next1:g1:k.counter' is not in the round's universe — its node is outside the evaluated node set the universe is derived from";
         };
       };
-      # `ntaOnDemand` is a set, so a repeat is refused by name rather than dropped (den-hoag-bs7q7).
+      # `ntaOnDemand` is a set, so a repeat is refused by name rather than dropped.
       test-a-family-named-twice-on-demand-is-refused-by-name = {
         expr = genScope.mkKind {
           nta.sub = od.sub;
@@ -3883,7 +3883,7 @@ in
         };
       };
 
-      # F-1 (den-hoag-n6dh7 landing gate): a hand-built registry whose kind carries a spawn named
+      # A hand-built registry whose kind carries a spawn named
       # `type`, outside its `below` and with a builder that throws, is refused BY NAME before any
       # builder is forced. The door's empty-set guard compares `{ } != k.spawns`; the other operand
       # order reads the left set's `type` attribute (Nix asks whether both sides are derivations)
@@ -3925,7 +3925,7 @@ in
       };
     };
 
-  # ── A KIND'S VALUE, REFUSED BY NAME AT EVERY DOOR IT CROSSES (den-hoag-l0y, arm (B′)) ──
+  # ── A KIND'S VALUE, REFUSED BY NAME AT EVERY DOOR IT CROSSES ──
   # Each cell pins its MESSAGE: before the value had a door, the name and the hand-written stand-in
   # were refused alike, by `mkKind`'s closed options, so a cell reading only that a refusal fired
   # stays green on the tree this suite exists to move off. The admitting half is `ci/tests/kind-value.nix`.
@@ -3940,7 +3940,7 @@ in
         __mint.minted = mark;
         __sealed = { };
       };
-      # den-hoag-gzjf7: two kind values at ONE mark, differing only at a sealed component (an option
+      # Two kind values at ONE mark, differing only at a sealed component (an option
       # `default`, which gen-schema seals as a lambda) — two declarations the mark cannot separate.
       sealedAt = d: valueOf "host" "host:a" // { __sealed."open.options.port.default" = _: d; };
       kD = sealedAt 22;
@@ -3991,7 +3991,7 @@ in
           msg = exactly ''gen-scope.mkKind: kind 'host' carries the kind name "host" as its `kindValue`; a name is a reference, not a kind declaration: pass the kind value itself (e.g. `schema.widget`)'';
         };
       };
-      # gzjf7: a marked value whose `__sealed` is not a set of sealed subjects is refused at the door,
+      # A marked value whose `__sealed` is not a set of sealed subjects is refused at the door,
       # so `sameKindValue`'s equal-sealed fast path only ever compares two sets.
       test-gzjf7-mkKind-refuses-a-kind-value-whose-sealed-subjects-are-not-a-set = {
         expr = mkKind {
@@ -4081,7 +4081,7 @@ in
           msg = exactly "gen-scope.eval: node 'a' of kind 'host' carries a `kindValue` that is not the one its kind declares (compared by the kind value's mark and, at an equal mark, its sealed subjects). A node of a registered kind carries its kind's value, and a different one gives the node two kinds that disagree. Build the scope with `mkRoots`, which stamps the value, or carry the kind's own value.";
         };
       };
-      # gzjf7: a node carrying a value at its kind's mark that differs only at a sealed component is
+      # A node carrying a value at its kind's mark that differs only at a sealed component is
       # refused by name, naming the node, its kind and the component (gen-algebra's
       # `sealedCollisionEq`, as gen-schema's and gen-select's `kindEq` decide the same pair).
       test-gzjf7-eval-refuses-a-node-whose-kind-value-differs-only-at-a-sealed-component = {
@@ -4091,7 +4091,7 @@ in
           msg = exactly "gen-scope.eval: node 'a' of kind 'host': carry the kind's own value (`mkRoots` stamps it); two constructions of one kind are two kinds: ${collision}";
         };
       };
-      # gzjf7: a marked value carrying no `__sealed` cannot be decided at an equal mark: refused by
+      # A marked value carrying no `__sealed` cannot be decided at an equal mark: refused by
       # name, as gen-schema's `kindSubject` refuses it, never read as "nothing sealed".
       test-gzjf7-eval-refuses-an-equal-mark-value-carrying-no-sealed-subjects = {
         expr = handNode kD (builtins.removeAttrs kD [ "__sealed" ]);
@@ -4100,7 +4100,7 @@ in
           msg = exactly "gen-scope.eval: node 'a' of kind 'host': carry the kind's own value (`mkRoots` stamps it); two constructions of one kind are two kinds: the kind value 'host' carries a mark but no sealed subjects (`__sealed`), so an equal mark cannot be decided; take the kind from a gen-schema that stamps both";
         };
       };
-      # gzjf7: the registry door decides a `//` merge the same way.
+      # The registry door decides a `//` merge the same way.
       test-gzjf7-mkRoots-refuses-a-merge-whose-kind-values-differ-only-at-a-sealed-component = {
         expr = buildWith {
           kinds = {
@@ -4133,7 +4133,7 @@ in
         };
       };
     }
-    # ★ K1 (den-hoag-28dnv): two kind values at one mark whose sealed component is a registered
+    # ★ Two kind values at one mark whose sealed component is a registered
     # construction, each side a different `//` extension of it. The two maps are equal (one stale
     # subject) and each carries the departure record `componentsPreimage` wrote, so the hoisted
     # equal-map `true` must not decide them: the node door refuses them by name, as gen-schema's
@@ -4185,7 +4185,7 @@ in
       }
     );
 
-  # ── THE IDENTIFIER DOORS (den-hoag-bkdkg) ──
+  # ── THE IDENTIFIER DOORS ──
   # A record handed where a node identifier goes — the node VALUE, typically — used to abort past
   # `tryEval` on an attribute lookup, or answer `false`/`[ ]` about a name no node carries. Each cell
   # names the door that refuses: the evaluators' `self.node`/`self.get`, which every structural query
@@ -4251,8 +4251,8 @@ in
         type = "ThrownError";
         msg = exactly "gen-scope.${who}: got set, expected ${noun} (a string)";
       };
-      # gen-graph's identifier refusal, composed with this library's own literal door and value
-      # (den-hoag-7jltk): the text is gen-graph's `notAnIdentifier`, the door is gen-scope's.
+      # gen-graph's identifier refusal, composed with this library's own literal door and value:
+      # the text is gen-graph's `notAnIdentifier`, the door is gen-scope's.
       refusedId = who: {
         type = "ThrownError";
         msg = exactly ((genGraph.key "gen-scope").notAnIdentifier who { });
@@ -4344,7 +4344,7 @@ in
       };
     };
 
-  # ── THE `nta` CHANNEL'S REFUSALS (den-hoag-n6dh7 U1-e, U1-j, U1-l, U1-m, P-f) ──
+  # ── THE `nta` CHANNEL'S REFUSALS ──
   # Every refusal of the recursive NTA form carries the `nta:` token, so a reader tells its rule
   # apart from `spawns`' by the token and never by the builder's shape. The fixture is shared with
   # `tests/nta.nix`, whose value cells are the clean path over the same graph.
@@ -4599,10 +4599,10 @@ in
       };
     };
 
-  # ── `getNta`'s REFUSALS (den-hoag-n6dh7 Unit 2.0) ──
+  # ── `getNta`'s REFUSALS ──
   # One cell per refusal. An absent NTA, group or key is refused with `ntaLookup`'s `nta:` text,
-  # naming the host; an unknown or quotient attribute with `getNta`'s own door-named text (7gp66 R6,
-  # den-hoag-n6dh7 C1) rather than `get`'s reused text; and a reader bound to no node — the
+  # naming the host; an unknown or quotient attribute with `getNta`'s own door-named text (R6)
+  # rather than `get`'s reused text; and a reader bound to no node — the
   # evaluation's record, or any reader of an evaluation running no `nta` channel — with its own.
   # The value cells are `tests/nta.nix`'s U2.0 block.
   config.flake.testsError.nta-getNta-refusals =
@@ -4707,7 +4707,7 @@ in
       # the child by its minted id through the public `get`, so this cell reads
       # `gen-scope: unknown attribute 'nosuch' on node '<minted-id>'` — leaking the identifier the
       # caller never saw — until the debug accessor applies the attribute directly on the record
-      # `ntaMember` already resolved (den-hoag-n6dh7, gate v0 §5 P5).
+      # `ntaMember` already resolved.
       test-evalDebug-refuses-an-unknown-attribute-by-getNta = {
         expr = read genScope.evalDebug (self: _: self.getNta "sub" "g" "b" "nosuch");
         expectedError = err "gen-scope.nta: `getNta`: unknown attribute 'nosuch' on NTA 'sub' group 'g' key 'b' of host 'r' (in self.get)";
@@ -4785,7 +4785,7 @@ in
       };
     };
 
-  # ── `getHostAt`'s REFUSALS (den-hoag-n6dh7 U2.0′) ──
+  # ── `getHostAt`'s REFUSALS ──
   # The four refusals, total, in both evaluators: (1) a reader that is not an `nta` child's with no
   # round open, one cell per reader class; (2) an unknown attribute; (3) a quotient attribute, which
   # never reaches the host's accessor, so `get`'s by-id text cannot answer for it at a nested host;
@@ -5039,7 +5039,7 @@ in
       };
     };
 
-  # den-hoag-7gp66 P2: every door's refusals, each message pinned to the byte on the real path, over
+  # Every door's refusals, each message pinned to the byte on the real path, over
   # the door table (`ci/doors.nix`). Per OPTIONS step: an unknown option and a non-set argument
   # refused naming the door. Per RECORD step: a missing field and a non-set argument refused naming
   # the door, and — behind an options step — each of that step's names given on the record refused
@@ -5101,7 +5101,7 @@ in
       builtins.attrNames F.records
     );
 
-  # ── THE CALCULUS'S REFUSAL TABLE (den-hoag-gayc build spec §2.4), each row's text to the byte ──
+  # ── THE CALCULUS'S REFUSAL TABLE, each row's text to the byte ──
   # The plants are `tests/_fixtures/calculus-refusals.nix`'s, shared with `tests/calculus.nix`, which
   # holds catchability and the unplanted twins. Row 18 is the edge read's OWN text: the calculus
   # never catches an edge read, so what reaches the caller is what the attribute threw.
@@ -5157,7 +5157,7 @@ in
         );
         "row8-wf-missing" = (refusals.missingField "gen-scope.resolve" [ "wf" "dataFilter" ] "wf");
         "row9-visible-without-a-key" =
-          ''gen-scope.resolve: mode "visible" requires a competition key, and it is never defaulted (den-hoag-l7af / ADR-0024 ruling 3): state `group = "k";` (a declared constant, lazy in shadowed data) or `groupBy = ans: …;` (a function of the answer, strict); a caller wanting the per-node reading states `groupBy = ans: ans.node;` explicitly'';
+          ''gen-scope.resolve: mode "visible" requires a competition key, and it is never defaulted (ADR-0024 ruling 3): state `group = "k";` (a declared constant, lazy in shadowed data) or `groupBy = ans: …;` (a function of the answer, strict); a caller wanting the per-node reading states `groupBy = ans: ans.node;` explicitly'';
         "rowG1-group-and-groupBy" =
           "gen-scope.resolve: `group` and `groupBy` are both given; state exactly one competition key: `group`, a declared constant read before any datum (lazy in shadowed data), or `groupBy`, a function of the answer (strict: it forces every candidate it groups)";
         "rowG1-group-beside-a-null-groupBy" =
@@ -5289,11 +5289,11 @@ in
       }
     );
 
-  # ── RESOLUTION STAYS LAZY IN DATA IT SHADOWS (den-hoag-gayc C1): what must STILL throw ──
+  # ── RESOLUTION STAYS LAZY IN DATA IT SHADOWS: what must STILL throw ──
   # Laziness is not skipping: an ancestor that IS the answer is forced (L4), and a key that reads the
   # datum is the strict form, forcing every candidate it groups (L5). The answers are
   # `tests/lazy-shadowing.nix`'s; the fixtures `tests/_fixtures/lazy-shadowing.nix`'s.
-  # The walk's spine is lazy too (den-hoag-gayc U1 rework): the shadowed scope's edges answer in
+  # The walk's spine is lazy too: the shadowed scope's edges answer in
   # `tests/lazy-shadowing.nix`; here, under the strict key they are forced, and a parent cycle whose
   # every field the selection reads is refused under `group`, under either rank order.
   config.flake.testsError.lazy-shadowing =
@@ -5334,7 +5334,7 @@ in
       test-D9-a-parent-cycle-through-a-batched-leaf-is-refused = forced (builtins.deepSeq F.cycleBatched F.cycleBatched) ''gen-scope.resolve: node "a" is on a parent cycle: containment is a tree, and a parent chain that returns to itself is malformed data, not a scope to walk'';
     };
 
-  # ── THE FOUR COLLECTION WALKS ARE RESOLUTIONS (den-hoag-4or0a): what they refuse ──
+  # ── THE FOUR COLLECTION WALKS ARE RESOLUTIONS: what they refuse ──
   # Each walk refuses where `resolve` refuses: a parent cycle is malformed containment (D9), the
   # retired recursion state `_visited` is not an option, and a label that is not a string is not a
   # letter. The answering cells and the scopes are `tests/walks-through-resolve.nix` and
@@ -5371,7 +5371,7 @@ in
         "s"
       ) "gen-scope.followEdge: the label is a int, not a letter (a string)";
 
-      # The one-hop reads (den-hoag-4or0a U2) refuse where `resolve` refuses.
+      # The one-hop reads refuse where `resolve` refuses.
       # E1: an evaluation declaring no `marks` is refused at the first read, at each of the five.
     }
     // builtins.listToAttrs (
@@ -5477,7 +5477,7 @@ in
       };
     };
 
-  # ── PRODUCER-BOUNDED DELEGATION'S REFUSALS, BY MESSAGE (den-hoag-9pt45) ──
+  # ── PRODUCER-BOUNDED DELEGATION'S REFUSALS, BY MESSAGE ──
   # `reader-delegation` asserts THAT a handed reader's undeclared target and the consumer's own
   # undeclared read refuse; these pin WHOSE relation each refusal consulted. A reader handed out as a
   # value names its producer and the producer's declaration, never the node whose body holds it.
@@ -5518,7 +5518,7 @@ in
       };
     };
 
-  # ── den-hoag-7gp66 P3 L2: THE RENAMED FIELD AND THE NODE-IDENTIFIER DOORS ──
+  # ── THE RENAMED FIELD AND THE NODE-IDENTIFIER DOORS ──
   # `types` is no option of `mkRoots`: the plain unknown-option text, with no retired arm. A node
   # handed to an algebraic-graph constructor is a string, and anything else is refused by the
   # constructor's own name (OQ13 arm a); the boolean halves are `tests/grammar-renames.nix`.

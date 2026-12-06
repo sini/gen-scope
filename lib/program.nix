@@ -141,7 +141,7 @@ let
     };
 in
 {
-  # `mkRule { pos ? [ ]; neg ? [ ]; } head` (den-hoag-7gp66 P2, R7): the defaulted bodies are the
+  # `mkRule { pos ? [ ]; neg ? [ ]; } head` (R7): the defaulted bodies are the
   # one closed options set, first, and the head is the operand. A rule record inside `mkProgram`'s
   # list is data and keeps its three fields.
   mkRule = door.options "mkRule" [ "head" ] mkRule;

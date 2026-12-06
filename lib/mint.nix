@@ -193,14 +193,14 @@ let
   #
   # It answers the identifier's TEXT, because an identifier may carry store-path string context
   # (`baseNameOf pkgs.hello`) and an attribute name cannot: every table below is keyed by it
-  # (`toKey`), while each record and edge keeps the identifier as the emitter wrote it
-  # (den-hoag-di165). The refusal text is the one `string-argument.nix` words.
+  # (`toKey`), while each record and edge keeps the identifier as the emitter wrote it.
+  # The refusal text is the one `string-argument.nix` words.
   identifier = (graph.key "gen-scope").attrKey;
   toKey = identifier "mintStrata";
   #
   # Each emitter is checked as a record first, by the shared checks: a missing field is refused by
-  # name, and so is an unknown one. The second is a closure held on purpose beyond R5's open record
-  # (den-hoag-mintone-silent-drop-1wjov): a kind-option contribution smuggled onto an emitter is
+  # name, and so is an unknown one. The second is a closure held on purpose beyond R5's open record:
+  # a kind-option contribution smuggled onto an emitter is
   # refused rather than dropped unread. Both are catchable, where `mintOne`'s closed pattern — which
   # now only ever meets a checked record — aborted past `tryEval`.
   emitterDoor = "gen-scope.mintStrata: an emitter";
@@ -259,7 +259,7 @@ let
     in
     "gen-scope.mintStrata: conflicting contributions to identity '${identity}' at key '${key}' (${first}, ${second})";
 
-  # ── THE ARGUMENT-BINDING CONSTRUCTOR (K1; den-hoag-0cmbt) ──
+  # ── THE ARGUMENT-BINDING CONSTRUCTOR ──
   # `argumentBinding { scope; name; supplyRoute; definer ? null; }` mints the identity of the binding
   # that supplied an argument: an entity kind whose identity keys are the supplying scope, the
   # argument name and the supply route, plus the definer on the one route that has one. A non-entity
@@ -350,7 +350,7 @@ let
           hashIdentity "argument-binding" labels valueOf
       );
 in
-# `mintStrata kinds emitters` (den-hoag-7gp66 P2, R7 rule 4): the emitters are what is minted, so they
+# `mintStrata kinds emitters` (R7 rule 4): the emitters are what is minted, so they
 # are the subject and go last; the kind registry is the configuration they are minted under. Both
 # are positional, so no field check remains on the entry — each EMITTER is still a closed record,
 # checked by name below.
@@ -398,7 +398,7 @@ builtins.mapAttrs
         # identifier with no entry is refused by name; a same-pass relatum misses for the same reason a
         # nonexistent one does, which is what makes a cycle unwritable rather than detected.
         #
-        # ★ THE SECOND FORMAL IS A CLOSED PATTERN, NOT A BARE NAME (den-hoag-mintone-silent-drop-1wjov).
+        # ★ THE SECOND FORMAL IS A CLOSED PATTERN, NOT A BARE NAME.
         # An `e:` binding lets `inherit (e) …` pick five names out of however many the caller supplied,
         # so a sixth field — a kind-option contribution smuggled onto an emitter, say — passes through
         # unread and unremarked. The pattern names exactly the six fields an emitter carries — the five

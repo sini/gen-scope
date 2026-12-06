@@ -124,7 +124,7 @@ in
   inherit
     provenanceFor
     ;
-  # Positional (den-hoag-7gp66 P2, R7 rule 4): configuration first, the subject last, so neither
+  # Positional (R7 rule 4): configuration first, the subject last, so neither
   # takes a record and neither carries a field check — the arity is structural.
   #
   # `solve interpretation program`: the program is what is solved, and the carried verdicts are the

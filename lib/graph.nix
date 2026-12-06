@@ -11,7 +11,7 @@ let
     edges = [ ];
   };
 
-  # ── A NODE IS A STRING, AT EVERY CONSTRUCTOR THAT TAKES ONE (den-hoag-7gp66 OQ13 arm a) ──
+  # ── A NODE IS A STRING, AT EVERY CONSTRUCTOR THAT TAKES ONE ──
   # A non-string node is refused by the name of the constructor it was handed to, catchably, ahead
   # of the record that would carry it: one `isString` per node when the singleton graph is forced,
   # and no thunk beside the node. The message names the type and never the value: interpolating a

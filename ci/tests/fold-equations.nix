@@ -334,8 +334,8 @@ in
     # what gen-resolve's retired `why` decided about the or-guard and what `readsAttrs` still
     # only declares — R§10.1 (a retirement names what it carries forward or it is a deletion).
     # This cell pins that the record SURVIVES, never that it is true; the guard's own behaviour
-    # is the existing cells above and in `ci/tests-error.nix`, cited there and not rewritten here
-    # (`den-hoag-p3y9`). The obligation's red arm — the unguarded read — escapes `tryEval`, so no
+    # is the existing cells above and in `ci/tests-error.nix`, cited there and not rewritten here.
+    # The obligation's red arm — the unguarded read — escapes `tryEval`, so no
     # cell can exercise it without ending the suite rather than failing a case; that disposition
     # is stated in the record itself and was RUN as an evaluation (§1 of the spec), not pinned
     # here.
@@ -344,7 +344,7 @@ in
     # `present = true` would still pass against a `match` that has stopped discriminating.
     # `absentControl` is a probe DERIVED from the file's own content (its sha256), not a literal
     # typed here: a hardcoded random string, once committed, is itself a published token that a
-    # later sweep can quote back as a false live control (measured, `den-hoag-n3or2`). A content
+    # later sweep can quote back as a false live control (measured). A content
     # hash is reproducible, changes automatically if the file changes, and cannot occur as a
     # literal substring of the text it was hashed from.
     test-r10-1-rider-why-orguard-record-survives =
@@ -434,12 +434,12 @@ in
     # than 91: `build-nodes.nix` now also publishes `mintAttachmentId`/`parseParent`. 97 rather than
     # 93: the `nta` channel publishes `mintNtaId`/`decodeNta` and `childDepth`/`flattenChildren`. 96
     # rather than 97: `isKindSet` retired, the entry guards deciding the registry as a type. 95
-    # rather than 96: `paramAttr` is retired (`den-hoag-4kh.53.54`, R§10.1 carry note in
+    # rather than 96: `paramAttr` is retired (R§10.1 carry note in
     # `README.md`). 96 rather than 95: the minting module publishes `argumentBinding` beside
-    # `mintStrata` (`den-hoag-0cmbt`).
+    # `mintStrata`.
     # 100 rather than 96: the calculus publishes `wellFormed`, `labelOrder`, `neron` and `wfl` beside
     # `resolve`, a name it takes over from the retired selector. 94 rather than 100: `buildNodes` and
-    # the five retired resolution names are no published names (den-hoag-ufv7b).
+    # the five retired resolution names are no published names.
     test-the-comparand-is-the-library-without-this-module = {
       expr = builtins.length incumbentNames;
       expected = 94;

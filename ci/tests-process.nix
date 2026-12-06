@@ -3,13 +3,13 @@
 #
 # ★ WHY A PROGRAM AND NOT A THIRD nix-unit OUTPUT. Every cell here observes an abort `tryEval` does
 # not catch. nix-unit catches such an abort per cell in its own C++ loop and a sibling cell survives
-# it (measured: den-hoag-n6dh7 fix round), so the reason is not that a hosting suite would lose its
+# it (measured), so the reason is not that a hosting suite would lose its
 # other cells; it is the verdict's SHAPE — an exit status, a Nix channel on stderr and the ABSENCE of
 # a named refusal, which is a process predicate and this runner's own.
 #
 # ★ WHY A PROGRAM AND NOT A CHECK. The verdicts are an evaluator's abort channels, so they are
 # evidence only for the evaluator that computed them. Inside a build sandbox that evaluator is a
-# derivation input — one drvPath, one verdict, in every CI column (den-hoag-jutgv). As
+# derivation input — one drvPath, one verdict, in every CI column. As
 # `apps.<system>.tests-process` the cells call the `nix-instantiate` on PATH, and gen-harness's
 # `ci --tests-process` runs it in every column of `evaluators.yml`, refusing a program whose closure
 # carries an evaluator — so none may enter it. Locally:
@@ -43,7 +43,7 @@
           export genPreludeSrc=${inputs.gen-prelude} genGraphSrc=${inputs.gen-graph}
           export genAlgebraSrc=${inputs.gen-algebra}
           # A FRESH working directory per run: the `hctl2` arm copies lib/ into the CWD, and a second
-          # run in the same directory finds the first run's patched copy (measured, den-hoag-jutgv).
+          # run in the same directory finds the first run's patched copy (measured).
           TMPDIR=$(mktemp -d) out=$(mktemp)
           export TMPDIR out
           trap 'rm -rf "$TMPDIR" "$out"' EXIT
@@ -252,7 +252,7 @@
           [ "$rc" -ne 0 ] || die hctl2 "mis-seeded ladder answered '$val' — the seed level is not load-bearing"
           grep -q 'infinite recursion' "$TMPDIR/err" || die hctl2 "death is not the infinite-recursion channel"
 
-          # U1-h — the `nta` cycle pays the stated price (den-hoag-n6dh7 item 8): anonymous and
+          # U1-h — the `nta` cycle pays the stated price: anonymous and
           # uncatchable in the production evaluator; refused BY NAME in the debug evaluator on
           # the same fixture (the absence clause's live control); and the constant-keyed twin
           # answers 1, which proves the `nta` path is reached and grows.
@@ -264,7 +264,7 @@
           # U1-i — one memo per `nta` child attribute: four reads, one application.
           answers nta-memo "$libSrc" 1
           traceCount nta-memo 1
-          # U2.0-c — one evaluation per node (den-hoag-n6dh7 Unit 2.0): three children, each read
+          # U2.0-c — one evaluation per node: three children, each read
           # through the host's record with `getNta` and by identifier, in either order, at depth 1
           # and at depth 2 (the grandchild read inside its host's own body), apply their probe 3
           # times; the live control reads by identifier through a second evaluation, 6.
@@ -277,8 +277,8 @@
             traceCount "$c" 6
           done
 
-          # U2.0-f — the host attribute is evaluated once however many children read it
-          # (den-hoag-n6dh7 U2.0′): three children read it through `getHostAt`, and it applies
+          # U2.0-f — the host attribute is evaluated once however many children read it:
+          # three children read it through `getHostAt`, and it applies
           # once — gen-scope's per-node memo, which the host's accessor reaches; the live control
           # reads it through a second evaluation per child, 3.
           answers hostat-once "$libSrc" 3
@@ -287,7 +287,7 @@
           traceCount hostat-once-ctl 3
 
           # U2.0-g — enumeration and by-id resolution down a same-kind `nta` chain grow linearly in
-          # depth (den-hoag-n6dh7): doubling the depth from 6 to 12 must multiply the evaluator's
+          # depth: doubling the depth from 6 to 12 must multiply the evaluator's
           # function calls by less than 2.5, where linear growth reads about 1.8x and quadratic
           # tends to 4x. A host resolved twice per level, 2^depth, read 63x (ids) and 51x (by id)
           # at d62b595. Each value is the
@@ -302,7 +302,7 @@
             [ $((2 * calls)) -lt $((5 * c6)) ] || die "chain-$w-12" "function calls grew from $c6 at depth 6 to $calls at depth 12, not under 2.5x: enumeration is superlinear in depth"
           done
 
-          # U2.0-h — the `nta` channel's cost per child (den-hoag-n6dh7 D2): the evaluator's thunks
+          # U2.0-h — the `nta` channel's cost per child: the evaluator's thunks
           # at 400 children less those at 100, over 300, is at most 36 — measured 36 on upstream Nix,
           # Determinate and Lix alike, where c93a5c0 read 68 and the per-application attribute
           # classification read 38. A binding paid per child that the channel does not need moves
@@ -313,7 +313,7 @@
           statOf child-cost-400 nrThunks
           [ "$val" = "800" ] || die child-cost-400 "expected value 800, got '$val'"
           [ $((stat - t100)) -le $((36 * 300)) ] || die child-cost-400 "the nta channel costs $((stat - t100)) thunks over 300 children, above 36 per child"
-          # den-hoag-jlmmr — the spawn channel's walk cost per child, the same difference over an
+          # The spawn channel's walk cost per child, the same difference over an
           # `allNodeIds` walk with one read per node: at most 139, measured 139 on upstream Nix,
           # Determinate and Lix alike, where 4b3870f read 146 (the order's record built for every
           # leaf's empty channels). The value is the hand-derived 2n + 2.
@@ -324,7 +324,7 @@
           [ "$val" = "802" ] || die walk-cost-400 "expected value 802, got '$val'"
           [ $((stat - w100)) -le $((139 * 300)) ] || die walk-cost-400 "the walk costs $((stat - w100)) thunks over 300 children, above 139 per child"
 
-          # den-hoag-hm8t1 — a dedup group's per-key combination is linear in the group: one
+          # A dedup group's per-key combination is linear in the group: one
           # group of n claims, each writing its own key, at n = 100, 400, 1600. Linear growth makes
           # the second difference in function calls 4x the first; it must stay under 5x. A per-key
           # scan of the group read 14.7x (168840 then 2478058 calls). Calls, not thunks: the scan's
@@ -336,7 +336,7 @@
           done
           [ $((cg1600 - cg400)) -lt $((5 * (cg400 - cg100))) ] || die claim-group-1600 "function calls grow faster than linear in the group: $cg100 / $cg400 / $cg1600"
 
-          # den-hoag-izo7a — the two `==`-collapsing folds are linear in their input, on EVERY counter
+          # The two `==`-collapsing folds are linear in their input, on EVERY counter
           # that can see the construction they reject, each rejected construction run beside them
           # as the live control that the counter discriminates (`tests-process-cells.nix`).
           # mergeAttrsDeep: a fleet of n hosts under three shared keys and one shared leaf. A

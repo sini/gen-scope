@@ -145,7 +145,7 @@ in
     };
 
     # ── THE ENTRY'S OPERANDS ──
-    # The entry is positional (den-hoag-7gp66 P2, R7): `mintStrata kinds emitters`, the kind
+    # The entry is positional (R7): `mintStrata kinds emitters`, the kind
     # registry first and the emitters — what is minted — last. Its arity is the structure: one
     # operand is an entry waiting for the emitters, and two answer the result record.
     test-entry-takes-kinds-then-emitters = {
@@ -206,7 +206,7 @@ in
     # entry does not participate in the fixpoint that produces kind options, and the observable form
     # of that is a result carrying no handle through which one could be re-opened. Asserting a throw
     # instead would be vacuous — under this construction there is nothing to throw.
-    # den-hoag-u528o: `sites` joins as a fifth top-level field, a sibling of `nodes` rather than a
+    # `sites` joins as a fifth top-level field, a sibling of `nodes` rather than a
     # fourth field forced into it (`AGENTS.md:216`'s argument-set closure names `{ emitters, kinds
     # }`, not the return record — this cell's own name and `expected` list are updated to the new
     # closed set, five rather than four).
@@ -411,7 +411,7 @@ in
     # ★ WHAT IS FORECLOSED IS REFUSAL AT MINTING, AND ONLY THAT. Two emitters never yield two nodes
     # and minting never fails on this input (ADR-0016), which is what the cell below reads. Refusal
     # at content MERGE is NOT foreclosed, and the case where a later pass DISAGREES on a key an
-    # earlier pass already settled is RULED (den-hoag-bp6u, 2026-08-14): replacement is refused by
+    # earlier pass already settled is RULED: replacement is refused by
     # name, through the same message the same-pass disagreement branch already writes, on the
     # ground that the staged standard model only grows and a replacement is a retraction. Adding a
     # key or agreeing on one is revision rather than replacement and merges, which is what the cell
@@ -438,7 +438,7 @@ in
     };
     # A second instance of the same merge arm: a key the later pass REPEATS with the SAME value the
     # earlier pass already settled (agreement), beside a key only the later pass declares
-    # (addition). Neither is the replacement den-hoag-bp6u refuses, so both merge onto the one node
+    # (addition). Neither is the refused replacement, so both merge onto the one node
     # `csvc` already names — the positive control paired with the refuse cell in
     # `minting-refusals`.
     test-a-later-pass-agreeing-and-adding-merges-onto-one-node = {
@@ -478,7 +478,7 @@ in
       };
     };
 
-    # ── SITES: A COLLAPSED DIAMOND'S PROVENANCE IS RECOVERABLE (den-hoag-u528o) ──
+    # ── SITES: A COLLAPSED DIAMOND'S PROVENANCE IS RECOVERABLE ──
     # `mergeGroup`'s success branch computes `sites` from the settled group's own `records` rather
     # than from `contributed.sites`: that per-key accumulator writes a key's site only on the fold
     # branch that first sees the key, so a second agreeing producer's site is unrecoverable from it
@@ -565,7 +565,7 @@ in
       expected = true;
     };
 
-    # ── GREEN TWIN: THE SIX KNOWN FIELDS ARE STILL ADMITTED (den-hoag-mintone-silent-drop-1wjov) ──
+    # ── GREEN TWIN: THE SIX KNOWN FIELDS ARE STILL ADMITTED ──
     # `wellFormedEmitter` carries exactly the fields an emitter has and nothing else; the refusal in
     # `ci/tests-error.nix`'s `minting-refusals` suite is the same record plus one field this cell
     # proves is not what's making it mint.

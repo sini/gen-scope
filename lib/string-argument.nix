@@ -1,4 +1,4 @@
-# A NAME ARGUMENT THAT IS NOT A STRING, REFUSED BY THE DOOR THAT RECEIVED IT (den-hoag-bkdkg).
+# A NAME ARGUMENT THAT IS NOT A STRING, REFUSED BY THE DOOR THAT RECEIVED IT.
 #
 # Every node is keyed by its identifier and every kind by its name, so a door handed anything else —
 # typically the node VALUE where its identifier goes — used to abort past `tryEval` on an attribute

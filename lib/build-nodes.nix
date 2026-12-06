@@ -120,7 +120,7 @@ let
       # A node id is a string that MAY carry store-path context, and an attribute name cannot: Nix
       # aborts uncatchably on `{ ${ctxId} = …; }`. Every id-keyed table below is keyed by the id's
       # context-free TEXT (`toKey`), while `node.id`, `parent` and the edge targets keep the id as
-      # the caller wrote it, so the answer carries its context (den-hoag-di165).
+      # the caller wrote it, so the answer carries its context.
       toKey = key.attrKey "mkRoots";
 
       reservedOffenders = prelude.filter (
@@ -259,7 +259,7 @@ let
         }) (prelude.filter (c: c.label != "P") contributions)
       );
 
-      # A node carries its kind's VALUE (`kindValue`, den-hoag-l0y) only in a scope where some
+      # A node carries its kind's VALUE (`kindValue`) only in a scope where some
       # registered kind declares one, and that is decided ONCE per scope, by choosing the node
       # constructor here rather than testing per node: a scope with no kinds, or kinds carrying no
       # value, keeps the record it always had and pays nothing per node. It takes the id as written,
@@ -358,6 +358,6 @@ in
     mintAttachmentId
     parseParent
     ;
-  # Every field defaulted: one closed options set and nothing after it (den-hoag-7gp66 P2).
+  # Every field defaulted: one closed options set and nothing after it.
   mkRoots = door.options "mkRoots" [ ] mkRoots;
 }

@@ -1,6 +1,6 @@
 # THE `nta` CHANNEL — Vogt, Swierstra & Kuiper 1989 Def. 3.14's recursive NTA, beside `spawns`.
 #
-# The value half of the Unit 1 acceptance cells (den-hoag-n6dh7 spec §3a, U1-a … U1-m, and the gate's
+# The value half of the Unit 1 acceptance cells (U1-a … U1-m, and the gate's
 # K1–K3 and P-e); every refusal's MESSAGE is asserted in `tests-error.nix`'s `nta-refusals`, and the
 # cycle price (U1-h) and the memo count (U1-i) are process exits in `tests-process.nix`. The fixture
 # is shared: `_fixtures/nta.nix`.
@@ -494,7 +494,7 @@ in
       expected = [ ];
     };
 
-    # ── U2.0 · a host reads its own children through `getNta` (den-hoag-n6dh7 Unit 2.0) ──
+    # ── U2.0 · a host reads its own children through `getNta` ──
     # The read goes through the host's own product and the child's record; the refusals are
     # `tests-error.nix`'s `nta-getNta-refusals`, and one evaluation per node is U2.0-c in
     # `tests-process.nix`.
@@ -593,7 +593,7 @@ in
       expected = 2;
     };
 
-    # ── U2.0′ · a child reads its HOST's equation at its own coordinates (den-hoag-n6dh7 U2.0′) ──
+    # ── U2.0′ · a child reads its HOST's equation at its own coordinates ──
     # `self.getHostAt a` on an `nta` child's reader answers `(host's a).${name}.${group}.${key}`. One
     # parity cell per entry path — through the host's `getNta`, and by the child's identifier — each
     # at depth 1 and at depth 2 (the host is itself an `nta` child), `eval` against `evalDebug`. The

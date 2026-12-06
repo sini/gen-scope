@@ -18,7 +18,7 @@
 # `test-inheritAll-supplied-combine-folds-right`, `test-traverse-children-supplied-combine-folds-left`
 # and a cycle cell — because the repair moved the default to a `null` sentinel and replaced
 # `inheritAll`'s fold and its cycle guard outright. The cycle cell is a refusal now: `inheritAll` is
-# a resolution (den-hoag-4or0a), so a parent cycle is refused by name, pinned in `ci/tests-error.nix`'s
+# a resolution, so a parent cycle is refused by name, pinned in `ci/tests-error.nix`'s
 # `walks-through-resolve` group, outside the collected suite this header's citations are checked
 # against.
 #

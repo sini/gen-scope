@@ -1,4 +1,4 @@
-# A NODE IDENTIFIER CARRYING STORE-PATH STRING CONTEXT (den-hoag-di165).
+# A NODE IDENTIFIER CARRYING STORE-PATH STRING CONTEXT.
 #
 # `baseNameOf pkgs.hello` is a string with a store path in its context set, and Nix aborts — past
 # `tryEval` — on `{ ${thatString} = …; }` and on `set ? ${thatString}`. Every table this library keys
@@ -7,7 +7,7 @@
 # answers a value, so the site that regresses turns ITS cell red with the abort and no other.
 #
 # ★ THE ID IS A REAL `builtins.toFile` OUTPUT. A fabricated store path makes the evaluator try to
-# build it (den-hoag-we7kr), and a context-free spelling of one is not the shape under test.
+# build it, and a context-free spelling of one is not the shape under test.
 #
 # The scope: `root` contains `ctx`, which contains `leaf`; the `a` edges run root -> ctx -> leaf.
 # `ctx` is the node under test, `plain` its context-free spelling (the only spelling an attribute

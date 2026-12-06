@@ -1,4 +1,4 @@
-# THE IDENTIFIER DOORS' ADMITTING HALF (den-hoag-bkdkg). The refusals are message cells in
+# THE IDENTIFIER DOORS' ADMITTING HALF. The refusals are message cells in
 # `ci/tests-error.nix`'s `identifier-door-refusals`; these are the same doors answering on an identifier,
 # over the same fixture, so a guard that refused a string would go red here.
 { genScope, ... }:
@@ -49,7 +49,7 @@ in
       expr = builtins.attrNames (S.nodesByKind self "t");
       expected = [ ];
     };
-    # The string guards live in the door bodies. The entry is positional (den-hoag-7gp66 P2, R7):
+    # The string guards live in the door bodies. The entry is positional (R7):
     # `mintStrata kinds emitters`, so its operands are its arity rather than a record's fields.
     test-mintStrata-takes-kinds-then-emitters = {
       expr = {

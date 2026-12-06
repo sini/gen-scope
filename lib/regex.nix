@@ -36,7 +36,7 @@ let
   # Every node a constructor builds carries `k`, the sha256 of its tag and its children's `k`.
   # `plus r` holds one `r` twice, and Nix shares that value, so its `k` thunk is forced once
   # however many parents reach it: a key costs one hash per node of the DAG, never a rendering
-  # of the tree the DAG unfolds to (5·2^k − 2 characters for k nested `(…)+`, den-hoag-2dx7j).
+  # of the tree the DAG unfolds to (5·2^k − 2 characters for k nested `(…)+`).
   # The preimage is injective — one tag character, then a label or 64-hex child keys of fixed
   # width — so two normal forms share a key only by a sha256 collision, and a label carrying
   # `* | . ( )` no longer collides with a composite as the old rendering did.
@@ -49,7 +49,7 @@ let
   # force every child before building on it, so on a term already built (e.g. by `builtins.foldl'`)
   # a child's key is a value by then, and reading any node's key walks nothing: such a term keys in
   # constant stack at any depth. Before this, forcing a root's key walked the whole term and met the
-  # evaluator's call-depth ceiling near 2,500 levels (den-hoag-regex-statekey-ceiling-4ok8y). A term
+  # evaluator's call-depth ceiling near 2,500 levels. A term
   # accumulated LAZILY through the constructors is constructed on its first read, and the recursion
   # of that construction is the caller's: measured at 1,110 levels, with or without this.
   notATerm = "gen-scope.regex: this value was not built by the regex constructors (eps, empty, any, lit, seq, alt, star, opt, plus, deriv, parse), so it has no canonical key";
@@ -275,7 +275,7 @@ let
   # each cons, and (3.8) D(P + Q) = D P + D Q at each alt, with R + R = R applied to the walk
   # itself, so a suffix reached from many places is walked once. One step on a seq of width m is
   # therefore O(m), where deriving each summand's suffix separately re-walked it, Θ(m³) per step on
-  # the alt of suffixes the first step leaves (den-hoag-6bh04).
+  # the alt of suffixes the first step leaves.
   lfReach =
     r:
     map (x: x.r) (
@@ -372,7 +372,7 @@ let
   # and their memo cells are forced in ascending `h`, so every cell finds its children already
   # evaluated (the `coneRank` construction in order.nix). The warmed arm needs a constant 19-29
   # frames, so a term of any height derives in bounded stack. Before this, `deriv` aborted at 417
-  # nested levels and `nullable` at 2,500 (den-hoag-smn53).
+  # nested levels and `nullable` at 2,500.
   #
   # `deriv`'s arm is chosen by cost. Both switches are cost switches, not bounds: always warming is
   # ceiling-free too, and costs ×2.0 calls on `query`'s own walks. The direct arm is a tree walk, so
@@ -380,7 +380,7 @@ let
   # twice, and nested `(…?)+` doubles the walk at every level. `sz`, carried like `h`, counts the
   # nodes the term unfolds to, saturating past `derivDirectSize`; past it the warmed arm steps each
   # distinct subterm once (its memo is keyed on `k`, ORT 2009 §4.1's finite map with RE keys). A
-  # derivative therefore takes at most max(derivDirectSize, distinct subterms) steps (den-hoag-naalo),
+  # derivative therefore takes at most max(derivDirectSize, distinct subterms) steps,
   # and a step walks each suffix of a seq once (`lfReach`). Figures are nix; det agrees to +1 call.
   #
   # `derivDirectHeight` = 64 is set by the stack; sharing is `derivDirectSize`'s leg, not its own:

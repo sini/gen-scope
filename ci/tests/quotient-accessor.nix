@@ -63,7 +63,7 @@ in
     };
 
     # A prior without the representative demand is refused CATCHABLY at the serve; its text is
-    # pinned next door (den-hoag-fja3w).
+    # pinned next door.
     test-a-warm-prior-without-getRepresentative-is-refused-catchably = {
       expr = builtins.tryEval (warmFacade.getRepresentative "node" "enriched");
       expected = {

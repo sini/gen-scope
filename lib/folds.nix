@@ -461,7 +461,7 @@ let
   # ground. A path takes the plain-data ground instead: this fold never reports a conflict, so the
   # reporting hazard `same` cites is not its reason.
   #
-  # ★ A COLLAPSE IS A QUOTIENT (den-hoag-kunjm): `==` is blind to string context, so the kept
+  # ★ A COLLAPSE IS A QUOTIENT: `==` is blind to string context, so the kept
   # element carries its twins' store-context edges through gen-prelude's `absorb`, and a non-string
   # collapse that would lose one is refused by name. The scan above has walked every element, which
   # is the precondition `absorb`'s edge walk owes its totality to.
@@ -603,7 +603,7 @@ let
   # defined exactly where no two fragments disagree at a leaf. A NODE is an attribute set that is
   # neither compared by path (the derivation predicate above) nor `_type`-tagged: `_type` is the
   # module system's tag for an opaque value, dispatched on before any attribute merge and never
-  # merged field by field, so a tagged set is a LEAF (den-hoag-izo7a OQ-2).
+  # merged field by field, so a tagged set is a LEAF.
   #
   # Per key, in one pass per level (`zipAttrsWith`, which hands each key its contributors in pinned
   # order, linear in total keys):

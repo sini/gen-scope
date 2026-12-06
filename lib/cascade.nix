@@ -309,7 +309,7 @@ let
 
   kindMarker = "gen-scope/kind";
 
-  # ── THE KIND VALUE A KIND CARRIES (den-hoag-l0y) ──
+  # ── THE KIND VALUE A KIND CARRIES ──
   # A kind's canonical declaration is a gen-schema kind value, passed IN as a value: this library
   # takes no gen-schema input, so it mints nothing and reads only the tagged sum gen-schema stamps,
   # through gen-algebra's mark readers: `hasMark` decides (it forces the mark record and never the
@@ -334,7 +334,7 @@ let
     else
       "carries a `kindValue` that is a ${typeOf v}, not a kind value";
 
-  # ── TWO KIND VALUES, DECIDED AS THEIR PRODUCER DECIDES THEM (den-hoag-gzjf7) ──
+  # ── TWO KIND VALUES, DECIDED AS THEIR PRODUCER DECIDES THEM ──
   # A kind value's mark is a BUCKET LABEL wherever it seals a component (ADR-0034's regimes; an
   # option `default` is a sealed lambda): two different declarations differing only there mint one
   # mark. So the mark decides only `false` (distinct marks, distinct kinds: the mint is a function),
@@ -577,7 +577,7 @@ let
   # vacuously. They force nothing the passes would not, and the OPERAND ORDER is what makes that so
   # for the attribute set: Nix's `==` on two attribute sets first asks whether BOTH are derivations,
   # which reads the LEFT operand's `type` attribute. With `k.spawns` on the left, a spawn named
-  # `type` would have its builder forced before the refusal that names it (den-hoag-n6dh7 gate F-1);
+  # `type` would have its builder forced before the refusal that names it;
   # with the empty literal on the left the question is answered without touching `k.spawns`. Two
   # lists compare lengths before elements, so `k.below != [ ]` forces no name.
   shapeDefect =
@@ -737,7 +737,7 @@ let
   # passes that build no list of findings; a registry it does not admit goes to `kindSetDefect'`,
   # which builds the reason. Each pass forces only what the reason's walk forces before reaching
   # the same conjunct, so the two agree on every registry, a throwing one included, and the answer
-  # and its message are the reason's (den-hoag-n6dh7: the door is crossed twice per evaluation).
+  # and its message are the reason's (the door is crossed twice per evaluation).
   kindSetAdmitted =
     reg:
     isAttrs reg
@@ -1476,7 +1476,7 @@ in
     # INTERNAL too: `requireScope` decides a node's kind value against its kind's with it.
     sameKindValue
     ;
-  # Options first, then the operands (den-hoag-7gp66 P2, R7): `mkKind { below ? …; resolve ? …; … }
+  # Options first, then the operands (R7): `mkKind { below ? …; resolve ? …; … }
   # name`, the name being what the kind IS; `resolveClaims { ctx ? … } kinds claims`, the claims the
   # subject and the kind registry their configuration.
   mkKind = door.options "mkKind" [ "name" ] mkKind;

@@ -10,7 +10,7 @@
 { prelude, key }:
 let
   # A node id may carry store-path string context, which an attribute name cannot: the visited sets
-  # below are keyed by the id's text (den-hoag-di165), and the answers keep the id as written.
+  # below are keyed by the id's text, and the answers keep the id as written.
   toKey = key.attrKey "queries";
 
   # Every query reaches `self.node` or `self.get`, which refuse a non-string id by name. The three

@@ -3,9 +3,9 @@
 # ★ WHY THIS FILE EXISTS. Each directory under `examples/` used to be a flake pinning
 # `github:sini/gen-scope` in its own lock, so `nix eval "<example>#tests"` evaluated that example
 # against ITS LOCK and never against this tree — the corpus drifted 137 commits behind the library it
-# documents and nothing in the suite could see it (`den-hoag-5oag`). A library example now binds
+# documents and nothing in the suite could see it. A library example now binds
 # gen-scope as `import ../.. { }`, the standalone entry of the tree it ships in, and declares no input
-# for it (`den-hoag-eu9do`), so its README command and this suite evaluate ONE expression over this
+# for it, so its README command and this suite evaluate ONE expression over this
 # tree; this file is what forces it on every gate.
 #
 # ★★ THE HARNESS HOLDS THEM. Each declared value is a `gen.ci.examples` entry, so gen-harness's
@@ -18,7 +18,7 @@
 # gen-select, gen-dispatch, gen-bind), whose own inputs pin gen-scope again. They are INTEGRATION
 # examples: their locks are not committed (one anchored `/examples/<d>/flake.lock` line each in the
 # root `.gitignore`), and `relock` locks each fresh in a scratch copy and forces its `tests` there,
-# with every gen-scope node in that lock replaced by this tree (`exampleAtOwnLock`, den-hoag-tyu25).
+# with every gen-scope node in that lock replaced by this tree (`exampleAtOwnLock`).
 # This suite holds that their locks stay uncommitted; the harness's totality cell reads the directory,
 # so an example that is not declared is red the moment it appears.
 { lib, exampleAtOwnLock, ... }:

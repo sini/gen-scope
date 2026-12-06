@@ -1,4 +1,4 @@
-# THE PUBLISHED DOORS (den-hoag-7gp66 P2, R7 argument structure / R5 field closure).
+# THE PUBLISHED DOORS (R7 argument structure / R5 field closure).
 #
 # Every published step that takes a RECORD is a gen-prelude `door`: its field contract is published
 # as data (`__contract`, `__functionArgs`), and a violation is refused by name and catchably at the
@@ -21,7 +21,7 @@
 #             against the options step: an option given on the record instead is refused by name
 #             (`optionsStep`) rather than silently dropped. The record's spec is bound once and is
 #             also the options step's `next`, so the record step is published as data
-#             (`__contract.next`, den-hoag-ak8va).
+#             (`__contract.next`).
 { prelude }:
 let
   inherit (builtins)

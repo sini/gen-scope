@@ -1,4 +1,4 @@
-# A READER HANDED OUT AS A VALUE — producer-bounded delegation (den-hoag-9pt45, ruled arm (a)).
+# A READER HANDED OUT AS A VALUE — producer-bounded delegation.
 #
 # A body's reader is a value like any other: a declared node's attribute may return it, directly,
 # inside a record or list, or captured by a closure, and another node may forward it. The guard
@@ -10,7 +10,7 @@
 #
 # Each consumer's `out` reads its route inside `try`, so one value per route: the answer, or
 # "REFUSED". The nta route (a host's reader carried in a child's seed) is not here: it is stale
-# warm for a reason that needs no reader (den-hoag-h7w6l), and nothing in these cells depends on it.
+# warm for a reason that needs no reader, and nothing in these cells depends on it.
 { genScope, genGraph }:
 let
   try =

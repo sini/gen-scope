@@ -1,4 +1,4 @@
-# THE COUNTED-RUN CENSUS (den-hoag-y0l9q): every evaluation in ci/ whose `NIX_SHOW_STATS` counters are
+# THE COUNTED-RUN CENSUS: every evaluation in ci/ whose `NIX_SHOW_STATS` counters are
 # read is serial, and no other evaluation is pinned. A thunk count is defined only for a serial run, and
 # Determinate's parallel evaluator (`eval-cores`) makes it a random sample, so each counted evaluation
 # carries gen-harness `lib.serialEval`'s options; the column's correctness cells keep its own evaluator.

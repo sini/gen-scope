@@ -1,5 +1,5 @@
-# RESOLUTION STAYS LAZY IN DATA IT SHADOWS (den-hoag-gayc C1, owner-ruled 2026-09-30, arm (B);
-# specs/2026-10-03-gen-scope-lazy-shadowing-spec.md in den-ag-design). Under a declared competition
+# RESOLUTION STAYS LAZY IN DATA IT SHADOWS.
+# Under a declared competition
 # key, `group`, a nearer declaration shadows a farther one without forcing it. What must still throw
 # (the ancestor that IS the answer, the strict data-reading key, the edge regression) is pinned by
 # message in `ci/tests-error.nix`'s `lazy-shadowing`.
@@ -476,7 +476,7 @@ in
       };
     };
 
-    # THE SPINE IS LAZY TOO (den-hoag-gayc U1 rework; ADR-0008 item 1): the shadowed scope `b`'s
+    # THE SPINE IS LAZY TOO (ADR-0008 item 1): the shadowed scope `b`'s
     # computed `imports`, its marks, and its own `parent` field each throw, and a parent cycle sits
     # above it; nothing past `a`'s declaration is read (gen-scope main's `inherit'` answered "va" on
     # all four; U1 forced every reachable scope's edges). The strict twin is in `tests-error.nix`.
@@ -501,7 +501,7 @@ in
       };
     };
 
-    # A leaf decided in place is read as its frame would read it (den-hoag-f8ikh): a leaf the WF does
+    # A leaf decided in place is read as its frame would read it: a leaf the WF does
     # not accept selects nothing and its datum is never forced.
     test-kid-order-a-leaf-the-wf-does-not-accept-is-not-read = {
       expr = F.unacceptedLeaves;

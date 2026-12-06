@@ -1,4 +1,4 @@
-# THE FOUR COLLECTION WALKS ARE RESOLUTIONS (den-hoag-4or0a) — the scopes both
+# THE FOUR COLLECTION WALKS ARE RESOLUTIONS — the scopes both
 # `tests/walks-through-resolve.nix` and `tests-error.nix`'s `walks-through-resolve` read.
 #
 # Each walk is asked twice: as shipped (`walks`) and as the question put to `resolve` directly
@@ -143,7 +143,7 @@ in
     };
   };
 
-  # THE ONE-HOP READS (den-hoag-4or0a U2), each from `s`: the import relation through
+  # THE ONE-HOP READS, each from `s`: the import relation through
   # `collectionAttr`'s `"imports"` and `collectImports`, and the letter `include` through `"label:"`,
   # `collectByLabel` and `followEdge`.
   five = self: id: {

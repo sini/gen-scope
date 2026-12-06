@@ -1,4 +1,4 @@
-# THE FOUR COLLECTION WALKS ARE RESOLUTIONS (den-hoag-4or0a) — `inheritAll`, `inheritSet` and
+# THE FOUR COLLECTION WALKS ARE RESOLUTIONS — `inheritAll`, `inheritSet` and
 # `collectionAttr`'s `"ancestors"` and `"neron"` are each a `resolve`, so each inherits the
 # calculus's contract: a boundary mark withholds through them exactly as through `inherit'`
 # (ADR-0026's fail-closed floor), a store-context id or label answers rather than aborting, and
@@ -148,7 +148,7 @@ in
       ];
     };
 
-    # THE ONE-HOP READS ARE RESOLUTIONS (den-hoag-4or0a U2): each is `resolve { wf = l; }` under mode
+    # THE ONE-HOP READS ARE RESOLUTIONS: each is `resolve { wf = l; }` under mode
     # `reachable`, so a mark at `id` withholds per letter, each target scope answers once in declared
     # order, and the letter means what it means in every resolution.
     # B1: `s` carries `shut`, so its `imports` and `include` edges are withheld at all five reads.

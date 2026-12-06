@@ -91,7 +91,7 @@ let
     children = _self: _id: { };
     imports = self: id: (self.node id).decls.__edges.I or [ ];
     marks = _: _: [ ];
-    # The retired `queryReverse` (den-hoag-gayc U1d): witnesses over the converse of `imports`.
+    # The retired `queryReverse`: witnesses over the converse of `imports`.
     needed-by =
       self: id:
       map (a: a.value)
@@ -168,8 +168,8 @@ let
   };
   o10Build = evalFn: extra: evalFn extra o10Attrs o10Roots;
 
-  # A genuinely patched COPY of `eval.nix`, built the way the round-1 gate built its
-  # (`reports/den-hoag-u1sf-gate-v1.md`, C-5): the source is read, its five sibling imports are
+  # A genuinely patched COPY of `eval.nix`, built the way the round-1 gate built its own:
+  # the source is read, its five sibling imports are
   # pointed at a store copy of `lib/` so the patched file resolves outside `lib/`, an optional
   # `rootOrder` formal is threaded through, and it is consumed at EXACTLY ONE site —
   # genericResolve's fold over `attrNames roots` — never at `allNodesWhere`, which §2.5 excludes
