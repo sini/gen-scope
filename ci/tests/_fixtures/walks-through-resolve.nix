@@ -202,7 +202,7 @@ in
     edgesInclude.s = [ "r" ];
   };
   contextLabel = builtins.appendContext "include" {
-    ${builtins.unsafeDiscardStringContext (builtins.toFile "4or0a-label" "x")} = {
+    ${builtins.unsafeDiscardStringContext (builtins.toFile "walk-label" "x")} = {
       path = true;
     };
   };
@@ -211,7 +211,7 @@ in
   # leaf imports ctx.
   contextId =
     let
-      ctx = builtins.baseNameOf (builtins.toFile "4or0a-ctx-node" "x");
+      ctx = builtins.baseNameOf (builtins.toFile "walk-ctx-node" "x");
       plain = builtins.unsafeDiscardStringContext ctx;
       roots = S.mkRoots {
         parentGraph = S.overlays [

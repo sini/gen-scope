@@ -1155,7 +1155,7 @@ in
     test-set-refuses-a-non-string-collapse-that-would-lose-an-edge = {
       expr =
         let
-          a = builtins.toFile "izo7a-ctx-a" "a";
+          a = builtins.toFile "folds-ctx-a" "a";
         in
         folds.set "k" (sited [
           [ (builtins.unsafeDiscardStringContext a) ]
@@ -1166,7 +1166,7 @@ in
         msg =
           "^"
           + genPreludeLib.escapeRegex "gen-scope.folds.set: the fold at key 'k' collapses a non-string datum from s0 with 1 `==`-equal twin(s) whose store dependencies it does not carry ("
-          + ".*-izo7a-ctx-a"
+          + ".*-folds-ctx-a"
           + genPreludeLib.escapeRegex "); a collapse keeps its twins' dependency edges, and only a string can carry the union"
           + "$";
       };
@@ -1224,7 +1224,7 @@ in
     test-mergeAttrsDeep-refuses-a-leaf-collapse-that-would-lose-an-edge = {
       expr =
         let
-          a = builtins.toFile "izo7a-ctx-a" "a";
+          a = builtins.toFile "folds-ctx-a" "a";
         in
         folds.mergeAttrsDeep "k" (sited [
           { x = [ (builtins.unsafeDiscardStringContext a) ]; }
@@ -1235,7 +1235,7 @@ in
         msg =
           "^"
           + genPreludeLib.escapeRegex "gen-scope.folds.mergeAttrsDeep: the leaf at key 'k.x' collapses a non-string datum contributed from s0, s1 with 1 `==`-equal twin(s) whose store dependencies it does not carry ("
-          + ".*-izo7a-ctx-a"
+          + ".*-folds-ctx-a"
           + genPreludeLib.escapeRegex "); a collapse keeps its twins' dependency edges, and only a string can carry the union"
           + "$";
       };
