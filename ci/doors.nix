@@ -13,7 +13,7 @@
 # fixture.
 #
 # The positional entries (`solve`, `wellFoundedModel`, `leastModel`, `leastModelUnary`,
-# `leastModelRounds`, `mkProgram`, `mintStrata`, `foldContributions`) carry no row: their arity is
+# `leastModelRounds`, `mkProgram`, `mintStrata`, `foldContributions`, `whyModel`) carry no row: their arity is
 # structural and they have no field check.
 { genScope, genGraph }:
 let

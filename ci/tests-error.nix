@@ -5644,4 +5644,37 @@ in
         };
       };
     };
+
+  # `whyModel`'s three refusals. The live control is
+  # `engine-why-model.test-a-definite-program-answers`: the same door answers a definite program.
+  config.flake.testsError.why-model-refusals = {
+    test-a-negative-literal-is-refused-by-name = {
+      expr = genScope.whyModel { } (
+        genScope.mkProgram [
+          {
+            head = "p";
+            neg = [ "q" ];
+          }
+        ]
+      );
+      expectedError = {
+        type = "ThrownError";
+        msg = exactly "gen-scope: whyModel refuses the negative literal(s) [\"q\"] in the rule for 'p': why-provenance over a semiring is defined for definite programs only, and a negated body has no annotation";
+      };
+    };
+    test-a-fact-with-no-annotation-is-refused-rather-than-defaulted = {
+      expr = genScope.whyModel { } (genScope.mkProgram [ { head = "e1"; } ]);
+      expectedError = {
+        type = "ThrownError";
+        msg = exactly "gen-scope: whyModel has no annotation for the fact(s) [\"e1\"]: a fact's why-provenance is the caller's to state, and defaulting it to [ [ ] ] would claim the empty instance as its witness";
+      };
+    };
+    test-a-fact-annotated-zero-is-refused = {
+      expr = genScope.whyModel { e1 = [ ]; } (genScope.mkProgram [ { head = "e1"; } ]);
+      expectedError = {
+        type = "ThrownError";
+        msg = exactly "gen-scope: whyModel refuses the fact(s) [\"e1\"] annotated [ ] (zero): a fact with no witness would leave the derived set while leastModel keeps it";
+      };
+    };
+  };
 }
