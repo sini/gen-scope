@@ -1733,7 +1733,7 @@ in
     # `s —imports→ y —imports→ z` share the label and part at the scope, so under `$ < imports` both
     # declarers `x` and `z` are visible under either competition key, where a label-word reading
     # answers `[ "x" ]`. ★ CONTROL: on ONE route `s → x → z` the nearer still shadows the farther.
-    test-vvu9r-a-shared-label-into-different-scopes-leaves-both-visible =
+    test-a-shared-label-into-different-scopes-leaves-both-visible =
       let
         read =
           imports: key:
@@ -1802,7 +1802,7 @@ in
     # then `z` is unordered both ways. ★ CONTROL: into the SAME scope, `$ < imports` orders stopping
     # first. The residue of the origin check: an empty path carries no origin, so it is answered
     # beside a path from any scope, and the caller's precondition is two paths from one origin.
-    test-vvu9r-pathPrecedes-recurses-only-through-an-equal-step =
+    test-pathPrecedes-recurses-only-through-an-equal-step =
       let
         o = flat [ "imports" ];
         st = from: to: {

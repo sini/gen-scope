@@ -3993,7 +3993,7 @@ in
       };
       # A marked value whose `__sealed` is not a set of sealed subjects is refused at the door,
       # so `sameKindValue`'s equal-sealed fast path only ever compares two sets.
-      test-gzjf7-mkKind-refuses-a-kind-value-whose-sealed-subjects-are-not-a-set = {
+      test-mkKind-refuses-a-kind-value-whose-sealed-subjects-are-not-a-set = {
         expr = mkKind {
           kindValue = valueOf "host" "host:a" // {
             __sealed = null;
@@ -4084,7 +4084,7 @@ in
       # A node carrying a value at its kind's mark that differs only at a sealed component is
       # refused by name, naming the node, its kind and the component (gen-algebra's
       # `sealedCollisionEq`, as gen-schema's and gen-select's `kindEq` decide the same pair).
-      test-gzjf7-eval-refuses-a-node-whose-kind-value-differs-only-at-a-sealed-component = {
+      test-eval-refuses-a-node-whose-kind-value-differs-only-at-a-sealed-component = {
         expr = handNode kD kD23;
         expectedError = {
           type = "ThrownError";
@@ -4093,7 +4093,7 @@ in
       };
       # A marked value carrying no `__sealed` cannot be decided at an equal mark: refused by
       # name, as gen-schema's `kindSubject` refuses it, never read as "nothing sealed".
-      test-gzjf7-eval-refuses-an-equal-mark-value-carrying-no-sealed-subjects = {
+      test-eval-refuses-an-equal-mark-value-carrying-no-sealed-subjects = {
         expr = handNode kD (builtins.removeAttrs kD [ "__sealed" ]);
         expectedError = {
           type = "ThrownError";
@@ -4101,7 +4101,7 @@ in
         };
       };
       # The registry door decides a `//` merge the same way.
-      test-gzjf7-mkRoots-refuses-a-merge-whose-kind-values-differ-only-at-a-sealed-component = {
+      test-mkRoots-refuses-a-merge-whose-kind-values-differ-only-at-a-sealed-component = {
         expr = buildWith {
           kinds = {
             host = withValue plain.kinds.host kD;
