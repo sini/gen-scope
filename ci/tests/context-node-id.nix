@@ -19,7 +19,7 @@
 }:
 let
   S = genScope;
-  ctx = builtins.baseNameOf (builtins.toFile "di165-ctx-node" "x");
+  ctx = builtins.baseNameOf (builtins.toFile "node-id-ctx-node" "x");
   plain = builtins.unsafeDiscardStringContext ctx;
   has = builtins.hasContext;
   sorted = builtins.sort builtins.lessThan;

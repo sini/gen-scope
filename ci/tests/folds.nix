@@ -668,8 +668,8 @@ in
   flake.tests.folds-quotient =
     let
       # Two strings `==`-equal ("x") carrying different store contexts.
-      ca = "${builtins.substring 0 0 (toString (builtins.toFile "izo7a-ctx-a" "a"))}x";
-      cb = "${builtins.substring 0 0 (toString (builtins.toFile "izo7a-ctx-b" "b"))}x";
+      ca = "${builtins.substring 0 0 (toString (builtins.toFile "folds-ctx-a" "a"))}x";
+      cb = "${builtins.substring 0 0 (toString (builtins.toFile "folds-ctx-b" "b"))}x";
       ctxN = s: builtins.length (builtins.attrNames (builtins.getContext s));
       deep = vs: folds.mergeAttrsDeep "k" (sited vs);
       fleet = [
