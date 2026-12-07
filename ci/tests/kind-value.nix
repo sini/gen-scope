@@ -163,7 +163,7 @@ in
     # (gen-algebra's `hasMark`/`markOf`), where `identityOf` answers the compared arm for it. Both
     # doors read it: `mkKinds` admission and the eval door's node-against-registry comparison, whose
     # live arm is a node carrying a different kind's value.
-    test-dg8d1-a-sealed-kind-value-is-admitted-and-bucketed-by-its-mark = {
+    test-a-sealed-kind-value-is-admitted-and-bucketed-by-its-mark = {
       expr = {
         declared = (scopeWith sealedReg).nodes.a.kind;
         coherent = handBuilt sealedReg { kindValue = sealedHost; };
@@ -177,7 +177,7 @@ in
     };
     # At one mark the sealed subjects decide, so a node carrying its kind's OWN sealed value
     # is admitted, and so is a `//` merge whose two records carry that one value.
-    test-gzjf7-one-sealed-value-at-one-mark-is-one-kind = {
+    test-one-sealed-value-at-one-mark-is-one-kind = {
       expr = {
         node = handBuilt sealedReg { kindValue = sealedHost; };
         merge = (scopeWith mergedSealed).nodes.a.kind;
