@@ -24,44 +24,44 @@
 { genScope, lib }:
 let
   # Parent edges encode lexical nesting.
-  parentGraph = genScope.overlays [
-    (genScope.star "root" [
+  parentGraph = genScope.graph.overlays [
+    (genScope.graph.star "root" [
       "Std"
       "App"
       "Cycle1"
       "Cycle2"
     ])
-    (genScope.star "Std" [
+    (genScope.graph.star "Std" [
       "Std.IO"
       "Std.Math"
       "Std.String"
     ])
-    (genScope.edge {
+    (genScope.graph.edge {
       from = "App.Sub";
       to = "App";
     })
   ];
 
   # Import edges encode module imports.
-  importGraph = genScope.overlays [
-    (genScope.edge {
+  importGraph = genScope.graph.overlays [
+    (genScope.graph.edge {
       from = "Std.String";
       to = "Std.Math";
     })
-    (genScope.edge {
+    (genScope.graph.edge {
       from = "App";
       to = "Std.String";
     })
-    (genScope.edge {
+    (genScope.graph.edge {
       from = "App.Sub";
       to = "Std.IO";
     })
     # Cyclic: Cycle1 ↔ Cycle2
-    (genScope.edge {
+    (genScope.graph.edge {
       from = "Cycle1";
       to = "Cycle2";
     })
-    (genScope.edge {
+    (genScope.graph.edge {
       from = "Cycle2";
       to = "Cycle1";
     })

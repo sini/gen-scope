@@ -51,28 +51,28 @@ let
   ];
 
   roots = genScope.mkRoots {
-    parentGraph = genScope.overlays [
-      (genScope.star "global" [
+    parentGraph = genScope.graph.overlays [
+      (genScope.graph.star "global" [
         "org:acme"
         "org:widgets"
       ])
-      (genScope.star "org:acme" [
+      (genScope.graph.star "org:acme" [
         "project:alpha"
         "project:beta"
       ])
-      (genScope.star "project:alpha" [
+      (genScope.graph.star "project:alpha" [
         "user:alice"
         "user:bob"
       ])
-      (genScope.edge {
+      (genScope.graph.edge {
         from = "user:carol";
         to = "project:beta";
       })
-      (genScope.edge {
+      (genScope.graph.edge {
         from = "project:gamma";
         to = "org:widgets";
       })
-      (genScope.edge {
+      (genScope.graph.edge {
         from = "user:dave";
         to = "project:gamma";
       })

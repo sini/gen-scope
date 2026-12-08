@@ -21,21 +21,21 @@ let
       "host"
       "user"
     ];
-    parentGraph = genScope.overlays [
-      (genScope.edge {
+    parentGraph = genScope.graph.overlays [
+      (genScope.graph.edge {
         from = "a";
         to = "root";
       })
-      (genScope.edge {
+      (genScope.graph.edge {
         from = "b";
         to = "root";
       })
-      (genScope.edge {
+      (genScope.graph.edge {
         from = "c";
         to = "a";
       })
     ];
-    importGraph = genScope.empty;
+    importGraph = genScope.graph.empty;
     decls = {
       root = { };
       a = { };

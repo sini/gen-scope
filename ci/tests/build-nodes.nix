@@ -11,11 +11,11 @@ let
       "user"
       "library"
     ];
-    parentGraph = genScope.edge {
+    parentGraph = genScope.graph.edge {
       from = "child";
       to = "parent";
     };
-    importGraph = genScope.edge {
+    importGraph = genScope.graph.edge {
       from = "child";
       to = "lib";
     };
@@ -40,11 +40,11 @@ let
   # No edges (vertices declared via parentGraph)
   noEdges = genScope.mkRoots {
     kinds = flatKinds [ "x" ];
-    parentGraph = genScope.vertices [
+    parentGraph = genScope.graph.nodes [
       "a"
       "b"
     ];
-    importGraph = genScope.empty;
+    importGraph = genScope.graph.empty;
     decls = {
       a = {
         val = 1;
@@ -65,18 +65,18 @@ let
   collide =
     label:
     genScope.mkRoots {
-      parentGraph = genScope.edge {
+      parentGraph = genScope.graph.edge {
         from = "a";
         to = "root";
       };
-      importGraph = genScope.edge {
+      importGraph = genScope.graph.edge {
         from = "a";
         to = "lib1";
       };
       edgeGraphs = [
         {
           label = label;
-          graph = genScope.edge {
+          graph = genScope.graph.edge {
             from = "a";
             to = "HIJACKED";
           };
@@ -86,13 +86,13 @@ let
 
   # Multiple import edges
   multiImport = genScope.mkRoots {
-    parentGraph = genScope.empty;
-    importGraph = genScope.overlays [
-      (genScope.edge {
+    parentGraph = genScope.graph.empty;
+    importGraph = genScope.graph.overlays [
+      (genScope.graph.edge {
         from = "a";
         to = "b";
       })
-      (genScope.edge {
+      (genScope.graph.edge {
         from = "a";
         to = "c";
       })
@@ -174,12 +174,12 @@ in
       expr =
         !(builtins.tryEval (
           genScope.mkRoots {
-            parentGraph = genScope.overlays [
-              (genScope.edge {
+            parentGraph = genScope.graph.overlays [
+              (genScope.graph.edge {
                 from = "x";
                 to = "a";
               })
-              (genScope.edge {
+              (genScope.graph.edge {
                 from = "x";
                 to = "b";
               })
@@ -195,12 +195,12 @@ in
         let
           nodes = genScope.mkRoots {
             strict = false;
-            parentGraph = genScope.overlays [
-              (genScope.edge {
+            parentGraph = genScope.graph.overlays [
+              (genScope.graph.edge {
                 from = "x";
                 to = "a";
               })
-              (genScope.edge {
+              (genScope.graph.edge {
                 from = "x";
                 to = "b";
               })
@@ -251,12 +251,12 @@ in
     test-custom-edge-graphs =
       let
         custom = genScope.mkRoots {
-          parentGraph = genScope.empty;
-          importGraph = genScope.empty;
+          parentGraph = genScope.graph.empty;
+          importGraph = genScope.graph.empty;
           edgeGraphs = [
             {
               label = "D";
-              graph = genScope.edge {
+              graph = genScope.graph.edge {
                 from = "a";
                 to = "b";
               };
@@ -284,7 +284,7 @@ in
       expr = builtins.tryEval (
         builtins.deepSeq
           (genScope.mkRoots {
-            parentGraph = genScope.vertex "n";
+            parentGraph = genScope.graph.node "n";
             kindById.n = "host";
           }).nodes
           null
@@ -298,7 +298,7 @@ in
       expr = builtins.tryEval (
         builtins.deepSeq
           (genScope.mkRoots {
-            parentGraph = genScope.vertex "n";
+            parentGraph = genScope.graph.node "n";
             kinds = flatKinds [ "host" ];
             kindById.n = "gost";
           }).nodes
@@ -316,14 +316,14 @@ in
     test-control-a-registered-type-builds = {
       expr =
         (genScope.mkRoots {
-          parentGraph = genScope.vertex "n";
+          parentGraph = genScope.graph.node "n";
           kinds = flatKinds [ "host" ];
           kindById.n = "host";
         }).nodes.n.kind;
       expected = "host";
     };
     test-control-declaring-no-types-needs-no-registry = {
-      expr = (genScope.mkRoots { parentGraph = genScope.vertex "n"; }).nodes.n.kind;
+      expr = (genScope.mkRoots { parentGraph = genScope.graph.node "n"; }).nodes.n.kind;
       expected = null;
     };
 
@@ -430,12 +430,12 @@ in
           h1 = genScope.mintAttachmentId "heddle" [ "shaft1" "shaft2" ] "shaft1";
           h2 = genScope.mintAttachmentId "heddle" [ "shaft1" "shaft2" ] "shaft2";
           built = genScope.mkRoots {
-            parentGraph = genScope.overlays [
-              (genScope.edge {
+            parentGraph = genScope.graph.overlays [
+              (genScope.graph.edge {
                 from = h1;
                 to = "shaft1";
               })
-              (genScope.edge {
+              (genScope.graph.edge {
                 from = h2;
                 to = "shaft2";
               })

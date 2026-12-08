@@ -13,9 +13,9 @@ The single-file flake exposes one output attribute per concept:
 
 | Output                 | Concept                                                                                          |
 | ---------------------- | ------------------------------------------------------------------------------------------------ |
-| `graphPrimitives`      | Core algebra: `empty`, `vertex`, `overlay`, `connect`                                            |
+| `graphPrimitives`      | Core algebra: `empty`, `node`, `overlay`, `connect`                                              |
 | `graphDerived`         | Derived constructors: `star`, `path`, `circuit`, `clique`, `tree`, `forest`, `edges`, `overlays` |
-| `graphTransformations` | `gmap`, `transpose`, `induce`, `removeVertex`, `removeEdge`                                      |
+| `graphTransformations` | `gmap`, `transpose`, `induce`, `removeNode`, `removeEdge`                                        |
 | `scopeGraphBasic`      | `mkRoots` + `eval`: parents, decls, imports, types                                               |
 | `structuralQueries`    | ancestors, descendants, siblings, children                                                       |
 | `nameResolution`       | lexical/import resolution, shadowing, deep inheritance                                           |

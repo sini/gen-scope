@@ -39,7 +39,7 @@ let
     attrs:
     let
       roots = S.mkRoots {
-        parentGraph = S.vertices (ab ++ [ "c" ]);
+        parentGraph = S.graph.nodes (ab ++ [ "c" ]);
         decls = {
           b.x = "vb";
           c.x = "vc";
@@ -129,8 +129,8 @@ let
         }
         (
           S.mkRoots {
-            parentGraph = S.overlay (S.vertices nodes) (
-              S.edges (
+            parentGraph = S.graph.overlay (S.graph.nodes nodes) (
+              S.graph.edges (
                 map (c: {
                   from = c;
                   to = parents.${c};
@@ -525,12 +525,12 @@ in
     plant =
       let
         roots = S.mkRoots {
-          parentGraph = S.overlays [
-            (S.edge {
+          parentGraph = S.graph.overlays [
+            (S.graph.edge {
               from = "a";
               to = "b";
             })
-            (S.edge {
+            (S.graph.edge {
               from = "b";
               to = "a";
             })
@@ -619,11 +619,11 @@ in
   row21-reserved-lifted-label = {
     plant =
       (S.mkRoots {
-        parentGraph = S.vertices ab;
+        parentGraph = S.graph.nodes ab;
         edgeGraphs = [
           {
             label = "imports";
-            graph = S.edge {
+            graph = S.graph.edge {
               from = "a";
               to = "b";
             };
@@ -632,11 +632,11 @@ in
       }).nodes;
     twin =
       (S.mkRoots {
-        parentGraph = S.vertices ab;
+        parentGraph = S.graph.nodes ab;
         edgeGraphs = [
           {
             label = "peer";
-            graph = S.edge {
+            graph = S.graph.edge {
               from = "a";
               to = "b";
             };

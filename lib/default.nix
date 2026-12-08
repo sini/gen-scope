@@ -14,27 +14,7 @@ in
     verifiedDepth
     ;
   inherit (modules.algebraicGraph)
-    circuit
-    clique
-    connect
-    edge
-    edges
-    empty
-    forest
-    gmap
-    hasEdge
-    hasVertex
-    induce
-    overlay
-    overlays
-    path
-    removeEdge
-    removeVertex
-    star
-    transpose
-    tree
-    vertex
-    vertices
+    graph
     ;
   inherit (modules.ascent)
     ascend

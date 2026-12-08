@@ -11,21 +11,21 @@ let
       "host"
       "user"
     ];
-    parentGraph = genScope.overlays [
-      (genScope.edge {
+    parentGraph = genScope.graph.overlays [
+      (genScope.graph.edge {
         from = "host1";
         to = "env";
       })
-      (genScope.edge {
+      (genScope.graph.edge {
         from = "user1";
         to = "host1";
       })
-      (genScope.edge {
+      (genScope.graph.edge {
         from = "user2";
         to = "host1";
       })
     ];
-    importGraph = genScope.empty;
+    importGraph = genScope.graph.empty;
     decls = {
       env = {
         name = "production";
@@ -98,11 +98,11 @@ let
   ];
 
   proxyRoots = genScope.mkRoots {
-    parentGraph = genScope.edge {
+    parentGraph = genScope.graph.edge {
       from = "svc";
       to = "cluster";
     };
-    importGraph = genScope.empty;
+    importGraph = genScope.graph.empty;
     kinds = proxyKinds;
     decls = {
       cluster = {
@@ -149,8 +149,8 @@ let
       }
       (
         genScope.mkRoots {
-          parentGraph = genScope.vertex "h";
-          importGraph = genScope.empty;
+          parentGraph = genScope.graph.node "h";
+          importGraph = genScope.graph.empty;
           decls.h = { };
           kindById.h = "host";
           kinds = genScope.mkKinds [
@@ -320,7 +320,7 @@ in
         ];
         scope = genScope.mkRoots {
           inherit kinds;
-          parentGraph = genScope.vertex "h";
+          parentGraph = genScope.graph.node "h";
           kindById.h = "high";
         };
       in
@@ -357,7 +357,7 @@ in
         ];
         scope = genScope.mkRoots {
           inherit kinds;
-          parentGraph = genScope.vertex "h";
+          parentGraph = genScope.graph.node "h";
           kindById.h = "high";
         };
         ev = genScope.eval { } {

@@ -13,12 +13,12 @@ let
 
   # --- Test 1: P-only chain (root → mid → leaf) ---
   pOnlyRoots = genScope.mkRoots {
-    parentGraph = genScope.overlays [
-      (genScope.edge {
+    parentGraph = genScope.graph.overlays [
+      (genScope.graph.edge {
         from = "leaf";
         to = "mid";
       })
-      (genScope.edge {
+      (genScope.graph.edge {
         from = "mid";
         to = "root";
       })
@@ -36,11 +36,11 @@ let
 
   # --- Test 2: I-edge graph (leaf imports dep; leaf → root via P) ---
   iEdgeRoots = genScope.mkRoots {
-    parentGraph = genScope.edge {
+    parentGraph = genScope.graph.edge {
       from = "leaf";
       to = "root";
     };
-    importGraph = genScope.edge {
+    importGraph = genScope.graph.edge {
       from = "leaf";
       to = "dep";
     };
@@ -57,16 +57,16 @@ let
 
   # --- Test 3: Diamond dedup (leaf imports a and b; a also imports b) ---
   diamondRoots = genScope.mkRoots {
-    importGraph = genScope.overlays [
-      (genScope.edge {
+    importGraph = genScope.graph.overlays [
+      (genScope.graph.edge {
         from = "leaf";
         to = "a";
       })
-      (genScope.edge {
+      (genScope.graph.edge {
         from = "leaf";
         to = "b";
       })
-      (genScope.edge {
+      (genScope.graph.edge {
         from = "a";
         to = "b";
       })
@@ -84,16 +84,16 @@ let
 
   # --- Test 4: Parent has its own imports ---
   parentImportsRoots = genScope.mkRoots {
-    parentGraph = genScope.edge {
+    parentGraph = genScope.graph.edge {
       from = "leaf";
       to = "root";
     };
-    importGraph = genScope.overlays [
-      (genScope.edge {
+    importGraph = genScope.graph.overlays [
+      (genScope.graph.edge {
         from = "leaf";
         to = "leaf-dep";
       })
-      (genScope.edge {
+      (genScope.graph.edge {
         from = "root";
         to = "root-dep";
       })
@@ -115,22 +115,22 @@ let
 
   # --- Test 6: Cycle — a imports b, b imports a, both children of root ---
   cycleRoots = genScope.mkRoots {
-    parentGraph = genScope.overlays [
-      (genScope.edge {
+    parentGraph = genScope.graph.overlays [
+      (genScope.graph.edge {
         from = "a";
         to = "root";
       })
-      (genScope.edge {
+      (genScope.graph.edge {
         from = "b";
         to = "root";
       })
     ];
-    importGraph = genScope.overlays [
-      (genScope.edge {
+    importGraph = genScope.graph.overlays [
+      (genScope.graph.edge {
         from = "a";
         to = "b";
       })
-      (genScope.edge {
+      (genScope.graph.edge {
         from = "b";
         to = "a";
       })
@@ -154,12 +154,12 @@ let
 
   # --- Test 7: Null skip — mid has no val field ---
   nullRoots = genScope.mkRoots {
-    parentGraph = genScope.overlays [
-      (genScope.edge {
+    parentGraph = genScope.graph.overlays [
+      (genScope.graph.edge {
         from = "leaf";
         to = "mid";
       })
-      (genScope.edge {
+      (genScope.graph.edge {
         from = "mid";
         to = "root";
       })

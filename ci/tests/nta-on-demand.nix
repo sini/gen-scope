@@ -50,7 +50,7 @@ let
   buildWith =
     kinds:
     genScope.mkRoots {
-      parentGraph = genScope.vertex "root";
+      parentGraph = genScope.graph.node "root";
       kindById.root = "leaf";
       decls.root = { };
       inherit kinds;
@@ -111,8 +111,8 @@ let
       (
         genScope.mkRoots {
           kinds = orderKinds onDemand;
-          parentGraph = genScope.vertex "r";
-          importGraph = genScope.empty;
+          parentGraph = genScope.graph.node "r";
+          importGraph = genScope.graph.empty;
           decls.r = { };
           kindById.r = "host";
         }

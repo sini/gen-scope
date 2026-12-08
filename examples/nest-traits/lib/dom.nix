@@ -50,7 +50,7 @@ let
         map (
           n:
           if n.__parentPath != null then
-            genScope.edge {
+            genScope.graph.edge {
               from = n.__path;
               to = n.__parentPath;
             }
@@ -60,7 +60,7 @@ let
       );
     in
     genScope.mkRoots {
-      parentGraph = genScope.overlays ([ (genScope.vertices nodeIds) ] ++ parentEdges);
+      parentGraph = genScope.graph.overlays ([ (genScope.graph.nodes nodeIds) ] ++ parentEdges);
       decls = builtins.listToAttrs (
         map (n: {
           name = n.__path;

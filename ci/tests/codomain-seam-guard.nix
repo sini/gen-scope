@@ -29,12 +29,12 @@ let
   # Two peers under one root: `a` and `b` are siblings, so an acquisition between them crosses an
   # edge that no structural containment supplies and that only a declaration can license.
   scope = mkRoots {
-    parentGraph = genScope.overlays [
-      (genScope.edge {
+    parentGraph = genScope.graph.overlays [
+      (genScope.graph.edge {
         from = "a";
         to = "root";
       })
-      (genScope.edge {
+      (genScope.graph.edge {
         from = "b";
         to = "root";
       })

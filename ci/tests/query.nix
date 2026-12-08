@@ -57,16 +57,16 @@ let
 
   # Graph: a imports b, b imports c. Parent: a → root.
   roots = genScope.mkRoots {
-    parentGraph = genScope.edge {
+    parentGraph = genScope.graph.edge {
       from = "a";
       to = "root";
     };
-    importGraph = genScope.overlays [
-      (genScope.edge {
+    importGraph = genScope.graph.overlays [
+      (genScope.graph.edge {
         from = "a";
         to = "b";
       })
-      (genScope.edge {
+      (genScope.graph.edge {
         from = "b";
         to = "c";
       })
@@ -128,13 +128,13 @@ let
 
   # Ambiguity: node imports two nodes with same key
   ambRoots = genScope.mkRoots {
-    parentGraph = genScope.empty;
-    importGraph = genScope.overlays [
-      (genScope.edge {
+    parentGraph = genScope.graph.empty;
+    importGraph = genScope.graph.overlays [
+      (genScope.graph.edge {
         from = "x";
         to = "y";
       })
-      (genScope.edge {
+      (genScope.graph.edge {
         from = "x";
         to = "z";
       })
@@ -160,17 +160,17 @@ let
 
   # Reverse (neededBy): b and c import a; d imports b.
   revRoots = genScope.mkRoots {
-    parentGraph = genScope.empty;
-    importGraph = genScope.overlays [
-      (genScope.edge {
+    parentGraph = genScope.graph.empty;
+    importGraph = genScope.graph.overlays [
+      (genScope.graph.edge {
         from = "b";
         to = "a";
       })
-      (genScope.edge {
+      (genScope.graph.edge {
         from = "c";
         to = "a";
       })
-      (genScope.edge {
+      (genScope.graph.edge {
         from = "d";
         to = "b";
       })

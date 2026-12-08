@@ -44,17 +44,17 @@ let
   liftWith =
     labels:
     S.mkRoots {
-      parentGraph = S.edge {
+      parentGraph = S.graph.edge {
         from = "b";
         to = "a";
       };
-      importGraph = S.edge {
+      importGraph = S.graph.edge {
         from = "a";
         to = "d";
       };
       edgeGraphs = lib.imap0 (i: label: {
         inherit label;
-        graph = S.edge {
+        graph = S.graph.edge {
           from = "a";
           to = "t${toString i}";
         };

@@ -146,8 +146,8 @@ let
     genScope.mkRoots {
       inherit kinds kindById;
       decls = declsAt e;
-      parentGraph = genScope.overlay (genScope.vertex "r") (
-        genScope.edge {
+      parentGraph = genScope.graph.overlay (genScope.graph.node "r") (
+        genScope.graph.edge {
           from = "p@c";
           to = "p";
         }
@@ -289,7 +289,7 @@ in
             ];
             kindById.sn = "spn";
             decls.sn.defs = [ 0 ];
-            parentGraph = genScope.vertex "sn";
+            parentGraph = genScope.graph.node "sn";
           }
         )).allNodeIds;
       expected = [

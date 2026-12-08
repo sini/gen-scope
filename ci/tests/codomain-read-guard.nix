@@ -26,12 +26,12 @@ let
 
   # `a` and `b` are siblings under `root`, so an edge between them is one only a declaration supplies.
   scope = mkRoots {
-    parentGraph = genScope.overlays [
-      (genScope.edge {
+    parentGraph = genScope.graph.overlays [
+      (genScope.graph.edge {
         from = "a";
         to = "root";
       })
-      (genScope.edge {
+      (genScope.graph.edge {
         from = "b";
         to = "root";
       })

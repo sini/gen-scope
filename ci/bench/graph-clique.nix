@@ -57,7 +57,7 @@ let
         ) (builtins.genList (j: j) n);
       }
     else if arm == "fold-defect" then
-      builtins.foldl' ag.connect ag.empty (map ag.vertex ids)
+      builtins.foldl' ag.connect ag.empty (map ag.node ids)
     else
       throw "graph-clique: unknown arm '${arm}'";
 

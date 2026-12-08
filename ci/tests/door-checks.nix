@@ -38,11 +38,17 @@ let
   # Every options door on the published surface, read off its `__contract` rather than a hand list,
   # so a new one is seen whether or not a row was written for it.
   isDoor = v: builtins.isAttrs v && v ? __contract && v ? __functor;
-  surface = builtins.attrNames S;
+  # The `graph` namespace is surface too: its doors are named by their dotted path, which is the
+  # name each publishes (`gen-scope.graph.edge`).
+  surface = builtins.sort builtins.lessThan (
+    builtins.attrNames S ++ map (n: "graph.${n}") (builtins.attrNames S.graph)
+  );
+  at =
+    n: builtins.foldl' (v: k: v.${k}) S (builtins.filter builtins.isString (builtins.split "\\." n));
   surfaceOptionDoors = builtins.filter (
-    n: isDoor S.${n} && !S.${n}.__contract.open && S.${n}.__contract.required == [ ]
+    n: isDoor (at n) && !(at n).__contract.open && (at n).__contract.required == [ ]
   ) surface;
-  surfaceRecordDoors = builtins.filter (n: isDoor S.${n} && S.${n}.__contract.open) surface;
+  surfaceRecordDoors = builtins.filter (n: isDoor (at n) && (at n).__contract.open) surface;
 
   # G3: each row is the door's projection under a non-default option (`on`), under `{ }` (`off`),
   # and the direct full call under the same option (`full`). `agrees` is `on == full`; `differs` is
@@ -57,9 +63,9 @@ let
         f = o: builtins.attrNames (S.mkRoots o).nodes;
       in
       {
-        on = f { parentGraph = S.vertex "x"; };
+        on = f { parentGraph = S.graph.node "x"; };
         off = f { };
-        full = builtins.attrNames (S.mkRoots { parentGraph = S.vertex "x"; }).nodes;
+        full = builtins.attrNames (S.mkRoots { parentGraph = S.graph.node "x"; }).nodes;
       };
     circular =
       let

@@ -27,13 +27,13 @@ let
   scopeWith =
     kinds:
     S.mkRoots {
-      parentGraph = S.vertex "a";
+      parentGraph = S.graph.node "a";
       kindById.a = "host";
       inherit kinds;
     };
   declared = scopeWith (S.mkKinds [ (S.mkKind { kindValue = hostA; } "host") ]);
   bare = scopeWith (S.mkKinds [ (S.mkKind { } "host") ]);
-  kindless = S.mkRoots { parentGraph = S.vertex "a"; };
+  kindless = S.mkRoots { parentGraph = S.graph.node "a"; };
 
   # A `//`-merged registry whose two records under `host` carry the SAME value: coherent.
   plain = S.mkKinds [
@@ -79,7 +79,7 @@ let
 
   # `host` spawns `leaf` children; both kinds declare a value.
   spawnScope = S.mkRoots {
-    parentGraph = S.vertex "a";
+    parentGraph = S.graph.node "a";
     kindById.a = "host";
     kinds = S.mkKinds [
       (S.mkKind { kindValue = leafV; } "leaf")

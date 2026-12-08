@@ -103,17 +103,17 @@ let
   collide =
     labels:
     genScope.mkRoots {
-      parentGraph = genScope.edge {
+      parentGraph = genScope.graph.edge {
         from = "a";
         to = "root";
       };
-      importGraph = genScope.edge {
+      importGraph = genScope.graph.edge {
         from = "a";
         to = "lib1";
       };
       edgeGraphs = map (label: {
         inherit label;
-        graph = genScope.edge {
+        graph = genScope.graph.edge {
           from = "a";
           to = "HIJACKED";
         };
@@ -1698,7 +1698,7 @@ in
   # example shapes would leave gaps, and the count is whatever the predicate has.
   config.flake.testsError.vertex-order-refusals =
     let
-      pg = genScope.edge {
+      pg = genScope.graph.edge {
         from = "a";
         to = "root";
       };
@@ -1725,14 +1725,14 @@ in
             edgeGraphs = [
               {
                 label = "M";
-                graph = genScope.edge {
+                graph = genScope.graph.edge {
                   from = "n";
                   to = "m";
                 };
               }
               {
                 label = "M";
-                graph = genScope.edge {
+                graph = genScope.graph.edge {
                   from = "d";
                   to = "c";
                 };
@@ -1761,9 +1761,9 @@ in
         expr =
           (genScope.eval { } attrs (
             (genScope.mkRoots {
-              parentGraph = genScope.overlays [
-                (genScope.vertex "nodes")
-                (genScope.vertex "nodeOrder")
+              parentGraph = genScope.graph.overlays [
+                (genScope.graph.node "nodes")
+                (genScope.graph.node "nodeOrder")
               ];
             }).nodes
           )).allNodeIds;
@@ -2110,7 +2110,7 @@ in
             (
               genScope.mkRoots {
                 inherit kinds;
-                parentGraph = genScope.vertex "h";
+                parentGraph = genScope.graph.node "h";
                 kindById.h = "high";
               }
             )
@@ -2122,7 +2122,7 @@ in
         expr =
           builtins.deepSeq
             (genScope.mkRoots {
-              parentGraph = genScope.vertex "n";
+              parentGraph = genScope.graph.node "n";
               kindById.n = "host";
             }).nodes
             null;
@@ -2136,7 +2136,7 @@ in
         expr =
           builtins.deepSeq
             (genScope.mkRoots {
-              parentGraph = genScope.vertex "n";
+              parentGraph = genScope.graph.node "n";
               kinds = genScope.mkKinds [ (genScope.mkKind { } "host") ];
               kindById.n = "gost";
             }).nodes
@@ -2225,7 +2225,7 @@ in
             }
             (
               genScope.mkRoots {
-                parentGraph = genScope.overlay (genScope.vertex "a") (genScope.vertex "b");
+                parentGraph = genScope.graph.overlay (genScope.graph.node "a") (genScope.graph.node "b");
                 kindById.a = "host";
                 kindById.b = "leaf";
                 decls.a = { };
@@ -2263,7 +2263,7 @@ in
             }
             (
               genScope.mkRoots {
-                parentGraph = genScope.vertex "a";
+                parentGraph = genScope.graph.node "a";
                 kindById.a = "host";
                 decls.a = { };
                 kinds = genScope.mkKinds [
@@ -2311,7 +2311,7 @@ in
             }
             (
               genScope.mkRoots {
-                parentGraph = genScope.vertex "a";
+                parentGraph = genScope.graph.node "a";
                 kindById.a = "host";
                 decls.a = { };
                 kinds = genScope.mkKinds [
@@ -2365,8 +2365,8 @@ in
           }
           (
             genScope.mkRoots {
-              parentGraph = genScope.vertex "n";
-              importGraph = genScope.empty;
+              parentGraph = genScope.graph.node "n";
+              importGraph = genScope.graph.empty;
               decls.n = { };
               kindById = { };
             }
@@ -3209,11 +3209,11 @@ in
         kinds:
         genScope.mkRoots {
           inherit kinds;
-          parentGraph = genScope.edge {
+          parentGraph = genScope.graph.edge {
             from = "s:a";
             to = "h";
           };
-          importGraph = genScope.empty;
+          importGraph = genScope.graph.empty;
           decls = {
             h = { };
             "s:a" = { };
@@ -3345,12 +3345,12 @@ in
   config.flake.testsError.eval-refusals =
     let
       chainScope = genScope.mkRoots {
-        parentGraph = genScope.overlays [
-          (genScope.edge {
+        parentGraph = genScope.graph.overlays [
+          (genScope.graph.edge {
             from = "a";
             to = "root";
           })
-          (genScope.edge {
+          (genScope.graph.edge {
             from = "c";
             to = "a";
           })
@@ -3383,7 +3383,7 @@ in
       sealCtx = genScope.foldEquations { } {
         scope = genScope.mkRoots {
           kinds = genScope.mkKinds [ (genScope.mkKind { } "host") ];
-          parentGraph = genScope.edge {
+          parentGraph = genScope.graph.edge {
             from = "kid";
             to = "top";
           };
@@ -3536,7 +3536,7 @@ in
   config.flake.testsError.declared-relation-contract-refusals =
     let
       contractScope = genScope.mkRoots {
-        parentGraph = genScope.vertex "solo";
+        parentGraph = genScope.graph.node "solo";
         decls.solo.v = 1;
         kindById = { };
       };
@@ -3648,12 +3648,12 @@ in
   config.flake.testsError.codomain-read-guard-refusals =
     let
       readScope = genScope.mkRoots {
-        parentGraph = genScope.overlays [
-          (genScope.edge {
+        parentGraph = genScope.graph.overlays [
+          (genScope.graph.edge {
             from = "a";
             to = "root";
           })
-          (genScope.edge {
+          (genScope.graph.edge {
             from = "b";
             to = "root";
           })
@@ -3806,7 +3806,7 @@ in
       buildWith =
         kinds:
         genScope.mkRoots {
-          parentGraph = genScope.vertex "root";
+          parentGraph = genScope.graph.node "root";
           kindById.root = "k";
           decls.root = { };
           inherit kinds;
@@ -4037,7 +4037,7 @@ in
         expr =
           (genScope.eval { } { children = _self: _id: { }; } (
             genScope.mkRoots {
-              parentGraph = genScope.vertex "a";
+              parentGraph = genScope.graph.node "a";
               kindById.a = "host";
               kinds = mkKinds [
                 (mkKind { } "svc")
@@ -4196,7 +4196,7 @@ in
     let
       S = genScope;
       roots = S.mkRoots {
-        parentGraph = S.edge {
+        parentGraph = S.graph.edge {
           from = "b";
           to = "a";
         };
@@ -4573,7 +4573,7 @@ in
               ];
               kindById.sn = "spn";
               decls.sn = { };
-              parentGraph = genScope.vertex "sn";
+              parentGraph = genScope.graph.node "sn";
             }
           )).allNodeIds;
         expectedError = err "gen-scope: kind 'spn' spawns 'leaf' and its builder returned a child '${
@@ -5252,7 +5252,7 @@ in
             }
             (
               genScope.mkRoots {
-                parentGraph = genScope.vertices [
+                parentGraph = genScope.graph.nodes [
                   "a"
                   "b"
                 ];
@@ -5534,35 +5534,35 @@ in
           msg = exactly "gen-scope.mkRoots: 'types' is not an option of this door; the options are closed (accepted: 'decls', 'edgeGraphs', 'importGraph', 'kindById', 'kinds', 'parentGraph', 'strict') (in prelude.checkOptions)";
         };
       };
-      test-vertex-refuses-a-non-string-node-by-its-own-name = {
-        expr = forced (genScope.vertex 1);
+      test-node-refuses-a-non-string-node-by-its-own-name = {
+        expr = forced (genScope.graph.node 1);
         expectedError = {
           type = "ThrownError";
-          msg = exactly "gen-scope.vertex: got int, expected a node identifier (a string)";
+          msg = exactly "gen-scope.graph.node: got int, expected a node identifier (a string)";
         };
       };
-      test-vertices-refuses-a-non-string-node-by-its-own-name = {
-        expr = forced (genScope.vertices [ null ]);
+      test-nodes-refuses-a-non-string-node-by-its-own-name = {
+        expr = forced (genScope.graph.nodes [ null ]);
         expectedError = {
           type = "ThrownError";
-          msg = exactly "gen-scope.vertices: got null, expected a node identifier (a string)";
+          msg = exactly "gen-scope.graph.nodes: got null, expected a node identifier (a string)";
         };
       };
       test-edge-refuses-a-non-string-node-by-its-own-name = {
         expr = forced (
-          genScope.edge {
+          genScope.graph.edge {
             from = "a";
             to = { };
           }
         );
         expectedError = {
           type = "ThrownError";
-          msg = exactly "gen-scope.edge: got set, expected a node identifier (a string)";
+          msg = exactly "gen-scope.graph.edge: got set, expected a node identifier (a string)";
         };
       };
       test-edges-refuses-a-non-string-node-by-its-own-name = {
         expr = forced (
-          genScope.edges [
+          genScope.graph.edges [
             {
               from = "a";
               to = 2;
@@ -5571,62 +5571,62 @@ in
         );
         expectedError = {
           type = "ThrownError";
-          msg = exactly "gen-scope.edges: got int, expected a node identifier (a string)";
+          msg = exactly "gen-scope.graph.edges: got int, expected a node identifier (a string)";
         };
       };
       test-path-refuses-a-non-string-node-by-its-own-name = {
-        expr = forced (genScope.path [ { } ]);
+        expr = forced (genScope.graph.path [ { } ]);
         expectedError = {
           type = "ThrownError";
-          msg = exactly "gen-scope.path: got set, expected a node identifier (a string)";
+          msg = exactly "gen-scope.graph.path: got set, expected a node identifier (a string)";
         };
       };
       test-circuit-refuses-a-non-string-node-by-its-own-name = {
         expr = forced (
-          genScope.circuit [
+          genScope.graph.circuit [
             "a"
             true
           ]
         );
         expectedError = {
           type = "ThrownError";
-          msg = exactly "gen-scope.circuit: got bool, expected a node identifier (a string)";
+          msg = exactly "gen-scope.graph.circuit: got bool, expected a node identifier (a string)";
         };
       };
       test-star-refuses-a-non-string-node-by-its-own-name = {
-        expr = forced (genScope.star (x: x) [ "b" ]);
+        expr = forced (genScope.graph.star (x: x) [ "b" ]);
         expectedError = {
           type = "ThrownError";
-          msg = exactly "gen-scope.star: got lambda, expected a node identifier (a string)";
+          msg = exactly "gen-scope.graph.star: got lambda, expected a node identifier (a string)";
         };
       };
       test-clique-refuses-a-non-string-node-by-its-own-name = {
         expr = forced (
-          genScope.clique [
+          genScope.graph.clique [
             "a"
             [ ]
           ]
         );
         expectedError = {
           type = "ThrownError";
-          msg = exactly "gen-scope.clique: got list, expected a node identifier (a string)";
+          msg = exactly "gen-scope.graph.clique: got list, expected a node identifier (a string)";
         };
       };
       test-tree-refuses-a-non-string-node-by-its-own-name = {
         expr = forced (
-          genScope.tree {
+          genScope.graph.tree {
             root = 1;
             children = [ ];
           }
         );
         expectedError = {
           type = "ThrownError";
-          msg = exactly "gen-scope.tree: got int, expected a node identifier (a string)";
+          msg = exactly "gen-scope.graph.tree: got int, expected a node identifier (a string)";
         };
       };
       test-forest-refuses-a-non-string-node-by-its-own-name = {
         expr = forced (
-          genScope.forest [
+          genScope.graph.forest [
             {
               root = "a";
               children = [
@@ -5640,7 +5640,7 @@ in
         );
         expectedError = {
           type = "ThrownError";
-          msg = exactly "gen-scope.forest: got float, expected a node identifier (a string)";
+          msg = exactly "gen-scope.graph.forest: got float, expected a node identifier (a string)";
         };
       };
     };

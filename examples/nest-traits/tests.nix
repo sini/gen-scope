@@ -1666,17 +1666,17 @@
       } importEdgesOf nodes;
       mkImportGraph = nodeMap: genGraph.fromRegistry { } importEdgesOf nodeMap;
       importNodes = genScope.mkRoots {
-        importGraph = genScope.overlays [
-          (genScope.vertices [
+        importGraph = genScope.graph.overlays [
+          (genScope.graph.nodes [
             "lb"
             "web-1"
             "web-2"
           ])
-          (genScope.edge {
+          (genScope.graph.edge {
             from = "lb";
             to = "web-1";
           })
-          (genScope.edge {
+          (genScope.graph.edge {
             from = "lb";
             to = "web-2";
           })

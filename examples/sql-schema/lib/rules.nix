@@ -136,8 +136,8 @@ let
           }
           (
             genScope.mkRoots {
-              parentGraph = genScope.vertex serverName;
-              importGraph = genScope.empty;
+              parentGraph = genScope.graph.node serverName;
+              importGraph = genScope.graph.empty;
               decls.${serverName} = { };
               kindById = { };
             }
