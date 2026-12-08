@@ -59,6 +59,20 @@ in
       expr = (incomplete.node (idOf "h" "j")).parent;
       expected = "r";
     };
+    # The raw channel through `get`: a complete group reads as its members' key set, never the candidate record's
+    # own fields; an incomplete one refuses, and a closed sibling group still reads.
+    test-get-presents-a-complete-candidate-group-as-its-members = {
+      expr = builtins.attrNames (complete.get "r" "nta-children").x.g;
+      expected = [ "k" ];
+    };
+    test-get-refuses-an-incomplete-candidate-group = {
+      expr = fails (builtins.attrNames (incomplete.get "r" "nta-children").x.g);
+      expected = true;
+    };
+    test-get-still-presents-a-closed-sibling-group = {
+      expr = builtins.attrNames (incomplete.get "r" "nta-children").x.h;
+      expected = [ "j" ];
+    };
     test-mkCandidates-refuses-members-that-are-not-an-attrset = {
       expr = fails (mkCandidates {
         members = [ ];

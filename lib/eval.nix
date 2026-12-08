@@ -443,14 +443,8 @@ let
               t = decodeNta readerId;
             in
             builtins.seq (acc.getHostAt attrName) (
-              (
-                let
-                  g =
-                    (mapAtDepth (structural.childDepth attrName) (r: r.raw) (acc.get t.host attrName))
-                    .${t.name}.${t.group};
-                in
-                if (g._type or null) == structural.ntaCandidatesMarker then g.members else g
-              ).${t.key}
+              (mapAtDepth (structural.childDepth attrName) (r: r.raw) (acc.get t.host attrName))
+              .${t.name}.${t.group}.${t.key}
                 or (throw "gen-scope.nta: `getHostAt`: '${attrName}' on host '${t.host}' at NTA '${t.name}' group '${t.group}' key '${t.key}' resolves only through a record's wrapper, which an armed body's reader does not hand out; read the host's records through `self.get`, with the edge declared.")
             );
         # A node's child ids: structure of the target, so the target is declared.
@@ -1199,7 +1193,9 @@ let
     kinds: nodes: declared: ev: id:
     let
       t = decodeNta id;
-      product = ev.get t.host ntaChannel;
+      # the product as built: a candidate group's members answer by key (`ntaMember`), where `get` presents it
+      # (`presentNta`)
+      product = ev._childSet t.host ntaChannel;
     in
     if t == null || !(declared ? ${ntaChannel}) || kinds == null then
       null
@@ -1251,6 +1247,25 @@ let
       throw "gen-scope.nta: ${what}: NTA '${name}' on host '${host}' yields group '${group}' with no key '${key}'"
     else
       product.${name}.${group}.${key};
+
+  # The `nta` channel as `get` presents it: a CANDIDATE GROUP reads as a closed group's key set where it is complete
+  # (its members), and as a refusal by its stated reason where it is incomplete, so no reader of the raw channel
+  # takes a candidate record's own fields for child keys or an incomplete group for all its children. By-key reads
+  # (`ntaTarget`, `getNta`) read the product as built. Lazy per group: a closed group is handed through unread.
+  presentNta =
+    v:
+    builtins.mapAttrs (
+      name:
+      builtins.mapAttrs (
+        group: g:
+        if (g._type or null) != structural.ntaCandidatesMarker then
+          g
+        else if g.incomplete != null then
+          throw "gen-scope.nta: a read of ${ntaChannel} reached group '${group}' of NTA '${name}', a candidate group whose children are not all representable: ${g.incomplete}"
+        else
+          g.members
+      )
+    ) v;
 
   # `f` over the values of a child-bearing attribute at its depth. `mapAttrs` is lazy in values,
   # so an `nta` group's key set is still forced alone.
@@ -1682,8 +1697,8 @@ let
             getNtaAt =
               acc: host:
               let
-                # The host's product, read once per reader rather than once per child read.
-                product = acc.get host ntaChannel;
+                # The host's product, read once per reader rather than once per child read, as built (`ntaTarget`).
+                product = acc._childSet host ntaChannel;
               in
               name: group: key: attrName:
               if !round.open && !(quotientAttrs.${attrName} or true) then
@@ -2507,6 +2522,8 @@ let
               # nothing for it.
               if (attrClass.${attrName} or 0) == 2 then
                 (demand "self.get" id attrName).nodes
+              else if attrName == ntaChannel then
+                presentNta (demand "self.get" id attrName)
               else
                 demand "self.get" id attrName;
             # The record behind a child channel, for `childRecordsOf` only. It is `get`'s demand, and
@@ -3009,7 +3026,12 @@ let
           get =
             id: attrName:
             builtins.seq (identifier "self.get" id) (
-              if isQuotientAttr attrName then throw (rawOnQuotient id attrName) else (getTraced id attrName).value
+              if isQuotientAttr attrName then
+                throw (rawOnQuotient id attrName)
+              else if attrName == ntaChannel then
+                presentNta (getTraced id attrName).value
+              else
+                (getTraced id attrName).value
             );
           _childSet = id: attrName: builtins.seq (identifier "self.get" id) (tracedCell id attrName).value;
           getRepresentative =
