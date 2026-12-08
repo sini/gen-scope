@@ -1614,8 +1614,47 @@ let
                     name:
                     builtins.mapAttrs (
                       group: g:
-                      let
-                        one = builtins.mapAttrs (
+                      if (g._type or null) == structural.ntaCandidatesMarker then
+                        g
+                        // {
+                          members = builtins.mapAttrs (
+                            key: childNode:
+                            let
+                              own = self // {
+                                # The host's equation at this child's coordinates (Söderberg & Hedin 2013
+                                # §2.3, §4.1): one selection, diagnosed only when it misses.
+                                getHostAt =
+                                  a:
+                                  hostVals.${a}.${name}.${group}.${key}
+                                    or (hostAtMiss runAttributes isQuotientAttr nodeId name group key a);
+                                getNta = getNtaAt {
+                                  _childSet =
+                                    tid: a:
+                                    if tid == childNode.id && !(quotientAttrs.${a} or true) then
+                                      wrapped._eval.${a}
+                                    else
+                                      self._childSet tid a;
+                                } childNode.id;
+                                node = tid: if tid == childNode.id then wrapped else self.node tid;
+                                get =
+                                  tid: a:
+                                  if tid == childNode.id && !(quotientAttrs.${a} or true) then
+                                    if attrClass.${a} == 2 then wrapped._eval.${a}.nodes else wrapped._eval.${a}
+                                  else
+                                    self.get tid a;
+                              };
+                              wrapped =
+                                childNode
+                                // {
+                                  _eval = builtins.mapAttrs (evalAttr own childNode.id) runAttributes;
+                                }
+                                // (if declaredRelation == null then { } else { raw = childNode; });
+                            in
+                            wrapped
+                          ) g.members;
+                        }
+                      else
+                        builtins.mapAttrs (
                           key: childNode:
                           let
                             own = self // {
@@ -1625,7 +1664,14 @@ let
                                 a:
                                 hostVals.${a}.${name}.${group}.${key}
                                   or (hostAtMiss runAttributes isQuotientAttr nodeId name group key a);
-                              getNta = getNtaAt own childNode.id;
+                              getNta = getNtaAt {
+                                _childSet =
+                                  tid: a:
+                                  if tid == childNode.id && !(quotientAttrs.${a} or true) then
+                                    wrapped._eval.${a}
+                                  else
+                                    self._childSet tid a;
+                              } childNode.id;
                               node = tid: if tid == childNode.id then wrapped else self.node tid;
                               get =
                                 tid: a:
@@ -1642,13 +1688,7 @@ let
                               // (if declaredRelation == null then { } else { raw = childNode; });
                           in
                           wrapped
-                        );
-                      in
-                      # a candidate group (`mkCandidates`) wraps its members
-                      if (g._type or null) == structural.ntaCandidatesMarker then
-                        g // { members = one g.members; }
-                      else
-                        one g
+                        ) g
                     )
                   ) raw
                 else if attrClass.${attrName} != 3 then
