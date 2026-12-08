@@ -443,8 +443,14 @@ let
               t = decodeNta readerId;
             in
             builtins.seq (acc.getHostAt attrName) (
-              (mapAtDepth (structural.childDepth attrName) (r: r.raw) (acc.get t.host attrName))
-              .${t.name}.${t.group}.${t.key}
+              (
+                let
+                  g =
+                    (mapAtDepth (structural.childDepth attrName) (r: r.raw) (acc.get t.host attrName))
+                    .${t.name}.${t.group};
+                in
+                if (g._type or null) == structural.ntaCandidatesMarker then g.members else g
+              ).${t.key}
                 or (throw "gen-scope.nta: `getHostAt`: '${attrName}' on host '${t.host}' at NTA '${t.name}' group '${t.group}' key '${t.key}' resolves only through a record's wrapper, which an armed body's reader does not hand out; read the host's records through `self.get`, with the edge declared.")
             );
         # A node's child ids: structure of the target, so the target is declared.
@@ -1123,7 +1129,10 @@ let
       hostAttr = builtins.mapAttrs (a: _: ev.get id a) declared;
       groupOf =
         name: group: members:
-        if !builtins.isAttrs members then
+        # a candidate group (`mkCandidates`): its members are built as a closed group's children are
+        if (members._type or null) == structural.ntaCandidatesMarker then
+          members // { members = groupOf name group members.members; }
+        else if !builtins.isAttrs members then
           throw "${at hostKind id name}: the builder's group '${group}' is a ${builtins.typeOf members} rather than an attribute set of seeds keyed by child key"
         # Checked on the group's own KEYS, eager the moment the group is forced: a minted id that
         # is a registered node's is one `resolveNode` answers from its roots-first arm, so a check
@@ -1226,6 +1235,18 @@ let
       throw "gen-scope.nta: ${what}: host '${host}' declares no NTA '${name}'"
     else if !(product.${name} ? ${group}) then
       throw "gen-scope.nta: ${what}: NTA '${name}' on host '${host}' yields no group '${group}'"
+    else if (product.${name}.${group}._type or null) == structural.ntaCandidatesMarker then
+      (
+        let
+          g = product.${name}.${group};
+        in
+        if g.members ? ${key} then
+          g.members.${key}
+        else if g.incomplete != null then
+          throw "gen-scope.nta: ${what}: NTA '${name}' on host '${host}' group '${group}' key '${key}' is not representable as a node: ${g.incomplete}"
+        else
+          throw "gen-scope.nta: ${what}: NTA '${name}' on host '${host}' yields candidate group '${group}' with no candidate '${key}'"
+      )
     else if !(product.${name}.${group} ? ${key}) then
       throw "gen-scope.nta: ${what}: NTA '${name}' on host '${host}' yields group '${group}' with no key '${key}'"
     else
@@ -1235,7 +1256,12 @@ let
   # so an `nta` group's key set is still forced alone.
   mapAtDepth =
     d: f: v:
-    if d <= 1 then builtins.mapAttrs (_: f) v else builtins.mapAttrs (_: mapAtDepth (d - 1) f) v;
+    if d > 1 then
+      builtins.mapAttrs (_: mapAtDepth (d - 1) f) v
+    else if (v._type or null) == structural.ntaCandidatesMarker then
+      v // { members = builtins.mapAttrs (_: f) v.members; }
+    else
+      builtins.mapAttrs (_: f) v;
 
   # The refusal a reader not bound to a node answers `getNta` with: the evaluation's own record,
   # and every reader of an evaluation that runs no `nta` channel.
@@ -1572,35 +1598,42 @@ let
                   builtins.mapAttrs (
                     name:
                     builtins.mapAttrs (
-                      group:
-                      builtins.mapAttrs (
-                        key: childNode:
-                        let
-                          own = self // {
-                            # The host's equation at this child's coordinates (Söderberg & Hedin 2013
-                            # §2.3, §4.1): one selection, diagnosed only when it misses.
-                            getHostAt =
-                              a:
-                              hostVals.${a}.${name}.${group}.${key}
-                                or (hostAtMiss runAttributes isQuotientAttr nodeId name group key a);
-                            getNta = getNtaAt own childNode.id;
-                            node = tid: if tid == childNode.id then wrapped else self.node tid;
-                            get =
-                              tid: a:
-                              if tid == childNode.id && !(quotientAttrs.${a} or true) then
-                                if attrClass.${a} == 2 then wrapped._eval.${a}.nodes else wrapped._eval.${a}
-                              else
-                                self.get tid a;
-                          };
-                          wrapped =
-                            childNode
-                            // {
-                              _eval = builtins.mapAttrs (evalAttr own childNode.id) runAttributes;
-                            }
-                            // (if declaredRelation == null then { } else { raw = childNode; });
-                        in
-                        wrapped
-                      )
+                      group: g:
+                      let
+                        one = builtins.mapAttrs (
+                          key: childNode:
+                          let
+                            own = self // {
+                              # The host's equation at this child's coordinates (Söderberg & Hedin 2013
+                              # §2.3, §4.1): one selection, diagnosed only when it misses.
+                              getHostAt =
+                                a:
+                                hostVals.${a}.${name}.${group}.${key}
+                                  or (hostAtMiss runAttributes isQuotientAttr nodeId name group key a);
+                              getNta = getNtaAt own childNode.id;
+                              node = tid: if tid == childNode.id then wrapped else self.node tid;
+                              get =
+                                tid: a:
+                                if tid == childNode.id && !(quotientAttrs.${a} or true) then
+                                  if attrClass.${a} == 2 then wrapped._eval.${a}.nodes else wrapped._eval.${a}
+                                else
+                                  self.get tid a;
+                            };
+                            wrapped =
+                              childNode
+                              // {
+                                _eval = builtins.mapAttrs (evalAttr own childNode.id) runAttributes;
+                              }
+                              // (if declaredRelation == null then { } else { raw = childNode; });
+                          in
+                          wrapped
+                        );
+                      in
+                      # a candidate group (`mkCandidates`) wraps its members
+                      if (g._type or null) == structural.ntaCandidatesMarker then
+                        g // { members = one g.members; }
+                      else
+                        one g
                     )
                   ) raw
                 else if attrClass.${attrName} != 3 then
@@ -3116,6 +3149,32 @@ in
           attrName = r.attrName or null;
           through = r.through or "self.node";
         }
+      );
+  # `mkCandidates { members = { <key> = <seed>; }; incomplete = null | <reason>; }` — a CANDIDATE GROUP, which an
+  # `nta` builder answers in place of a group's attribute set of seeds: the same seeds, closed, each under the
+  # seed law, with a statement of whether they are all the group's children. A complete one reads as a closed
+  # group. An incomplete one answers its members by key and refuses by name, with its reason, a read of any
+  # other key and every enumeration that reaches it: listing only the members would silently omit children
+  # the builder knows exist and cannot represent.
+  mkCandidates =
+    prelude.door
+      {
+        name = "gen-scope.mkCandidates";
+        required = [ "members" ];
+        optional = [ "incomplete" ];
+      }
+      (
+        c:
+        if !builtins.isAttrs c.members then
+          throw "gen-scope.mkCandidates: `members' is an attribute set of seeds keyed by child key, not a ${builtins.typeOf c.members}"
+        else if !((c.incomplete or null) == null || builtins.isString c.incomplete) then
+          throw "gen-scope.mkCandidates: `incomplete' is null or a string stating why the members are not all the group's children, not a ${builtins.typeOf c.incomplete}"
+        else
+          {
+            _type = structural.ntaCandidatesMarker;
+            inherit (c) members;
+            incomplete = c.incomplete or null;
+          }
       );
   # `mintNtaId { host; name; group; key; }` — R7 (a): four strings with no order among them, named as
   # the record `decodeNta` answers, so `decodeNta (mintNtaId t) == t` holds of one record shape. The
