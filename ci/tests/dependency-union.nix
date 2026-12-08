@@ -47,7 +47,7 @@ let
   # first-occurrence order from a canonical one.
   roots = genScope.mkRoots {
     kinds = flatKinds [ "host" ];
-    parentGraph = genScope.edge {
+    parentGraph = genScope.graph.edge {
       from = "kid";
       to = "host";
     };

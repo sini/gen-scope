@@ -212,7 +212,7 @@ let
   buildScope =
     kinds: rootKind:
     genScope.mkRoots {
-      parentGraph = genScope.vertex "root";
+      parentGraph = genScope.graph.node "root";
       kindById.root = rootKind;
       decls.root = { };
       inherit kinds;
@@ -476,7 +476,7 @@ in
     test-control-mkRoots-with-no-registry-still-builds = {
       expr = runEval (
         genScope.mkRoots {
-          parentGraph = genScope.vertex "root";
+          parentGraph = genScope.graph.node "root";
           decls.root = { };
         }
       );

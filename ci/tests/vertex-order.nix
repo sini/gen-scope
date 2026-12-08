@@ -23,10 +23,10 @@ let
     "b"
     "a"
   ];
-  pg = genScope.overlays (
+  pg = genScope.graph.overlays (
     map (
       v:
-      genScope.edge {
+      genScope.graph.edge {
         from = v;
         to = "root";
       }
@@ -34,11 +34,11 @@ let
   );
 
   # Two labelled dimensions, each declaring its vertices reverse-alphabetically.
-  gM = genScope.edge {
+  gM = genScope.graph.edge {
     from = "n";
     to = "m";
   };
-  gN = genScope.edge {
+  gN = genScope.graph.edge {
     from = "d";
     to = "c";
   };
@@ -67,22 +67,22 @@ let
   };
 
   # The evaluator fixtures: two importers of one target, declared order ≠ codepoint.
-  importers = genScope.overlays [
-    (genScope.edge {
+  importers = genScope.graph.overlays [
+    (genScope.graph.edge {
       from = "z";
       to = "t";
     })
-    (genScope.edge {
+    (genScope.graph.edge {
       from = "m";
       to = "t";
     })
   ];
-  agreeing = genScope.overlays [
-    (genScope.edge {
+  agreeing = genScope.graph.overlays [
+    (genScope.graph.edge {
       from = "m";
       to = "t";
     })
-    (genScope.edge {
+    (genScope.graph.edge {
       from = "z";
       to = "t";
     })
@@ -148,11 +148,11 @@ let
     } "root")
   ];
   o10Roots = genScope.mkRoots {
-    parentGraph = genScope.vertices [
+    parentGraph = genScope.graph.nodes [
       "z"
       "a"
     ];
-    importGraph = genScope.empty;
+    importGraph = genScope.graph.empty;
     kinds = o10Kinds;
     decls = {
       z = { };
@@ -328,17 +328,17 @@ in
       expr =
         let
           r = genScope.mkRoots {
-            parentGraph = genScope.edge {
+            parentGraph = genScope.graph.edge {
               from = "a";
               to = "root";
             };
-            importGraph = genScope.edge {
+            importGraph = genScope.graph.edge {
               from = "a";
               to = "lib1";
             };
             edgeGraphs = [
               (contribution "M" (
-                genScope.edge {
+                genScope.graph.edge {
                   from = "a";
                   to = "m1";
                 }
@@ -368,14 +368,14 @@ in
       expr =
         builtins.attrNames
           (genScope.mkRoots {
-            parentGraph = genScope.edge {
+            parentGraph = genScope.graph.edge {
               from = "a";
               to = "root";
             };
-            importGraph = genScope.empty;
+            importGraph = genScope.graph.empty;
             edgeGraphs = [
               (contribution "M" (
-                genScope.edge {
+                genScope.graph.edge {
                   from = "a";
                   to = "m1";
                 }

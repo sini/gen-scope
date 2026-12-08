@@ -46,8 +46,8 @@ let
     kinds:
     mkRoots {
       inherit kinds;
-      parentGraph = genScope.empty;
-      importGraph = genScope.empty;
+      parentGraph = genScope.graph.empty;
+      importGraph = genScope.graph.empty;
       decls.h = { };
       kindById.h = "host";
     };
@@ -92,11 +92,11 @@ let
     form:
     mkRoots {
       kinds = hostWith [ "member" ] { member = _: _: form "a:sp"; };
-      parentGraph = genScope.edge {
+      parentGraph = genScope.graph.edge {
         from = "z:sel";
         to = "h";
       };
-      importGraph = genScope.empty;
+      importGraph = genScope.graph.empty;
       decls = {
         h = { };
         "z:sel" = { };
@@ -121,17 +121,17 @@ let
       (mkKind { } "member")
       (mkKind { } "host")
     ];
-    parentGraph = genScope.overlays [
-      (genScope.edge {
+    parentGraph = genScope.graph.overlays [
+      (genScope.graph.edge {
         from = "s:b";
         to = "h";
       })
-      (genScope.edge {
+      (genScope.graph.edge {
         from = "s:a";
         to = "h";
       })
     ];
-    importGraph = genScope.empty;
+    importGraph = genScope.graph.empty;
     decls = {
       h = { };
       "s:a" = { };
@@ -189,8 +189,8 @@ let
   ];
   ntaScope = mkRoots {
     kinds = ntaKinds;
-    parentGraph = genScope.vertex "r";
-    importGraph = genScope.empty;
+    parentGraph = genScope.graph.node "r";
+    importGraph = genScope.graph.empty;
     decls.r = { };
     kindById.r = "host";
   };

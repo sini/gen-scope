@@ -44,7 +44,7 @@ let
   ];
 
   roots = genScope.mkRoots {
-    parentGraph = genScope.star "workspace" [
+    parentGraph = genScope.graph.star "workspace" [
       "app@1.0"
       "lib-http@2.3"
       "lib-json@1.5"
@@ -52,24 +52,24 @@ let
       "lib-tls@1.2"
       "lib-logging@3.1"
     ];
-    importGraph = genScope.overlays [
-      (genScope.edge {
+    importGraph = genScope.graph.overlays [
+      (genScope.graph.edge {
         from = "app@1.0";
         to = "lib-http@2.3";
       })
-      (genScope.edge {
+      (genScope.graph.edge {
         from = "app@1.0";
         to = "lib-json@1.5";
       })
-      (genScope.edge {
+      (genScope.graph.edge {
         from = "lib-http@2.3";
         to = "lib-json@1.5";
       })
-      (genScope.edge {
+      (genScope.graph.edge {
         from = "lib-http@2.3";
         to = "lib-tls@1.2";
       })
-      (genScope.edge {
+      (genScope.graph.edge {
         from = "lib-logging@3.1";
         to = "lib-json@1.5";
       })
@@ -78,7 +78,7 @@ let
       # D = devDependency (separate from runtime deps)
       {
         label = "D";
-        graph = genScope.edge {
+        graph = genScope.graph.edge {
           from = "app@1.0";
           to = "lib-logging@3.1";
         };

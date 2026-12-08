@@ -21,16 +21,16 @@ let
 
   # a imports b, b imports c; a's parent is root. The resolution doors' options are read over it.
   roots = S.mkRoots {
-    parentGraph = S.edge {
+    parentGraph = S.graph.edge {
       from = "a";
       to = "root";
     };
-    importGraph = S.overlays [
-      (S.edge {
+    importGraph = S.graph.overlays [
+      (S.graph.edge {
         from = "a";
         to = "b";
       })
-      (S.edge {
+      (S.graph.edge {
         from = "b";
         to = "c";
       })
@@ -56,7 +56,7 @@ let
 
   # The cold fold's operands, over a one-node scope and the empty declared relation.
   foldScope = S.mkRoots {
-    parentGraph = S.vertex "n";
+    parentGraph = S.graph.node "n";
     decls.n.v = 1;
     kindById.n = "host";
     kinds = S.mkKinds [ (S.mkKind { } "host") ];
@@ -213,15 +213,15 @@ in
       };
       drop = "bound";
     };
-    connect = {
-      step = S.connect;
+    "graph.connect" = {
+      step = S.graph.connect;
       required = [
         "from"
         "to"
       ];
       good = {
-        from = S.vertex "a";
-        to = S.vertex "b";
+        from = S.graph.node "a";
+        to = S.graph.node "b";
       };
       drop = "to";
     };
@@ -239,8 +239,8 @@ in
       };
       drop = "nodeIds";
     };
-    edge = {
-      step = S.edge;
+    "graph.edge" = {
+      step = S.graph.edge;
       required = [
         "from"
         "to"

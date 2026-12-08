@@ -4,8 +4,8 @@ let
 
   # Simple case: no cycles
   scope = genScope.mkRoots {
-    parentGraph = genScope.vertex "a";
-    importGraph = genScope.empty;
+    parentGraph = genScope.graph.node "a";
+    importGraph = genScope.graph.empty;
     decls = {
       a = {
         val = 42;
@@ -28,8 +28,8 @@ let
 
   # Cycle case: a.x depends on a.y depends on a.x
   cycleRoots = genScope.mkRoots {
-    parentGraph = genScope.vertex "a";
-    importGraph = genScope.empty;
+    parentGraph = genScope.graph.node "a";
+    importGraph = genScope.graph.empty;
     decls = {
       a = { };
     };
@@ -51,11 +51,11 @@ let
 
   # Indirect cycle: a.p → b.q → a.p
   indirectRoots = genScope.mkRoots {
-    parentGraph = genScope.vertices [
+    parentGraph = genScope.graph.nodes [
       "a"
       "b"
     ];
-    importGraph = genScope.empty;
+    importGraph = genScope.graph.empty;
     decls = {
       a = { };
       b = { };

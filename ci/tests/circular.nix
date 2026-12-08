@@ -15,8 +15,8 @@ let
   inherit (genScope) circular;
 
   roots = genScope.mkRoots {
-    parentGraph = genScope.vertex "node";
-    importGraph = genScope.empty;
+    parentGraph = genScope.graph.node "node";
+    importGraph = genScope.graph.empty;
     decls = {
       node = {
         init-val = 0;
@@ -74,8 +74,8 @@ let
   };
 
   divergingRoots = genScope.mkRoots {
-    parentGraph = genScope.vertex "div";
-    importGraph = genScope.empty;
+    parentGraph = genScope.graph.node "div";
+    importGraph = genScope.graph.empty;
     decls = {
       div = { };
     };

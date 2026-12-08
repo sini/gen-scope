@@ -1969,10 +1969,11 @@ in
     # minting module publishes `argumentBinding` beside `mintStrata`.
     # 97 rather than 93: the calculus (`calculus.nix`) publishes `wellFormed`, `labelOrder`, `neron` and
     # `wfl` beside `resolve`, a name it takes over from the retired selector. 91 rather than 97:
-    # `buildNodes` and the five retired resolution names are no published names.
+    # `buildNodes` and the five retired resolution names are no published names. 71 rather than 91: the 21
+    # algebraic-graph constructors publish as the one name `graph`.
     test-the-comparand-is-the-library-without-this-module = {
       expr = builtins.length incumbentNames;
-      expected = 91;
+      expected = 71;
     };
     # Four doors. The doors are the registration and run entries and nothing else — the consumer
     # accessors that used to sit beside them reconstructed a list the run already computed, and the

@@ -106,8 +106,8 @@ let
 
   scope = mkRoots {
     inherit kinds;
-    parentGraph = genScope.vertex "c";
-    importGraph = genScope.empty;
+    parentGraph = genScope.graph.node "c";
+    importGraph = genScope.graph.empty;
     decls.c = {
       inherit members;
     };

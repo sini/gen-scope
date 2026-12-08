@@ -30,7 +30,7 @@ let
       }
       (
         genScope.mkRoots {
-          parentGraph = genScope.overlay (genScope.vertex "a") (genScope.vertex "b");
+          parentGraph = genScope.graph.overlay (genScope.graph.node "a") (genScope.graph.node "b");
           kindById.a = "host";
           kindById.b = "leafOne";
           decls.a = { };
@@ -75,7 +75,7 @@ let
       }
       (
         genScope.mkRoots {
-          parentGraph = genScope.vertex "a";
+          parentGraph = genScope.graph.node "a";
           kindById.a = "host";
           decls.a = { };
           kinds = genScope.mkKinds [

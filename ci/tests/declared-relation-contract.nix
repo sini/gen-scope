@@ -34,7 +34,7 @@ let
   # that can answer an attribute is the right fixture: a richer graph would add ways for a cell to
   # go red that have nothing to do with the type.
   scope = genScope.mkRoots {
-    parentGraph = genScope.vertex "solo";
+    parentGraph = genScope.graph.node "solo";
     decls.solo.v = 1;
     kindById = { };
   };

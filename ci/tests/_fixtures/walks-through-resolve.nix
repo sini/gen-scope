@@ -214,16 +214,16 @@ in
       ctx = builtins.baseNameOf (builtins.toFile "4or0a-ctx-node" "x");
       plain = builtins.unsafeDiscardStringContext ctx;
       roots = S.mkRoots {
-        parentGraph = S.overlays [
-          (S.edge {
+        parentGraph = S.graph.overlays [
+          (S.graph.edge {
             from = ctx;
             to = "root";
           })
-          (S.edge {
+          (S.graph.edge {
             from = "leaf";
             to = ctx;
           })
-          (S.vertex "root")
+          (S.graph.node "root")
         ];
         decls.root.v = 1;
         decls.${plain}.v = 7;

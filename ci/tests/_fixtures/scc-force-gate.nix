@@ -30,12 +30,12 @@ let
   inherit (genScope) circular;
 
   scope = genScope.mkRoots {
-    parentGraph = genScope.vertices [
+    parentGraph = genScope.graph.nodes [
       "drv"
       "dsc"
       "tgt"
     ];
-    importGraph = genScope.empty;
+    importGraph = genScope.graph.empty;
     decls = {
       drv = { };
       dsc = { };

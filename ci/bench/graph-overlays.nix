@@ -46,7 +46,7 @@ let
 
   # The three segments, as the shipped derived constructors build them.
   shippedSegments = [
-    (ag.vertices ids)
+    (ag.nodes ids)
     (ag.star "root" ids)
     (ag.edges pairs)
   ];

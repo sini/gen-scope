@@ -25,26 +25,26 @@ let
   sorted = builtins.sort builtins.lessThan;
 
   roots = S.mkRoots {
-    parentGraph = S.overlays [
-      (S.edge {
+    parentGraph = S.graph.overlays [
+      (S.graph.edge {
         from = ctx;
         to = "root";
       })
-      (S.edge {
+      (S.graph.edge {
         from = "leaf";
         to = ctx;
       })
-      (S.vertex "root")
+      (S.graph.node "root")
     ];
     edgeGraphs = [
       {
         label = "a";
-        graph = S.overlays [
-          (S.edge {
+        graph = S.graph.overlays [
+          (S.graph.edge {
             from = "root";
             to = ctx;
           })
-          (S.edge {
+          (S.graph.edge {
             from = ctx;
             to = "leaf";
           })

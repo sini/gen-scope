@@ -35,11 +35,11 @@ let
 
   roots = genScope.mkRoots {
     # Parent edges: hosts -> environments -> root
-    parentGraph = genScope.overlays (
-      [ (genScope.star "root" (map (e: "env:${e}") envNames)) ]
+    parentGraph = genScope.graph.overlays (
+      [ (genScope.graph.star "root" (map (e: "env:${e}") envNames)) ]
       ++ map (
         host:
-        genScope.edge {
+        genScope.graph.edge {
           from = "host:${host}";
           to = "env:${hosts.${host}.environment}";
         }
@@ -52,7 +52,7 @@ let
     edgeGraphs = [
       {
         label = "M";
-        graph = genScope.overlays (
+        graph = genScope.graph.overlays (
           (lib.concatMap (
             gname:
             let
@@ -60,14 +60,14 @@ let
             in
             map (
               member:
-              genScope.edge {
+              genScope.graph.edge {
                 from = "group:${member}";
                 to = "group:${gname}";
               }
             ) g.members
           ) groupNames)
           # Ensure ALL groups exist as vertices even if they have no membership edges.
-          ++ [ (genScope.vertices (map (g: "group:${g}") groupNames)) ]
+          ++ [ (genScope.graph.nodes (map (g: "group:${g}") groupNames)) ]
         );
       }
     ];
