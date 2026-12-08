@@ -68,6 +68,7 @@ in
     evalDebug
     evalWarm
     mintNtaId
+    mkCandidates
     seamAcquisitionDefect
     ;
   inherit (modules.foldEquations)
@@ -132,6 +133,7 @@ in
     childDepth
     edgePrefix
     flattenChildren
+    ntaCandidatesMarker
     resolutionalNames
     structural
     ;

@@ -112,13 +112,24 @@ let
   # by its own stamped `id` — a minted identifier, injective in the coordinates, so no two records
   # share a key. It forces every group's key set and each record to weak head normal form (its id),
   # never a record's fields beyond that: that is what an enumeration means.
+  # A CANDIDATE GROUP (`mkCandidates`): an `nta` group answered as its members, with `incomplete`
+  # null or the reason they are not all the group's children. Told by this marker, once per group.
+  ntaCandidatesMarker = "gen-scope/nta-candidates";
+
   flattenChildren =
     name: value:
     let
       depth = childDepth name;
       go =
         d: v:
-        if d == 1 then
+        if d == 1 && (v._type or null) == ntaCandidatesMarker then
+          (
+            if v.incomplete != null then
+              throw "gen-scope.nta: an enumeration of ${name} reached a candidate group whose children are not all representable: ${v.incomplete}"
+            else
+              go 1 v.members
+          )
+        else if d == 1 then
           builtins.listToAttrs (
             map (k: {
               name = v.${k}.id;
@@ -140,5 +151,6 @@ in
     childDepth
     childBearing
     flattenChildren
+    ntaCandidatesMarker
     ;
 }

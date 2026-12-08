@@ -1972,7 +1972,7 @@ in
     # `buildNodes` and the five retired resolution names are no published names (den-hoag-ufv7b).
     test-the-comparand-is-the-library-without-this-module = {
       expr = builtins.length incumbentNames;
-      expected = 91;
+      expected = 93;
     };
     # Four doors. The doors are the registration and run entries and nothing else — the consumer
     # accessors that used to sit beside them reconstructed a list the run already computed, and the
