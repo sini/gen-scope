@@ -5645,7 +5645,9 @@ in
       };
     };
 
-  # `whyModel`'s three refusals. The live control is
+  # `whyModel`'s refusals: the program's (a negated body) and the annotation's (no value for a fact, a
+  # zero, a non-attrset, a value that is not a set of witness sets, a key naming no fact). The live
+  # control is
   # `engine-why-model.test-a-definite-program-answers`: the same door answers a definite program.
   config.flake.testsError.why-model-refusals = {
     test-a-negative-literal-is-refused-by-name = {
@@ -5674,6 +5676,30 @@ in
       expectedError = {
         type = "ThrownError";
         msg = exactly "gen-scope: whyModel refuses the fact(s) [\"e1\"] annotated [ ] (zero): a fact with no witness would leave the derived set while leastModel keeps it";
+      };
+    };
+    test-an-annotation-that-is-not-an-attrset-is-refused = {
+      expr = genScope.whyModel [ ] (genScope.mkProgram [ { head = "e1"; } ]);
+      expectedError = {
+        type = "ThrownError";
+        msg = exactly "gen-scope: whyModel's annotation is a list, not an attribute set of fact -> [ [ string ] ]";
+      };
+    };
+    test-a-value-that-is-not-a-set-of-witness-sets-is-refused = {
+      expr = genScope.whyModel { e1 = [ "e1" ]; } (genScope.mkProgram [ { head = "e1"; } ]);
+      expectedError = {
+        type = "ThrownError";
+        msg = exactly "gen-scope: whyModel's annotation for [\"e1\"] is not a list of lists of strings: a why-provenance value is a set of witness sets";
+      };
+    };
+    test-an-annotation-key-naming-no-fact-is-refused = {
+      expr = genScope.whyModel {
+        e1 = [ [ "e1" ] ];
+        zz = [ [ "zz" ] ];
+      } (genScope.mkProgram [ { head = "e1"; } ]);
+      expectedError = {
+        type = "ThrownError";
+        msg = exactly "gen-scope: whyModel has an annotation for [\"zz\"], which the program states as no fact: an annotation names a fact's witness, and a key naming none would be silently ignored";
       };
     };
   };
