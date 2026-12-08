@@ -26,14 +26,14 @@ let
   # operands are of one sort and the direction is the whole meaning, so each is named rather than
   # remembered by position. `lib/graph.nix` depends on nothing and keeps the positional cores, which
   # its own derived constructors (`star`, `edges`, `path`) call; the doors are bound here, where the
-  # prelude is.
+  # prelude is. The module publishes ONE name, the namespace `graph`, as `calculus` publishes `wfl`.
   algebraicGraph =
     let
       core = import ./graph.nix;
       fromTo =
         name: f:
         prelude.door {
-          name = "gen-scope.${name}";
+          name = "gen-scope.graph.${name}";
           required = [
             "from"
             "to"
@@ -41,10 +41,11 @@ let
           open = true;
         } (r: f r.from r.to);
     in
-    core
-    // {
-      connect = fromTo "connect" core.connect;
-      edge = fromTo "edge" core.edge;
+    {
+      graph = core // {
+        connect = fromTo "connect" core.connect;
+        edge = fromTo "edge" core.edge;
+      };
     };
   # `kindSetDefect` is `cascade.nix`'s, for the reason `requireDeclaredDependencies` takes `graph`
   # below: the registry TYPE is decided beside the fold that mints its kinds, and the refusal is

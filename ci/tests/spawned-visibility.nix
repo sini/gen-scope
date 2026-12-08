@@ -182,11 +182,11 @@ in
     test-kindless-scope-childrenIds-answers =
       let
         kindlessRoots = genScope.mkRoots {
-          parentGraph = genScope.edge {
+          parentGraph = genScope.graph.edge {
             from = "kid";
             to = "top";
           };
-          importGraph = genScope.empty;
+          importGraph = genScope.graph.empty;
           decls = {
             top = { };
             kid = { };

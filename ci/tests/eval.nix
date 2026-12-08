@@ -10,11 +10,11 @@ let
       "host"
       "user"
     ];
-    parentGraph = genScope.edge {
+    parentGraph = genScope.graph.edge {
       from = "child";
       to = "parent";
     };
-    importGraph = genScope.empty;
+    importGraph = genScope.graph.empty;
     decls = {
       parent = {
         x = 1;
@@ -56,8 +56,8 @@ let
   # Single root, no children
   singleRoots = genScope.mkRoots {
     kinds = flatKinds [ "host" ];
-    parentGraph = genScope.vertex "solo";
-    importGraph = genScope.empty;
+    parentGraph = genScope.graph.node "solo";
+    importGraph = genScope.graph.empty;
     decls = {
       solo = {
         val = 42;
@@ -81,12 +81,12 @@ let
   # pair the cells below assert: only the UNDECLARED arm may refuse, and the flat graph — the one
   # whose materialization the undeclared arm used to imitate — must keep answering.
   chainScope = genScope.mkRoots {
-    parentGraph = genScope.overlays [
-      (genScope.edge {
+    parentGraph = genScope.graph.overlays [
+      (genScope.graph.edge {
         from = "a";
         to = "root";
       })
-      (genScope.edge {
+      (genScope.graph.edge {
         from = "c";
         to = "a";
       })
@@ -98,10 +98,10 @@ let
     };
   };
   flatScope = genScope.mkRoots {
-    parentGraph = genScope.overlays [
-      (genScope.vertex "root")
-      (genScope.vertex "a")
-      (genScope.vertex "c")
+    parentGraph = genScope.graph.overlays [
+      (genScope.graph.node "root")
+      (genScope.graph.node "a")
+      (genScope.graph.node "c")
     ];
     decls = {
       root = { };

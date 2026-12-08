@@ -4,17 +4,17 @@ let
 
   # Tree: root → {a, b}; a imports b
   roots = genScope.mkRoots {
-    parentGraph = genScope.overlays [
-      (genScope.edge {
+    parentGraph = genScope.graph.overlays [
+      (genScope.graph.edge {
         from = "a";
         to = "root";
       })
-      (genScope.edge {
+      (genScope.graph.edge {
         from = "b";
         to = "root";
       })
     ];
-    importGraph = genScope.edge {
+    importGraph = genScope.graph.edge {
       from = "a";
       to = "b";
     };

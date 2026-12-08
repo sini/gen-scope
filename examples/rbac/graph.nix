@@ -35,16 +35,16 @@ in
 {
   roots = genScope.mkRoots {
     # Resource hierarchy (parent edges)
-    parentGraph = genScope.overlays [
-      (genScope.star "org" [
+    parentGraph = genScope.graph.overlays [
+      (genScope.graph.star "org" [
         "project-x"
         "project-y"
       ])
-      (genScope.star "project-x" [
+      (genScope.graph.star "project-x" [
         "doc-1"
         "doc-2"
       ])
-      (genScope.edge {
+      (genScope.graph.edge {
         from = "doc-3";
         to = "project-y";
       })
@@ -53,16 +53,16 @@ in
       # R = role inheritance (Neron 2015 §3, Fig. 16)
       {
         label = "R";
-        graph = genScope.overlays [
-          (genScope.edge {
+        graph = genScope.graph.overlays [
+          (genScope.graph.edge {
             from = "editor";
             to = "viewer";
           })
-          (genScope.edge {
+          (genScope.graph.edge {
             from = "admin";
             to = "editor";
           })
-          (genScope.edge {
+          (genScope.graph.edge {
             from = "auditor";
             to = "viewer";
           })
@@ -71,24 +71,24 @@ in
       # A = role assignment (user -> role)
       {
         label = "A";
-        graph = genScope.overlays [
-          (genScope.edge {
+        graph = genScope.graph.overlays [
+          (genScope.graph.edge {
             from = "alice";
             to = "admin";
           })
-          (genScope.edge {
+          (genScope.graph.edge {
             from = "bob";
             to = "editor";
           })
-          (genScope.edge {
+          (genScope.graph.edge {
             from = "bob";
             to = "auditor";
           })
-          (genScope.edge {
+          (genScope.graph.edge {
             from = "carol";
             to = "viewer";
           })
-          (genScope.edge {
+          (genScope.graph.edge {
             from = "dave";
             to = "editor";
           })
@@ -97,7 +97,7 @@ in
       # D = deny override (user -> resource)
       {
         label = "D";
-        graph = genScope.edge {
+        graph = genScope.graph.edge {
           from = "dave";
           to = "project-x";
         };

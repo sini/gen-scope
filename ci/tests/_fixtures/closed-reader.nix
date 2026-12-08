@@ -121,8 +121,8 @@ let
     edits:
     genScope.mkRoots {
       inherit kinds;
-      parentGraph = genScope.overlays (
-        map genScope.edge [
+      parentGraph = genScope.graph.overlays (
+        map genScope.graph.edge [
           {
             from = "kid";
             to = "parent";

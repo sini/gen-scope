@@ -86,7 +86,7 @@ let
   };
 
   scope = mkRoots {
-    parentGraph = ag.vertex "n";
+    parentGraph = ag.node "n";
     importGraph = ag.empty;
     decls.n = { };
     kindById = { };
@@ -593,7 +593,7 @@ let
                 spawns.leaf = _: id: if id == "h" then kids else { };
               } "host")
             ];
-            parentGraph = ag.vertex "h";
+            parentGraph = ag.node "h";
             decls.h = { };
             kindById.h = "host";
           });
@@ -616,7 +616,7 @@ let
             pos = self: id: { sub.g.k = self.get id "depth" + 1; };
           }
           (mkRoots {
-            parentGraph = ag.vertex "r";
+            parentGraph = ag.node "r";
             importGraph = ag.empty;
             decls.r = { };
             kindById.r = "tree";

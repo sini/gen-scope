@@ -31,23 +31,23 @@ in
 {
   roots = genScope.mkRoots {
     inherit kinds;
-    parentGraph = genScope.overlays [
-      (genScope.star "global" [
+    parentGraph = genScope.graph.overlays [
+      (genScope.graph.star "global" [
         "apps"
         "shared"
         "infra"
       ])
-      (genScope.star "apps" [
+      (genScope.graph.star "apps" [
         "api"
         "web"
       ])
-      (genScope.star "api" [
+      (genScope.graph.star "api" [
         "api.staging"
         "api.test"
       ])
     ];
-    importGraph = genScope.overlays [
-      (genScope.edge {
+    importGraph = genScope.graph.overlays [
+      (genScope.graph.edge {
         from = "api";
         to = "shared";
       })

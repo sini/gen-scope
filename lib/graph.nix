@@ -1,6 +1,6 @@
 # Algebraic graph primitives (Mokhov, 2017).
 #
-# Four core operations: empty, vertex, overlay, connect.
+# Published as the namespace `scope.graph`. Four core operations: empty, node, overlay, connect.
 # Overlay is commutative, associative, idempotent.
 # Connect distributes over overlay; cross-product edges.
 # Vertices may contain duplicates; dedup is deferred to mkRoots where
@@ -20,7 +20,7 @@ let
   # ★ THIS IS THE ONE BINDING THE REFUSAL ADDS TO THIS LET. Every binding here is a thunk allocated
   # when the library is instantiated, whatever the caller then reads, so each derived constructor
   # binds its own door-named singleton in a let LOCAL to it, paid only by a caller that forces it.
-  vertexAt =
+  nodeAt =
     door: id:
     if builtins.isString id then
       {
@@ -28,8 +28,8 @@ let
         edges = [ ];
       }
     else
-      throw "gen-scope.${door}: got ${builtins.typeOf id}, expected a node identifier (a string)";
-  vertex = vertexAt "vertex";
+      throw "gen-scope.graph.${door}: got ${builtins.typeOf id}, expected a node identifier (a string)";
+  node = nodeAt "node";
 
   # Mokhov's connect: cross-product edges from all vertices in g1 to all in g2.
   connect = g1: g2: {
@@ -63,19 +63,19 @@ let
     nodes = builtins.concatMap (g: g.nodes) gs;
     edges = builtins.concatMap (g: g.edges) gs;
   };
-  vertices =
+  nodes =
     let
-      v = vertexAt "vertices";
+      v = nodeAt "nodes";
     in
     vs: overlays (map v vs);
   edge =
     let
-      v = vertexAt "edge";
+      v = nodeAt "edge";
     in
     from: to: connect (v from) (v to);
   edges =
     let
-      v = vertexAt "edges";
+      v = nodeAt "edges";
       e = from: to: connect (v from) (v to);
     in
     es: overlays (map (x: e x.from x.to) es);
@@ -83,7 +83,7 @@ let
   # its own name, closed back to its head.
   path =
     let
-      v = vertexAt "path";
+      v = nodeAt "path";
       e = from: to: connect (v from) (v to);
       es = ps: overlays (map (x: e x.from x.to) ps);
     in
@@ -101,7 +101,7 @@ let
       );
   circuit =
     let
-      v = vertexAt "circuit";
+      v = nodeAt "circuit";
       e = from: to: connect (v from) (v to);
       es = ps: overlays (map (x: e x.from x.to) ps);
     in
@@ -122,7 +122,7 @@ let
   # Convention: parent edges point from child to parent.
   star =
     let
-      v = vertexAt "star";
+      v = nodeAt "star";
       vs = leaves: overlays (map v leaves);
     in
     center: leaves: connect (vs leaves) (v center);
@@ -146,7 +146,7 @@ let
       bad = builtins.filter (v: !builtins.isString v) vs;
     in
     if bad != [ ] then
-      throw "gen-scope.clique: got ${builtins.typeOf (builtins.head bad)}, expected a node identifier (a string)"
+      throw "gen-scope.graph.clique: got ${builtins.typeOf (builtins.head bad)}, expected a node identifier (a string)"
     else
       {
         nodes = vs;
@@ -162,7 +162,7 @@ let
   # Input: { root: string, children: [tree] } where tree = { root, children }.
   tree =
     let
-      v = vertexAt "tree";
+      v = nodeAt "tree";
       vs = leaves: overlays (map v leaves);
       st = center: leaves: connect (vs leaves) (v center);
       go =
@@ -177,7 +177,7 @@ let
   # Construct graph from a list of trees (forest).
   forest =
     let
-      v = vertexAt "forest";
+      v = nodeAt "forest";
       vs = leaves: overlays (map v leaves);
       st = center: leaves: connect (vs leaves) (v center);
       go =
@@ -198,12 +198,12 @@ let
     }) graph.edges;
   };
   # Membership predicates.
-  hasVertex = v: graph: builtins.elem v graph.nodes;
+  hasNode = v: graph: builtins.elem v graph.nodes;
   hasEdge =
     from: to: graph:
     builtins.any (e: e.from == from && e.to == to) graph.edges;
   # Graph removal operations.
-  removeVertex = v: induce (x: x != v);
+  removeNode = v: induce (x: x != v);
   removeEdge = efrom: eto: graph: {
     inherit (graph) nodes;
     edges = builtins.filter (e: !(e.from == efrom && e.to == eto)) graph.edges;
@@ -228,11 +228,11 @@ in
 {
   inherit
     empty
-    vertex
+    node
     connect
     overlay
     overlays
-    vertices
+    nodes
     edge
     edges
     path
@@ -244,9 +244,9 @@ in
     gmap
     induce
     transpose
-    hasVertex
+    hasNode
     hasEdge
-    removeVertex
+    removeNode
     removeEdge
     ;
 }

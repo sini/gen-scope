@@ -49,7 +49,7 @@ let
   ];
 
   roots = genScope.mkRoots {
-    parentGraph = genScope.star "root" [
+    parentGraph = genScope.graph.star "root" [
       "Point2D"
       "Point3D"
       "Color"
@@ -64,7 +64,7 @@ let
       # R = record field extension (van Antwerpen 2018 Fig. 4, 5)
       {
         label = "R";
-        graph = genScope.edge {
+        graph = genScope.graph.edge {
           from = "NamedPoint";
           to = "Point2D";
         };
@@ -72,12 +72,12 @@ let
       # E = class inheritance (Neron 2015 §3, Fig. 16)
       {
         label = "E";
-        graph = genScope.overlays [
-          (genScope.edge {
+        graph = genScope.graph.overlays [
+          (genScope.graph.edge {
             from = "Circle";
             to = "Shape";
           })
-          (genScope.edge {
+          (genScope.graph.edge {
             from = "Rect";
             to = "Shape";
           })

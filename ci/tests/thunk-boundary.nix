@@ -52,7 +52,7 @@ let
     carrier:
     genScope.mkRoots {
       kinds = genScope.mkKinds [ (genScope.mkKind { } "host") ];
-      parentGraph = genScope.edge {
+      parentGraph = genScope.graph.edge {
         from = "child";
         to = "parent";
       };

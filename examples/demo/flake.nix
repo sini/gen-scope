@@ -58,11 +58,11 @@
       graphPrimitives =
         let
           # Overlay: union of vertices and edges (commutative, associative, idempotent)
-          g1 = genScope.overlay (genScope.vertex "a") (genScope.vertex "b");
+          g1 = genScope.graph.overlay (genScope.graph.node "a") (genScope.graph.node "b");
           # Connect: overlay + cross-product edges from left to right
-          g2 = genScope.connect {
-            from = (genScope.vertex "a");
-            to = (genScope.vertex "b");
+          g2 = genScope.graph.connect {
+            from = (genScope.graph.node "a");
+            to = (genScope.graph.node "b");
           };
         in
         {
@@ -75,32 +75,32 @@
       graphDerived =
         let
           # star: fan-in from leaves to center
-          s = genScope.star "hub" [
+          s = genScope.graph.star "hub" [
             "spoke1"
             "spoke2"
             "spoke3"
           ];
           # path: sequential chain a -> b -> c -> d
-          p = genScope.path [
+          p = genScope.graph.path [
             "a"
             "b"
             "c"
             "d"
           ];
           # circuit: path + back-edge from last to first
-          c = genScope.circuit [
+          c = genScope.graph.circuit [
             "x"
             "y"
             "z"
           ];
           # clique: fully connected -- n vertices, n*(n-1)/2 edges
-          k = genScope.clique [
+          k = genScope.graph.clique [
             "1"
             "2"
             "3"
           ];
           # tree: recursive { root, children } structure
-          t = genScope.tree {
+          t = genScope.graph.tree {
             root = "ceo";
             children = [
               {
@@ -119,7 +119,7 @@
             ];
           };
           # forest: multiple trees
-          f = genScope.forest [
+          f = genScope.graph.forest [
             {
               root = "tree-a";
               children = [
@@ -140,7 +140,7 @@
             }
           ];
           # edges: bulk construction from list
-          e = genScope.edges [
+          e = genScope.graph.edges [
             {
               from = "src";
               to = "mid";
@@ -151,10 +151,10 @@
             }
           ];
           # overlays: fold a list of graphs
-          o = genScope.overlays [
-            (genScope.vertex "isolated-1")
-            (genScope.vertex "isolated-2")
-            (genScope.edge {
+          o = genScope.graph.overlays [
+            (genScope.graph.node "isolated-1")
+            (genScope.graph.node "isolated-2")
+            (genScope.graph.edge {
               from = "linked-a";
               to = "linked-b";
             })
@@ -162,11 +162,11 @@
         in
         {
           star-edge-count = builtins.length s.edges; # 3
-          path-has-chain = genScope.hasEdge "b" "c" p; # true
-          circuit-has-back = genScope.hasEdge "z" "x" c; # true
+          path-has-chain = genScope.graph.hasEdge "b" "c" p; # true
+          circuit-has-back = genScope.graph.hasEdge "z" "x" c; # true
           clique-edge-count = builtins.length k.edges; # 3
-          tree-has-depth = genScope.hasEdge "team-lead" "vp-eng" t; # true
-          forest-independent = !(genScope.hasEdge "tree-a" "tree-b" f); # true
+          tree-has-depth = genScope.graph.hasEdge "team-lead" "vp-eng" t; # true
+          forest-independent = !(genScope.graph.hasEdge "tree-a" "tree-b" f); # true
           edges-count = builtins.length e.edges; # 2
           overlays-vertex-count = builtins.length (lib.unique o.nodes); # 4
         };
@@ -174,29 +174,29 @@
       # 1c. Transformations (Mokhov 2017 §5.2-5.5)
       graphTransformations =
         let
-          g = genScope.path [
+          g = genScope.graph.path [
             "a"
             "b"
             "c"
           ];
           # gmap: rename all vertices
-          mapped = genScope.gmap (v: "prefix-${v}") g;
+          mapped = genScope.graph.gmap (v: "prefix-${v}") g;
           # transpose: flip all edges
-          flipped = genScope.transpose g;
+          flipped = genScope.graph.transpose g;
           # induce: subgraph matching predicate
-          filtered = genScope.induce (v: v != "b") g;
-          # removeVertex: drop a vertex and its edges
-          removed = genScope.removeVertex "b" g;
+          filtered = genScope.graph.induce (v: v != "b") g;
+          # removeNode: drop a node and its edges
+          removed = genScope.graph.removeNode "b" g;
           # removeEdge: drop a single edge
-          snipped = genScope.removeEdge "a" "b" g;
+          snipped = genScope.graph.removeEdge "a" "b" g;
         in
         {
           gmap-vertex = builtins.head mapped.nodes; # "prefix-a"
-          transpose-reversed = genScope.hasEdge "b" "a" flipped; # true
-          induce-no-b = !(genScope.hasVertex "b" filtered); # true
+          transpose-reversed = genScope.graph.hasEdge "b" "a" flipped; # true
+          induce-no-b = !(genScope.graph.hasNode "b" filtered); # true
           remove-vertex-no-edges = filtered.edges == [ ]; # true (both edges touched b)
-          remove-edge-keeps-bc = genScope.hasEdge "b" "c" snipped; # true
-          remove-edge-drops-ab = !(genScope.hasEdge "a" "b" snipped); # true
+          remove-edge-keeps-bc = genScope.graph.hasEdge "b" "c" snipped; # true
+          remove-edge-drops-ab = !(genScope.graph.hasEdge "a" "b" snipped); # true
         };
 
       # ===================================================================
@@ -210,23 +210,23 @@
       scopeGraphBasic =
         let
           # A university: faculties contain departments contain labs
-          parentGraph = genScope.overlays [
-            (genScope.star "university" [
+          parentGraph = genScope.graph.overlays [
+            (genScope.graph.star "university" [
               "faculty:cs"
               "faculty:math"
             ])
-            (genScope.star "faculty:cs" [
+            (genScope.graph.star "faculty:cs" [
               "dept:pl"
               "dept:systems"
             ])
-            (genScope.edge {
+            (genScope.graph.edge {
               from = "lab:types";
               to = "dept:pl";
             })
           ];
 
           # PL department imports from math faculty (cross-scope visibility)
-          importGraph = genScope.edge {
+          importGraph = genScope.graph.edge {
             from = "dept:pl";
             to = "faculty:math";
           };
@@ -298,16 +298,16 @@
 
       structuralQueries =
         let
-          parentGraph = genScope.overlays [
-            (genScope.star "root" [
+          parentGraph = genScope.graph.overlays [
+            (genScope.graph.star "root" [
               "a"
               "b"
             ])
-            (genScope.star "a" [
+            (genScope.graph.star "a" [
               "a1"
               "a2"
             ])
-            (genScope.edge {
+            (genScope.graph.edge {
               from = "a1x";
               to = "a1";
             })
@@ -366,18 +366,18 @@
         let
           nodes = genScope.mkRoots {
             parentGraph =
-              genScope.overlay
-                (genScope.edge {
+              genScope.graph.overlay
+                (genScope.graph.edge {
                   from = "inner";
                   to = "outer";
                 })
                 (
-                  genScope.edge {
+                  genScope.graph.edge {
                     from = "deep";
                     to = "inner";
                   }
                 );
-            importGraph = genScope.edge {
+            importGraph = genScope.graph.edge {
               from = "inner";
               to = "lib";
             };
@@ -453,11 +453,11 @@
       ambiguityDetection =
         let
           nodes = genScope.mkRoots {
-            parentGraph = genScope.edge {
+            parentGraph = genScope.graph.edge {
               from = "scope";
               to = "parent";
             };
-            importGraph = genScope.edge {
+            importGraph = genScope.graph.edge {
               from = "scope";
               to = "imported";
             };
@@ -503,19 +503,19 @@
       visibilityPolicies =
         let
           nodes = genScope.mkRoots {
-            parentGraph = genScope.vertices [
+            parentGraph = genScope.graph.nodes [
               "modA"
               "modB"
               "modC"
             ];
             importGraph =
-              genScope.overlay
-                (genScope.edge {
+              genScope.graph.overlay
+                (genScope.graph.edge {
                   from = "modA";
                   to = "modB";
                 })
                 (
-                  genScope.edge {
+                  genScope.graph.edge {
                     from = "modB";
                     to = "modC";
                   }
@@ -583,18 +583,18 @@
       seenImports =
         let
           nodes = genScope.mkRoots {
-            parentGraph = genScope.vertices [
+            parentGraph = genScope.graph.nodes [
               "a"
               "b"
             ];
             importGraph =
-              genScope.overlay
-                (genScope.edge {
+              genScope.graph.overlay
+                (genScope.graph.edge {
                   from = "a";
                   to = "b";
                 })
                 (
-                  genScope.edge {
+                  genScope.graph.edge {
                     from = "b";
                     to = "a";
                   }
@@ -627,16 +627,16 @@
 
       demandDrivenEval =
         let
-          parentGraph = genScope.overlays [
-            (genScope.star "company" [
+          parentGraph = genScope.graph.overlays [
+            (genScope.graph.star "company" [
               "eng"
               "sales"
             ])
-            (genScope.star "eng" [
+            (genScope.graph.star "eng" [
               "platform"
               "frontend"
             ])
-            (genScope.edge {
+            (genScope.graph.edge {
               from = "infra";
               to = "platform";
             })
@@ -716,7 +716,7 @@
       hoagSynthesis =
         let
           nodes = genScope.mkRoots {
-            parentGraph = genScope.vertices [
+            parentGraph = genScope.graph.nodes [
               "dept:eng"
               "dept:sales"
               "dept:hr"
@@ -794,7 +794,7 @@
       circularAttributes =
         let
           nodes = genScope.mkRoots {
-            parentGraph = genScope.vertex "system";
+            parentGraph = genScope.graph.node "system";
             decls = {
               system = {
                 target-accuracy = 95;
@@ -847,19 +847,19 @@
       importCollection =
         let
           nodes = genScope.mkRoots {
-            parentGraph = genScope.vertices [
+            parentGraph = genScope.graph.nodes [
               "app"
               "utils"
               "math"
             ];
             importGraph =
-              genScope.overlay
-                (genScope.edge {
+              genScope.graph.overlay
+                (genScope.graph.edge {
                   from = "app";
                   to = "utils";
                 })
                 (
-                  genScope.edge {
+                  genScope.graph.edge {
                     from = "app";
                     to = "math";
                   }
@@ -899,7 +899,7 @@
       structuralSubtyping =
         let
           nodes = genScope.mkRoots {
-            parentGraph = genScope.vertices [
+            parentGraph = genScope.graph.nodes [
               "point2d"
               "point3d"
               "color"
@@ -944,7 +944,7 @@
       customEdgeLabels =
         let
           nodes = genScope.mkRoots {
-            parentGraph = genScope.vertices [
+            parentGraph = genScope.graph.nodes [
               "baseRecord"
               "extRecord"
               "classA"
@@ -954,7 +954,7 @@
               # R = record field extension
               {
                 label = "R";
-                graph = genScope.edge {
+                graph = genScope.graph.edge {
                   from = "extRecord";
                   to = "baseRecord";
                 };
@@ -962,7 +962,7 @@
               # E = class inheritance
               {
                 label = "E";
-                graph = genScope.edge {
+                graph = genScope.graph.edge {
                   from = "classB";
                   to = "classA";
                 };
@@ -1016,7 +1016,7 @@
       scopedRelations =
         let
           nodes = genScope.mkRoots {
-            parentGraph = genScope.edge {
+            parentGraph = genScope.graph.edge {
               from = "inner";
               to = "outer";
             };
@@ -1062,18 +1062,18 @@
       evalDebugDemo =
         let
           nodes = genScope.mkRoots {
-            parentGraph = genScope.vertices [
+            parentGraph = genScope.graph.nodes [
               "a"
               "b"
             ];
             importGraph =
-              genScope.overlay
-                (genScope.edge {
+              genScope.graph.overlay
+                (genScope.graph.edge {
                   from = "a";
                   to = "b";
                 })
                 (
-                  genScope.edge {
+                  genScope.graph.edge {
                     from = "b";
                     to = "a";
                   }
@@ -1107,7 +1107,7 @@
       globalCollection =
         let
           nodes = genScope.mkRoots {
-            parentGraph = genScope.star "org" [
+            parentGraph = genScope.graph.star "org" [
               "teamA"
               "teamB"
               "teamC"

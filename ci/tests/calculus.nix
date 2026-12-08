@@ -35,15 +35,15 @@ let
     }:
     let
       roots = S.mkRoots {
-        parentGraph = S.overlays (
+        parentGraph = S.graph.overlays (
           map (
             n:
-            S.edge {
+            S.graph.edge {
               from = n;
               to = parents.${n};
             }
           ) (builtins.attrNames parents)
-          ++ map S.vertex nodes
+          ++ map S.graph.node nodes
         );
         inherit decls;
       };
@@ -858,15 +858,15 @@ let
       (
         S.mkRoots {
           parentGraph =
-            S.overlay
-              (S.vertices [
+            S.graph.overlay
+              (S.graph.nodes [
                 "x"
                 "y"
                 "r"
                 "m"
               ])
               (
-                S.edges [
+                S.graph.edges [
                   {
                     from = "r";
                     to = "m";
@@ -1198,14 +1198,14 @@ in
             label:
             throws
               (S.mkRoots {
-                parentGraph = S.vertices [
+                parentGraph = S.graph.nodes [
                   "a"
                   "b"
                 ];
                 edgeGraphs = [
                   {
                     inherit label;
-                    graph = S.edge {
+                    graph = S.graph.edge {
                       from = "a";
                       to = "b";
                     };

@@ -34,13 +34,13 @@ let
       "root"
       "dir"
     ];
-    parentGraph = genScope.overlays [
-      (genScope.star "global" [
+    parentGraph = genScope.graph.overlays [
+      (genScope.graph.star "global" [
         "apps"
         "shared"
         "infra"
       ])
-      (genScope.star "apps" [
+      (genScope.graph.star "apps" [
         "api"
         "web"
       ])

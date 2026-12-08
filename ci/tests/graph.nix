@@ -2,15 +2,15 @@
 {
   flake.tests."graph" = {
     test-empty = {
-      expr = genScope.empty;
+      expr = genScope.graph.empty;
       expected = {
         nodes = [ ];
         edges = [ ];
       };
     };
 
-    test-vertex = {
-      expr = genScope.vertex "a";
+    test-node = {
+      expr = genScope.graph.node "a";
       expected = {
         nodes = [ "a" ];
         edges = [ ];
@@ -18,7 +18,7 @@
     };
 
     test-edge = {
-      expr = genScope.edge {
+      expr = genScope.graph.edge {
         from = "a";
         to = "b";
       };
@@ -37,7 +37,7 @@
     };
 
     test-overlay-vertices = {
-      expr = (genScope.overlay (genScope.vertex "a") (genScope.vertex "b")).nodes;
+      expr = (genScope.graph.overlay (genScope.graph.node "a") (genScope.graph.node "b")).nodes;
       expected = [
         "a"
         "b"
@@ -46,13 +46,13 @@
 
     test-overlay-edges = {
       expr =
-        (genScope.overlay
-          (genScope.edge {
+        (genScope.graph.overlay
+          (genScope.graph.edge {
             from = "a";
             to = "b";
           })
           (
-            genScope.edge {
+            genScope.graph.edge {
               from = "c";
               to = "d";
             }
@@ -72,9 +72,9 @@
 
     test-connect-cross-product = {
       expr =
-        (genScope.connect {
-          from = (genScope.vertex "a");
-          to = (genScope.vertex "b");
+        (genScope.graph.connect {
+          from = (genScope.graph.node "a");
+          to = (genScope.graph.node "b");
         }).edges;
       expected = [
         {
@@ -87,15 +87,15 @@
     test-connect-multi = {
       expr =
         builtins.length
-          (genScope.connect {
+          (genScope.graph.connect {
             from = (
-              genScope.vertices [
+              genScope.graph.nodes [
                 "a"
                 "b"
               ]
             );
             to = (
-              genScope.vertices [
+              genScope.graph.nodes [
                 "c"
                 "d"
               ]
@@ -104,9 +104,9 @@
       expected = 4;
     };
 
-    test-vertices = {
+    test-nodes = {
       expr =
-        (genScope.vertices [
+        (genScope.graph.nodes [
           "x"
           "y"
           "z"
@@ -120,7 +120,7 @@
 
     test-path = {
       expr =
-        (genScope.path [
+        (genScope.graph.path [
           "a"
           "b"
           "c"
@@ -138,7 +138,7 @@
     };
 
     test-path-single = {
-      expr = genScope.path [ "a" ];
+      expr = genScope.graph.path [ "a" ];
       expected = {
         nodes = [ "a" ];
         edges = [ ];
@@ -146,7 +146,7 @@
     };
 
     test-path-empty = {
-      expr = genScope.path [ ];
+      expr = genScope.graph.path [ ];
       expected = {
         nodes = [ ];
         edges = [ ];
@@ -155,7 +155,7 @@
 
     test-circuit = {
       expr =
-        (genScope.circuit [
+        (genScope.graph.circuit [
           "a"
           "b"
           "c"
@@ -179,7 +179,7 @@
     test-star = {
       expr =
         builtins.sort (a: b: a.from < b.from)
-          (genScope.star "center" [
+          (genScope.graph.star "center" [
             "l1"
             "l2"
           ]).edges;
@@ -196,8 +196,8 @@
     };
 
     test-gmap = {
-      expr = genScope.gmap (x: "${x}-mapped") (
-        genScope.edge {
+      expr = genScope.graph.gmap (x: "${x}-mapped") (
+        genScope.graph.edge {
           from = "a";
           to = "b";
         }
@@ -217,8 +217,8 @@
     };
 
     test-induce = {
-      expr = genScope.induce (x: x != "b") (
-        genScope.path [
+      expr = genScope.graph.induce (x: x != "b") (
+        genScope.graph.path [
           "a"
           "b"
           "c"
@@ -235,8 +235,8 @@
 
     test-transpose = {
       expr =
-        (genScope.transpose (
-          genScope.edge {
+        (genScope.graph.transpose (
+          genScope.graph.edge {
             from = "a";
             to = "b";
           }
@@ -251,10 +251,10 @@
 
     test-overlays = {
       expr =
-        (genScope.overlays [
-          (genScope.vertex "a")
-          (genScope.vertex "b")
-          (genScope.vertex "c")
+        (genScope.graph.overlays [
+          (genScope.graph.node "a")
+          (genScope.graph.node "b")
+          (genScope.graph.node "c")
         ]).nodes;
       expected = [
         "a"
@@ -269,12 +269,12 @@
     # 893/893. The cost oracle is `ci/bench/graph-clique.sh` and it caught that swap through its
     # cross-arm digest — but it is a manual instrument, so the VALUE is pinned here.
     #
-    # The whole record is asserted, not just `vertices`: the edge SEQUENCE is what the fold produced
+    # The whole record is asserted, not just `nodes`: the edge SEQUENCE is what the fold produced
     # and what the index pass reproduces — grouped by target ascending, then by source — and a
     # rewrite that kept the edge SET while reordering it is the failure this shape catches and an
     # `hasEdge` conjunction would not.
     test-clique = {
-      expr = genScope.clique [
+      expr = genScope.graph.clique [
         "a"
         "b"
         "c"
@@ -305,16 +305,16 @@
     # The base case the index pass has to get right on its own: `genList` over an empty vertex list
     # yields no indices at all, where the fold reached `empty` by never stepping.
     test-clique-empty = {
-      expr = genScope.clique [ ];
+      expr = genScope.graph.clique [ ];
       expected = {
         nodes = [ ];
         edges = [ ];
       };
     };
 
-    test-hasVertex-true = {
-      expr = genScope.hasVertex "a" (
-        genScope.edge {
+    test-hasNode-true = {
+      expr = genScope.graph.hasNode "a" (
+        genScope.graph.edge {
           from = "a";
           to = "b";
         }
@@ -322,9 +322,9 @@
       expected = true;
     };
 
-    test-hasVertex-false = {
-      expr = genScope.hasVertex "c" (
-        genScope.edge {
+    test-hasNode-false = {
+      expr = genScope.graph.hasNode "c" (
+        genScope.graph.edge {
           from = "a";
           to = "b";
         }
@@ -333,8 +333,8 @@
     };
 
     test-hasEdge-true = {
-      expr = genScope.hasEdge "a" "b" (
-        genScope.edge {
+      expr = genScope.graph.hasEdge "a" "b" (
+        genScope.graph.edge {
           from = "a";
           to = "b";
         }
@@ -343,8 +343,8 @@
     };
 
     test-hasEdge-false = {
-      expr = genScope.hasEdge "b" "a" (
-        genScope.edge {
+      expr = genScope.graph.hasEdge "b" "a" (
+        genScope.graph.edge {
           from = "a";
           to = "b";
         }
@@ -352,9 +352,9 @@
       expected = false;
     };
 
-    test-removeVertex = {
-      expr = genScope.removeVertex "b" (
-        genScope.path [
+    test-removeNode = {
+      expr = genScope.graph.removeNode "b" (
+        genScope.graph.path [
           "a"
           "b"
           "c"
@@ -371,8 +371,8 @@
 
     test-removeEdge = {
       expr =
-        (genScope.removeEdge "a" "b" (
-          genScope.path [
+        (genScope.graph.removeEdge "a" "b" (
+          genScope.graph.path [
             "a"
             "b"
             "c"

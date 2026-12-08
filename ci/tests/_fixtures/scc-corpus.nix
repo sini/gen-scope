@@ -52,8 +52,8 @@ let
 
   # One node, every attribute a circular declaration, the demand at the named target.
   scope = genScope.mkRoots {
-    parentGraph = genScope.vertex "n";
-    importGraph = genScope.empty;
+    parentGraph = genScope.graph.node "n";
+    importGraph = genScope.graph.empty;
     decls.n = { };
     kindById = { };
   };
@@ -890,13 +890,13 @@ in
   lifetime =
     let
       scope2 = genScope.mkRoots {
-        parentGraph = genScope.overlays [
-          (genScope.edge {
+        parentGraph = genScope.graph.overlays [
+          (genScope.graph.edge {
             from = "c";
             to = "p";
           })
         ];
-        importGraph = genScope.empty;
+        importGraph = genScope.graph.empty;
         decls = {
           p = { };
           c = { };

@@ -79,7 +79,7 @@ in
       expr =
         let
           roots = mkRoots {
-            importGraph = genScope.edge {
+            importGraph = genScope.graph.edge {
               from = "consumer";
               to = "provider";
             };
@@ -104,11 +104,11 @@ in
       expr =
         let
           roots = mkRoots {
-            parentGraph = genScope.edge {
+            parentGraph = genScope.graph.edge {
               from = "child";
               to = "parent";
             };
-            importGraph = genScope.edge {
+            importGraph = genScope.graph.edge {
               from = "child";
               to = "provider";
             };
@@ -137,11 +137,11 @@ in
       expr = didRefuse (
         let
           roots = mkRoots {
-            parentGraph = genScope.edge {
+            parentGraph = genScope.graph.edge {
               from = "child";
               to = "parent";
             };
-            importGraph = genScope.edge {
+            importGraph = genScope.graph.edge {
               from = "child";
               to = "provider";
             };
@@ -176,7 +176,7 @@ in
       expr =
         let
           roots = mkRoots {
-            importGraph = genScope.edge {
+            importGraph = genScope.graph.edge {
               from = "consumer";
               to = "provider";
             };
@@ -208,7 +208,7 @@ in
       expr =
         let
           roots = mkRoots {
-            parentGraph = genScope.edge {
+            parentGraph = genScope.graph.edge {
               from = "child";
               to = "parent";
             };
@@ -235,12 +235,12 @@ in
       expr =
         let
           roots = mkRoots {
-            importGraph = genScope.overlays [
-              (genScope.edge {
+            importGraph = genScope.graph.overlays [
+              (genScope.graph.edge {
                 from = "a";
                 to = "b";
               })
-              (genScope.edge {
+              (genScope.graph.edge {
                 from = "b";
                 to = "c";
               })
@@ -265,12 +265,12 @@ in
       expr =
         let
           roots = mkRoots {
-            importGraph = genScope.overlays [
-              (genScope.edge {
+            importGraph = genScope.graph.overlays [
+              (genScope.graph.edge {
                 from = "a";
                 to = "b";
               })
-              (genScope.edge {
+              (genScope.graph.edge {
                 from = "b";
                 to = "c";
               })
@@ -295,12 +295,12 @@ in
       expr =
         let
           roots = mkRoots {
-            importGraph = genScope.overlays [
-              (genScope.edge {
+            importGraph = genScope.graph.overlays [
+              (genScope.graph.edge {
                 from = "a";
                 to = "b";
               })
-              (genScope.edge {
+              (genScope.graph.edge {
                 from = "b";
                 to = "a";
               })
@@ -326,11 +326,11 @@ in
       expr =
         let
           roots = mkRoots {
-            parentGraph = genScope.edge {
+            parentGraph = genScope.graph.edge {
               from = "provider";
               to = "provider-parent";
             };
-            importGraph = genScope.edge {
+            importGraph = genScope.graph.edge {
               from = "consumer";
               to = "provider";
             };
@@ -361,12 +361,12 @@ in
       expr =
         let
           roots = mkRoots {
-            importGraph = genScope.overlays [
-              (genScope.edge {
+            importGraph = genScope.graph.overlays [
+              (genScope.graph.edge {
                 from = "consumer";
                 to = "providerA";
               })
-              (genScope.edge {
+              (genScope.graph.edge {
                 from = "consumer";
                 to = "providerB";
               })
@@ -393,7 +393,7 @@ in
       expr =
         let
           roots = mkRoots {
-            importGraph = genScope.edge {
+            importGraph = genScope.graph.edge {
               from = "consumer";
               to = "provider";
             };
@@ -416,12 +416,12 @@ in
       expr =
         let
           roots = mkRoots {
-            importGraph = genScope.overlays [
-              (genScope.edge {
+            importGraph = genScope.graph.overlays [
+              (genScope.graph.edge {
                 from = "consumer";
                 to = "providerA";
               })
-              (genScope.edge {
+              (genScope.graph.edge {
                 from = "consumer";
                 to = "providerB";
               })
@@ -464,12 +464,12 @@ in
       expr = didRefuse (
         let
           roots = mkRoots {
-            importGraph = genScope.overlays [
-              (genScope.edge {
+            importGraph = genScope.graph.overlays [
+              (genScope.graph.edge {
                 from = "consumer";
                 to = "providerA";
               })
-              (genScope.edge {
+              (genScope.graph.edge {
                 from = "consumer";
                 to = "providerB";
               })
@@ -495,12 +495,12 @@ in
       expr = didRefuse (
         let
           roots = mkRoots {
-            importGraph = genScope.overlays [
-              (genScope.edge {
+            importGraph = genScope.graph.overlays [
+              (genScope.graph.edge {
                 from = "consumer";
                 to = "providerA";
               })
-              (genScope.edge {
+              (genScope.graph.edge {
                 from = "consumer";
                 to = "providerB";
               })
@@ -535,12 +535,12 @@ in
       expr = didRefuse (
         let
           roots = mkRoots {
-            importGraph = genScope.overlays [
-              (genScope.edge {
+            importGraph = genScope.graph.overlays [
+              (genScope.graph.edge {
                 from = "consumer";
                 to = "providerA";
               })
-              (genScope.edge {
+              (genScope.graph.edge {
                 from = "consumer";
                 to = "providerB";
               })
@@ -572,16 +572,16 @@ in
       expr =
         let
           roots = mkRoots {
-            importGraph = genScope.overlays [
-              (genScope.edge {
+            importGraph = genScope.graph.overlays [
+              (genScope.graph.edge {
                 from = "consumer";
                 to = "provider";
               })
-              (genScope.edge {
+              (genScope.graph.edge {
                 from = "consumer";
                 to = "provider";
               })
-              (genScope.edge {
+              (genScope.graph.edge {
                 from = "consumer";
                 to = "provider";
               })
@@ -603,16 +603,16 @@ in
       expr =
         let
           roots = mkRoots {
-            importGraph = genScope.overlays [
-              (genScope.edge {
+            importGraph = genScope.graph.overlays [
+              (genScope.graph.edge {
                 from = "consumer";
                 to = "provider";
               })
-              (genScope.edge {
+              (genScope.graph.edge {
                 from = "consumer";
                 to = "provider";
               })
-              (genScope.edge {
+              (genScope.graph.edge {
                 from = "consumer";
                 to = "provider";
               })
@@ -641,16 +641,16 @@ in
     test-control-identical-import-edges-are-not-deduplicated = {
       expr =
         (mkRoots {
-          importGraph = genScope.overlays [
-            (genScope.edge {
+          importGraph = genScope.graph.overlays [
+            (genScope.graph.edge {
               from = "consumer";
               to = "provider";
             })
-            (genScope.edge {
+            (genScope.graph.edge {
               from = "consumer";
               to = "provider";
             })
-            (genScope.edge {
+            (genScope.graph.edge {
               from = "consumer";
               to = "provider";
             })
@@ -680,20 +680,20 @@ in
       expr =
         let
           roots = mkRoots {
-            importGraph = genScope.overlays [
-              (genScope.edge {
+            importGraph = genScope.graph.overlays [
+              (genScope.graph.edge {
                 from = "r";
                 to = "B";
               })
-              (genScope.edge {
+              (genScope.graph.edge {
                 from = "r";
                 to = "C";
               })
-              (genScope.edge {
+              (genScope.graph.edge {
                 from = "B";
                 to = "D";
               })
-              (genScope.edge {
+              (genScope.graph.edge {
                 from = "C";
                 to = "D";
               })
@@ -717,20 +717,20 @@ in
       expr =
         let
           roots = mkRoots {
-            importGraph = genScope.overlays [
-              (genScope.edge {
+            importGraph = genScope.graph.overlays [
+              (genScope.graph.edge {
                 from = "r";
                 to = "B";
               })
-              (genScope.edge {
+              (genScope.graph.edge {
                 from = "r";
                 to = "C";
               })
-              (genScope.edge {
+              (genScope.graph.edge {
                 from = "B";
                 to = "D";
               })
-              (genScope.edge {
+              (genScope.graph.edge {
                 from = "C";
                 to = "D";
               })
@@ -768,20 +768,20 @@ in
             decls:
             visibleOf { wf = transitiveWf; } (n: n.decls.x or null) (genScope.eval { } (withImports { })
               (mkRoots {
-                importGraph = genScope.overlays [
-                  (genScope.edge {
+                importGraph = genScope.graph.overlays [
+                  (genScope.graph.edge {
                     from = "r";
                     to = "B";
                   })
-                  (genScope.edge {
+                  (genScope.graph.edge {
                     from = "r";
                     to = "C";
                   })
-                  (genScope.edge {
+                  (genScope.graph.edge {
                     from = "B";
                     to = "D";
                   })
-                  (genScope.edge {
+                  (genScope.graph.edge {
                     from = "C";
                     to = "D";
                   })
@@ -815,16 +815,16 @@ in
       expr =
         let
           roots = mkRoots {
-            importGraph = genScope.overlays [
-              (genScope.edge {
+            importGraph = genScope.graph.overlays [
+              (genScope.graph.edge {
                 from = "r";
                 to = "A";
               })
-              (genScope.edge {
+              (genScope.graph.edge {
                 from = "r";
                 to = "B";
               })
-              (genScope.edge {
+              (genScope.graph.edge {
                 from = "B";
                 to = "A";
               })
@@ -850,12 +850,12 @@ in
       expr =
         let
           roots = mkRoots {
-            importGraph = genScope.overlays [
-              (genScope.edge {
+            importGraph = genScope.graph.overlays [
+              (genScope.graph.edge {
                 from = "r";
                 to = "B";
               })
-              (genScope.edge {
+              (genScope.graph.edge {
                 from = "B";
                 to = "D";
               })
@@ -885,12 +885,12 @@ in
           mkResult =
             decls:
             genScope.eval { } (withImports { }) (mkRoots {
-              importGraph = genScope.overlays [
-                (genScope.edge {
+              importGraph = genScope.graph.overlays [
+                (genScope.graph.edge {
                   from = "consumer";
                   to = "providerA";
                 })
-                (genScope.edge {
+                (genScope.graph.edge {
                   from = "consumer";
                   to = "providerB";
                 })
@@ -935,7 +935,7 @@ in
             edgeGraphs = [
               {
                 label = "R";
-                graph = genScope.edge {
+                graph = genScope.graph.edge {
                   from = "record";
                   to = "extension";
                 };
@@ -970,12 +970,12 @@ in
             edgeGraphs = [
               {
                 label = "R";
-                graph = genScope.overlays [
-                  (genScope.edge {
+                graph = genScope.graph.overlays [
+                  (genScope.graph.edge {
                     from = "base";
                     to = "ext1";
                   })
-                  (genScope.edge {
+                  (genScope.graph.edge {
                     from = "base";
                     to = "ext2";
                   })
@@ -1023,14 +1023,14 @@ in
             edgeGraphs = [
               {
                 label = "R";
-                graph = genScope.edge {
+                graph = genScope.graph.edge {
                   from = "a";
                   to = "b";
                 };
               }
               {
                 label = "E";
-                graph = genScope.edge {
+                graph = genScope.graph.edge {
                   from = "a";
                   to = "c";
                 };
@@ -1221,7 +1221,7 @@ in
       expr =
         let
           roots = mkRoots {
-            parentGraph = genScope.edge {
+            parentGraph = genScope.graph.edge {
               from = "inner";
               to = "outer";
             };

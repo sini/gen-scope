@@ -47,14 +47,14 @@ let
     }:
     let
       roots = genScope.mkRoots {
-        parentGraph = genScope.overlays [
-          (genScope.edge {
+        parentGraph = genScope.graph.overlays [
+          (genScope.graph.edge {
             from = "c";
             to = "p";
           })
-          (genScope.vertex "m")
+          (genScope.graph.node "m")
         ];
-        importGraph = genScope.edge {
+        importGraph = genScope.graph.edge {
           from = "c";
           to = "m";
         };
@@ -214,11 +214,11 @@ in
     test-inherit-walks-parent =
       let
         roots = genScope.mkRoots {
-          parentGraph = genScope.edge {
+          parentGraph = genScope.graph.edge {
             from = "child";
             to = "parent";
           };
-          importGraph = genScope.empty;
+          importGraph = genScope.graph.empty;
           decls = {
             parent = {
               val = "found";
@@ -248,17 +248,17 @@ in
     test-inherit-stops-at-first =
       let
         roots = genScope.mkRoots {
-          parentGraph = genScope.overlays [
-            (genScope.edge {
+          parentGraph = genScope.graph.overlays [
+            (genScope.graph.edge {
               from = "c";
               to = "b";
             })
-            (genScope.edge {
+            (genScope.graph.edge {
               from = "b";
               to = "a";
             })
           ];
-          importGraph = genScope.empty;
+          importGraph = genScope.graph.empty;
           decls = {
             a = {
               val = "root";
@@ -291,17 +291,17 @@ in
     test-inheritAll-accumulates =
       let
         roots = genScope.mkRoots {
-          parentGraph = genScope.overlays [
-            (genScope.edge {
+          parentGraph = genScope.graph.overlays [
+            (genScope.graph.edge {
               from = "c";
               to = "b";
             })
-            (genScope.edge {
+            (genScope.graph.edge {
               from = "b";
               to = "a";
             })
           ];
-          importGraph = genScope.empty;
+          importGraph = genScope.graph.empty;
           decls = {
             a = {
               tags = [ "root" ];
@@ -353,12 +353,12 @@ in
     # brackets would vanish entirely.
     test-inheritAll-supplied-combine-folds-right = {
       expr = readAttr {
-        parentGraph = genScope.overlays [
-          (genScope.edge {
+        parentGraph = genScope.graph.overlays [
+          (genScope.graph.edge {
             from = "leaf";
             to = "mid";
           })
-          (genScope.edge {
+          (genScope.graph.edge {
             from = "mid";
             to = "root";
           })
@@ -391,12 +391,12 @@ in
     # removed (b re-declares "p1", already contributed by a — it appears once).
     test-inheritSet-accumulates-deduped = {
       expr = readAttr {
-        parentGraph = genScope.overlays [
-          (genScope.edge {
+        parentGraph = genScope.graph.overlays [
+          (genScope.graph.edge {
             from = "c";
             to = "b";
           })
-          (genScope.edge {
+          (genScope.graph.edge {
             from = "b";
             to = "a";
           })
@@ -425,12 +425,12 @@ in
     test-inheritSet-dedups-what-inheritAll-keeps = {
       expr =
         let
-          parentGraph = genScope.overlays [
-            (genScope.edge {
+          parentGraph = genScope.graph.overlays [
+            (genScope.graph.edge {
               from = "c";
               to = "b";
             })
-            (genScope.edge {
+            (genScope.graph.edge {
               from = "b";
               to = "a";
             })
@@ -477,16 +477,16 @@ in
     # Siblings are isolated: c2 accumulates only b and a, never c1's contribution.
     test-inheritSet-siblings-isolated = {
       expr = readAttr {
-        parentGraph = genScope.overlays [
-          (genScope.edge {
+        parentGraph = genScope.graph.overlays [
+          (genScope.graph.edge {
             from = "c1";
             to = "b";
           })
-          (genScope.edge {
+          (genScope.graph.edge {
             from = "c2";
             to = "b";
           })
-          (genScope.edge {
+          (genScope.graph.edge {
             from = "b";
             to = "a";
           })
@@ -510,7 +510,7 @@ in
     # A root's set is its OWN contribution only, deduped within the node.
     test-inheritSet-root-own-deduped = {
       expr = readAttr {
-        parentGraph = genScope.vertex "a";
+        parentGraph = genScope.graph.node "a";
         decls = {
           a.supp = [
             "x"
@@ -532,16 +532,16 @@ in
     # accumulating a different branch (the walk touches only the parent chain).
     test-inheritSet-lazy-skips-offpath = {
       expr = readAttr {
-        parentGraph = genScope.overlays [
-          (genScope.edge {
+        parentGraph = genScope.graph.overlays [
+          (genScope.graph.edge {
             from = "c";
             to = "b";
           })
-          (genScope.edge {
+          (genScope.graph.edge {
             from = "b";
             to = "a";
           })
-          (genScope.edge {
+          (genScope.graph.edge {
             from = "d";
             to = "a";
           })
@@ -567,12 +567,12 @@ in
     # nearest ("a2"); exercises the optional `eq` (Sloane circular/subtypeOf idiom).
     test-inheritSet-custom-eq = {
       expr = readAttr {
-        parentGraph = genScope.overlays [
-          (genScope.edge {
+        parentGraph = genScope.graph.overlays [
+          (genScope.graph.edge {
             from = "c";
             to = "b";
           })
-          (genScope.edge {
+          (genScope.graph.edge {
             from = "b";
             to = "a";
           })
@@ -597,7 +597,7 @@ in
     # No contributions anywhere along the chain ⇒ empty set.
     test-inheritSet-empty = {
       expr = readAttr {
-        parentGraph = genScope.edge {
+        parentGraph = genScope.graph.edge {
           from = "b";
           to = "a";
         };

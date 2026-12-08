@@ -3,7 +3,9 @@
 # A node's category is its KIND and the scope graph's points are NODES, so the published names say
 # so: `mkRoots` constructs the scope record, `nodesByKind` / `collectByKind` / the evaluated scope's
 # `nodesOfKind` select by kind, a node record carries `kind`, a graph record carries `nodes`, and
-# `mkRoots` takes the id → kind map as `kindById`. The prior names are not aliases: they do not
+# `mkRoots` takes the id → kind map as `kindById`. The 21 algebraic-graph constructors live under the
+# one namespace `graph`, with the node family named for nodes (`graph.node`, `graph.nodes`,
+# `graph.hasNode`, `graph.removeNode`). The prior names are not aliases: they do not
 # exist (gen is pre-release, and a retired name is carried nowhere). The refusal TEXTS are pinned in
 # `ci/tests-error.nix`'s `grammar-renames-refusals`; these are the boolean halves.
 { genScope, ... }:
@@ -11,7 +13,7 @@ let
   S = genScope;
   kinds = S.mkKinds [ (S.mkKind { } "host") ];
   scope = S.mkRoots {
-    parentGraph = S.edge {
+    parentGraph = S.graph.edge {
       from = "a";
       to = "r";
     };
@@ -42,6 +44,71 @@ in
       };
     };
 
+    # The 21 constructors answer under `graph` and nowhere at top level: each old flat name is
+    # absent, so an alias left behind reds the `flat` half, and a constructor dropped from the
+    # namespace reds the `graph` half.
+    test-the-graph-constructors-are-under-graph-only =
+      let
+        old = [
+          "empty"
+          "vertex"
+          "vertices"
+          "edge"
+          "edges"
+          "overlay"
+          "overlays"
+          "connect"
+          "path"
+          "circuit"
+          "clique"
+          "star"
+          "tree"
+          "forest"
+          "gmap"
+          "induce"
+          "transpose"
+          "hasVertex"
+          "hasEdge"
+          "removeVertex"
+          "removeEdge"
+        ];
+        new = [
+          "empty"
+          "node"
+          "nodes"
+          "edge"
+          "edges"
+          "overlay"
+          "overlays"
+          "connect"
+          "path"
+          "circuit"
+          "clique"
+          "star"
+          "tree"
+          "forest"
+          "gmap"
+          "induce"
+          "transpose"
+          "hasNode"
+          "hasEdge"
+          "removeNode"
+          "removeEdge"
+        ];
+      in
+      {
+        expr = {
+          flat = builtins.filter (n: S ? ${n}) old;
+          graph = builtins.filter (n: !(S.graph ? ${n})) new;
+          size = builtins.length (builtins.attrNames S.graph);
+        };
+        expected = {
+          flat = [ ];
+          graph = [ ];
+          size = 21;
+        };
+      };
+
     test-the-evaluated-scope-publishes-nodesOfKind-only = {
       expr = {
         nodesOfKind = ev ? nodesOfKind;
@@ -57,17 +124,17 @@ in
     # carried through `connect` / `overlays` shows on that builder's own record.
     test-a-graph-record-carries-nodes = {
       expr = builtins.mapAttrs (_: builtins.attrNames) {
-        empty = S.empty;
-        vertex = S.vertex "a";
-        vertices = S.vertices [ "a" ];
-        edge = S.edge {
+        empty = S.graph.empty;
+        node = S.graph.node "a";
+        nodes = S.graph.nodes [ "a" ];
+        edge = S.graph.edge {
           from = "a";
           to = "b";
         };
-        star = S.star "r" [ "a" ];
-        path = S.path [ "a" ];
-        clique = S.clique [ "a" ];
-        tree = S.tree {
+        star = S.graph.star "r" [ "a" ];
+        path = S.graph.path [ "a" ];
+        clique = S.graph.clique [ "a" ];
+        tree = S.graph.tree {
           root = "r";
           children = [ ];
         };
@@ -80,8 +147,8 @@ in
           ])
           {
             empty = 0;
-            vertex = 0;
-            vertices = 0;
+            node = 0;
+            nodes = 0;
             edge = 0;
             star = 0;
             path = 0;
@@ -131,7 +198,7 @@ in
         types = refused (S.mkRoots { types.a = "host"; });
         kindById = refused (
           S.mkRoots {
-            parentGraph = S.vertex "a";
+            parentGraph = S.graph.node "a";
             kindById.a = "host";
             inherit kinds;
           }
@@ -146,18 +213,18 @@ in
     # Row 14: a node is a string at every constructor; another value is refused catchably.
     test-a-non-string-node-is-refused-at-each-constructor = {
       expr = {
-        star = refused (S.star (x: x) [ "b" ]);
-        starLeaf = refused (S.star "a" [ 1 ]);
-        path = refused (S.path [ { } ]);
-        vertex = refused (S.vertex null);
+        star = refused (S.graph.star (x: x) [ "b" ]);
+        starLeaf = refused (S.graph.star "a" [ 1 ]);
+        path = refused (S.graph.path [ { } ]);
+        node = refused (S.graph.node null);
         clique = refused (
-          S.clique [
+          S.graph.clique [
             "a"
             [ ]
           ]
         );
         tree = refused (
-          S.tree {
+          S.graph.tree {
             root = 1;
             children = [ ];
           }
@@ -167,7 +234,7 @@ in
         star = true;
         starLeaf = true;
         path = true;
-        vertex = true;
+        node = true;
         clique = true;
         tree = true;
       };
@@ -175,22 +242,22 @@ in
 
     test-control-string-nodes-build = {
       expr = {
-        star = refused (S.star "a" [ "b" ]);
+        star = refused (S.graph.star "a" [ "b" ]);
         path = refused (
-          S.path [
+          S.graph.path [
             "a"
             "b"
             "c"
           ]
         );
         clique = refused (
-          S.clique [
+          S.graph.clique [
             "a"
             "b"
           ]
         );
         forest = refused (
-          S.forest [
+          S.graph.forest [
             {
               root = "a";
               children = [

@@ -125,16 +125,16 @@ let
   scopeAt =
     edits:
     genScope.mkRoots {
-      parentGraph = genScope.overlays [
-        (genScope.edge {
+      parentGraph = genScope.graph.overlays [
+        (genScope.graph.edge {
           from = "a";
           to = "root";
         })
-        (genScope.edge {
+        (genScope.graph.edge {
           from = "b";
           to = "root";
         })
-        (genScope.edge {
+        (genScope.graph.edge {
           from = "kid";
           to = "a";
         })
@@ -287,8 +287,8 @@ let
         edits:
         genScope.mkRoots {
           kinds = genScope.mkKinds [ (genScope.mkKind { } "host") ];
-          parentGraph = genScope.overlays (
-            map genScope.edge [
+          parentGraph = genScope.graph.overlays (
+            map genScope.graph.edge [
               {
                 from = "kid";
                 to = "parent";

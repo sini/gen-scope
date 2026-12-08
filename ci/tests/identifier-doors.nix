@@ -5,7 +5,7 @@
 let
   S = genScope;
   roots = S.mkRoots {
-    parentGraph = S.edge {
+    parentGraph = S.graph.edge {
       from = "b";
       to = "a";
     };
