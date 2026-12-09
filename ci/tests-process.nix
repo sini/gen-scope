@@ -41,7 +41,7 @@
           }:$PATH
           export cells=${./tests-process-cells.nix} libSrc=${../lib}
           export genPreludeSrc=${inputs.gen-prelude} genGraphSrc=${inputs.gen-graph}
-          export genAlgebraSrc=${inputs.gen-algebra}
+          export genAlgebraSrc=${inputs.gen-algebra} genIdentitySrc=${inputs.gen-identity}
           # A FRESH working directory per run: the `hctl2` arm copies lib/ into the CWD, and a second
           # run in the same directory finds the first run's patched copy (measured).
           TMPDIR=$(mktemp -d) out=$(mktemp)
@@ -79,6 +79,7 @@
               --argstr genPreludeSrc "$genPreludeSrc" \
               --argstr genGraphSrc "$genGraphSrc" \
               --argstr genAlgebraSrc "$genAlgebraSrc" \
+              --argstr genIdentitySrc "$genIdentitySrc" \
               --argstr libSrc "$2" \
               "$cells" 2> "$TMPDIR/err") || rc=$?
             ran=$((ran + 1))
@@ -370,9 +371,73 @@
           sized set-one-fold
           growsUnder list 5 || die set-one-fold "list.elements grow faster than linear in the twins: $c_list_100 / $c_list_400 / $c_list_1600"
 
+          # resolve-shared-across-starts — `resolve opts` holds `wf`'s derivative automaton, so a caller
+          # binding `r = resolve opts` once and applying `r g p` per pod builds it once (`bound`), and a
+          # caller rebuilding `resolve { … } g p` per pod pays it per pod (`rebuilt`), at no more than it
+          # always paid. Thunks per pod over each segment of n = 200, 800, 1600, 3200 are held under one
+          # ceiling per arm, and bytes under one per arm and evaluator family, each measured on all three.
+          # The rebuilt arm's byte bound is the figure the automaton built per walk read (`self` and `from`
+          # applied: 28,099 / 27,131 / 34,429 B on Nix / Determinate / Lix), so a caller that does not bind
+          # pays no more than it did; under that construction the bound arm read 537 thunks per pod. The
+          # bound arm's byte bound is its figure rounded up past the noise. The value is the hand-derived
+          # answer count per pod.
+          case "$(nix-instantiate --version)" in
+            *Lix*) bbound=31000 brebuilt=34430 ;;
+            *Determinate*) bbound=25000 brebuilt=27200 ;;
+            *) bbound=25000 brebuilt=28100 ;;
+          esac
+          for k in bound rebuilt; do
+            [ "$k" = bound ] && tc=488 bc=$bbound || tc=550 bc=$brebuilt
+            prev=
+            for n in 200 800 1600 3200; do
+              statsRun "pods-$k-$n"
+              [ "$val" = "7" ] || die "pods-$k-$n" "expected value 7, got '$val'"
+              topStat nrThunks
+              t=$stat
+              nestedStat gc totalBytes
+              b=$stat
+              if [ -n "$prev" ]; then
+                d=$((t - pt)) db=$((b - pb)) dn=$((n - prev))
+                echo "resolve-shared-across-starts: $k $((d / dn)) thunks, $((db / dn)) bytes per pod over n = $prev..$n"
+                [ "$d" -gt 0 ] && [ "$db" -gt 0 ] || die "pods-$k-$n" "could not measure: no cost per pod over n = $prev..$n"
+                [ "$d" -le $((tc * dn)) ] || die "pods-$k-$n" "a pod costs more than $tc thunks: $d over n = $prev..$n"
+                [ "$db" -le $((bc * dn)) ] || die "pods-$k-$n" "a pod costs more than $bc bytes: $db over n = $prev..$n"
+              fi
+              prev=$n pt=$t pb=$b
+            done
+          done
+
+          # resolve-shared-reforce — a failure caught under a bound resolution, then another start under
+          # the same binding, dies with the same named message, never `infinite recursion`. No gen-scope
+          # defect can plant thunk poisoning; this cell watches the evaluator, and its control is a real
+          # self-reference read on the same channel in the same run.
+          evalArm resolve-shared-reforce "$libSrc"
+          [ "$rc" -ne 0 ] || die resolve-shared-reforce "expected a death, got exit 0 with '$val'"
+          grep -q 'RESOLVE-SHARING-PLANTED-TERM' "$TMPDIR/err" || die resolve-shared-reforce "death does not carry the planted message"
+          if grep -q 'infinite recursion' "$TMPDIR/err"; then
+            die resolve-shared-reforce "the second start under the binding died of infinite recursion, not its own message"
+          fi
+          evalArm resolve-shared-reforce-ctl "$libSrc"
+          [ "$rc" -ne 0 ] && grep -q 'infinite recursion' "$TMPDIR/err" \
+            || die resolve-shared-reforce-ctl "the control did not read infinite recursion (rc $rc): the channel is blind"
+
+          # resolve-shared-refusal — the refusal a walk reaches reads the same `error:` lines under a
+          # binding (after another start used it) as unshared, and they are the refusal's own text.
+          evalArm resolve-refusal "$libSrc"
+          [ "$rc" -ne 0 ] || die resolve-refusal "expected the refusal, got exit 0 with '$val'"
+          grep 'error:' "$TMPDIR/err" > "$TMPDIR/refusal-unshared" || true
+          evalArm resolve-refusal-shared "$libSrc"
+          [ "$rc" -ne 0 ] || die resolve-refusal-shared "expected the refusal, got exit 0 with '$val'"
+          grep 'error:' "$TMPDIR/err" > "$TMPDIR/refusal-shared" || true
+          [ -s "$TMPDIR/refusal-unshared" ] || die resolve-refusal "could not measure: no error: line"
+          cmp -s "$TMPDIR/refusal-unshared" "$TMPDIR/refusal-shared" \
+            || die resolve-refusal-shared "the refusal under a binding differs: $(cat "$TMPDIR/refusal-shared") against $(cat "$TMPDIR/refusal-unshared")"
+          grep -qF 'error: gen-scope.resolve: the `marks` of node "bad" is a string, not a list of marks { name; admits; }' "$TMPDIR/refusal-shared" \
+            || die resolve-refusal-shared "the refusal is not its own text: $(cat "$TMPDIR/refusal-shared")"
+
           # 0/0 is a false pass: the runner must have executed every cell above.
-          [ "$ran" = "60" ] || die runner "expected 60 evaluations, ran $ran"
-          echo "tests-process: 60 cells, every exit read unpiped, every death on its named channel; nta-cyc channel: $(cat "$TMPDIR/channel-nta-cyc")" > $out
+          [ "$ran" = "72" ] || die runner "expected 72 evaluations, ran $ran"
+          echo "tests-process: 72 cells, every exit read unpiped, every death on its named channel; nta-cyc channel: $(cat "$TMPDIR/channel-nta-cyc")" > $out
         ''
         + ''
           cat "$out"

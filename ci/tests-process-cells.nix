@@ -20,6 +20,9 @@
   genGraphSrc,
   genAlgebraSrc,
   libSrc,
+  # The whole library's identity authority, for the `resolve` arms, which build the library from
+  # its entry (`resolve` reaches `regex.nix` and the door through `modules.nix`).
+  genIdentitySrc ? null,
 }:
 let
   prelude = import "${genPreludeSrc}/lib";
@@ -797,6 +800,146 @@ let
     builtins.deepSeq [ r.resources r.trace.resources ] (
       builtins.length (builtins.attrNames r.resources.item)
     );
+  # ── `resolve opts` BOUND ONCE AND APPLIED PER START ───────────────────────────────────────────
+  # The library from its entry, so `resolve` is the published door.
+  scopeLib = import libSrc {
+    inherit prelude graph algebra;
+    identity = import "${genIdentitySrc}/lib";
+  };
+  # A non-Den shape: n pods, each `scheduledOn` one of 8 nodes, every node `labels` label0 and label3
+  # of a chain of 6 label vertices. Every pod resolves `scheduledOn labels*` from itself over ONE graph.
+  # `bound`: `r = resolve opts` once, then `r g p` per pod. Otherwise `resolve { … } g p` per pod, the
+  # options rebuilt per call. The value is the answer count, hand-derived: a pod reaches itself, its
+  # node and labels 0..5, eight answers.
+  podsCost =
+    bound: n:
+    let
+      S = scopeLib;
+      pods = builtins.genList (i: "pod${toString i}") n;
+      nodes = builtins.genList (i: "node${toString i}") 8;
+      labels = builtins.genList (i: "label${toString i}") 6;
+      podIndex = builtins.listToAttrs (
+        builtins.genList (i: {
+          name = "pod${toString i}";
+          value = "node${toString (i - 8 * (i / 8))}";
+        }) n
+      );
+      isNode = v: builtins.elem v nodes;
+      next =
+        v:
+        let
+          m = builtins.match "label([0-9]+)" v;
+          k = builtins.fromJSON (builtins.head m) + 1;
+        in
+        if m == null || k >= 6 then [ ] else [ "label${toString k}" ];
+      g = S.eval { parseParent = _: null; } {
+        children = _: _: { };
+        marks = _: _: [ ];
+        edges-scheduledOn = _: v: if podIndex ? ${v} then [ podIndex.${v} ] else [ ];
+        edges-labels =
+          _: v:
+          if isNode v then
+            [
+              "label0"
+              "label3"
+            ]
+          else
+            next v;
+      } (S.mkRoots { parentGraph = S.vertices (pods ++ nodes ++ labels); });
+      wf = S.wellFormed {
+        alphabet = [
+          "scheduledOn"
+          "labels"
+        ];
+        expression = "scheduledOn labels*";
+      };
+      r = S.resolve {
+        inherit wf;
+        dataFilter = _: true;
+      };
+      answersOf =
+        p:
+        map (a: a.node) (
+          (
+            if bound then
+              r g p
+            else
+              S.resolve {
+                inherit wf;
+                dataFilter = _: true;
+              } g p
+          ).answers
+        );
+      forced = map answersOf pods;
+    in
+    builtins.deepSeq forced (builtins.foldl' (acc: a: acc + builtins.length a) 0 forced / n);
+  # A failure under a bound resolution: `bad`'s marks are a string, refused when the walk reaches
+  # them. `wf`'s term is planted to throw a named message under `planted`.
+  lazyCase =
+    case:
+    let
+      S = scopeLib;
+      g =
+        S.eval { parseParent = _: null; }
+          {
+            children = _: _: { };
+            marks = _: v: if v == "bad" then "notalist" else [ ];
+            edges-e =
+              _: v:
+              if v == "a" then
+                [ "b" ]
+              else if v == "c" then
+                [ "bad" ]
+              else
+                [ ];
+          }
+          (
+            S.mkRoots {
+              parentGraph = S.vertices [
+                "a"
+                "b"
+                "c"
+                "bad"
+              ];
+            }
+          );
+      wf = S.wellFormed {
+        alphabet = [ "e" ];
+        expression = "e*";
+      };
+      opts = {
+        inherit wf;
+        dataFilter = _: true;
+      };
+      r = S.resolve opts;
+      planted = S.resolve (
+        opts
+        // {
+          wf = wf // {
+            term = throw "RESOLVE-SHARING-PLANTED-TERM";
+          };
+        }
+      );
+      nodes = res: map (a: a.node) res.answers;
+    in
+    if case == "reforce" then
+      # A failure caught under the binding, then another start under the same binding.
+      builtins.seq (builtins.tryEval (builtins.deepSeq (planted g "a").answers true)) (
+        builtins.deepSeq (planted g "c").answers "reached"
+      )
+    else if case == "reforce-ctl" then
+      # The channel's live control: a real self-reference, which must read `infinite recursion`.
+      let
+        x = rec {
+          v = v;
+        };
+      in
+      x.v
+    else if case == "refusal" then
+      builtins.deepSeq (S.resolve opts g "c").answers "reached"
+    else
+      # "refusal-shared": the same refusal reached under the binding, after another start used it.
+      builtins.seq (nodes (r g "a")) (builtins.deepSeq (r g "c").answers "reached");
 in
 if arm == "lrp2" then
   lrp2 (builtins.div 1 0)
@@ -865,6 +1008,30 @@ else if arm == "child-cost-100" then
   childCost 100
 else if arm == "child-cost-400" then
   childCost 400
+else if arm == "pods-bound-200" then
+  podsCost true 200
+else if arm == "pods-bound-800" then
+  podsCost true 800
+else if arm == "pods-bound-1600" then
+  podsCost true 1600
+else if arm == "pods-bound-3200" then
+  podsCost true 3200
+else if arm == "pods-rebuilt-200" then
+  podsCost false 200
+else if arm == "pods-rebuilt-800" then
+  podsCost false 800
+else if arm == "pods-rebuilt-1600" then
+  podsCost false 1600
+else if arm == "pods-rebuilt-3200" then
+  podsCost false 3200
+else if arm == "resolve-shared-reforce" then
+  lazyCase "reforce"
+else if arm == "resolve-shared-reforce-ctl" then
+  lazyCase "reforce-ctl"
+else if arm == "resolve-refusal" then
+  lazyCase "refusal"
+else if arm == "resolve-refusal-shared" then
+  lazyCase "refusal-shared"
 else if arm == "walk-cost-100" then
   walkCost 100
 else if arm == "walk-cost-400" then
