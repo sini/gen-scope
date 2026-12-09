@@ -951,8 +951,8 @@ let
     edges.boom = { };
   };
 
-  # The 4ok8y chain shape, `seq [ lit a, star acc ]` nested 5,000 deep, built by the published
-  # constructors; keyed by the engine the calculus reads.
+  # The chain shape that once aborted `regex.stateKey` uncatchably, `seq [ lit a, star acc ]`
+  # nested 5,000 deep, built by the published constructors; keyed by the engine the calculus reads.
   regex = import ../../lib/regex.nix { prelude = genPreludeLib; };
   structural = import ../../lib/structural.nix { prelude = genPreludeLib; };
   chain =
