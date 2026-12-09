@@ -1637,10 +1637,10 @@ in
       test-selector-derive-dispatch = {
         expr =
           let
-            inherit (sql.genDispatch) mkRule dispatch;
+            inherit (sql.genDispatch) mkProduction dispatch;
             match = sql.genDispatch.adapters.select.mkMatch sel;
             testRule =
-              mkRule
+              mkProduction
                 {
                   identity = "bridge-test";
                 }

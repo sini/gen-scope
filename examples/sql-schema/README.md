@@ -6,16 +6,16 @@ This is the SQL counterpart of the [nest-traits](../nest-traits/) CSS selector d
 
 ## Libraries
 
-| Library                                              | Role in this demo                                                                                                                                                        |
-| ---------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| [gen-algebra](https://github.com/sini/gen-algebra)   | Identity hashing, validators, ref types for schema internals                                                                                                             |
-| [gen-schema](https://github.com/sini/gen-schema)     | 21 kinds with parent topology, FK refs, refinement contracts, row-polymorphic validators                                                                                 |
-| [gen-scope](https://github.com/sini/gen-scope)       | `mkRoots` for kind/instance graph construction; `circular` Kleene-ascent convergence loop for rule dispatch                                                              |
-| [gen-graph](https://github.com/sini/gen-graph)       | Reachability, cycle detection, migration ordering, impact analysis, ACL transitive walks; `phaseOrder` for dispatch group ordering                                       |
-| [gen-select](https://github.com/sini/gen-select)     | WHERE clause compilation: SQL AST nodes become compositional selectors (`and`, `when`, `star`)                                                                           |
-| [gen-dispatch](https://github.com/sini/gen-dispatch) | Rule dispatch STEP (rule evaluation only): `mkRule` with selector conditions, grouped actions; a pure `dispatch` the convergence loop iterates by threading domain state |
-| [gen-bind](https://github.com/sini/gen-bind)         | NixOS module wrapping with contracts, provenance, and signature introspection                                                                                            |
-| nixpkgs `lib`                                        | `evalModules` for schema evaluation, general utilities                                                                                                                   |
+| Library                                              | Role in this demo                                                                                                                                                              |
+| ---------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| [gen-algebra](https://github.com/sini/gen-algebra)   | Identity hashing, validators, ref types for schema internals                                                                                                                   |
+| [gen-schema](https://github.com/sini/gen-schema)     | 21 kinds with parent topology, FK refs, refinement contracts, row-polymorphic validators                                                                                       |
+| [gen-scope](https://github.com/sini/gen-scope)       | `mkRoots` for kind/instance graph construction; `circular` Kleene-ascent convergence loop for rule dispatch                                                                    |
+| [gen-graph](https://github.com/sini/gen-graph)       | Reachability, cycle detection, migration ordering, impact analysis, ACL transitive walks; `phaseOrder` for dispatch group ordering                                             |
+| [gen-select](https://github.com/sini/gen-select)     | WHERE clause compilation: SQL AST nodes become compositional selectors (`and`, `when`, `star`)                                                                                 |
+| [gen-dispatch](https://github.com/sini/gen-dispatch) | Rule dispatch STEP (rule evaluation only): `mkProduction` with selector conditions, grouped actions; a pure `dispatch` the convergence loop iterates by threading domain state |
+| [gen-bind](https://github.com/sini/gen-bind)         | NixOS module wrapping with contracts, provenance, and signature introspection                                                                                                  |
+| nixpkgs `lib`                                        | `evalModules` for schema evaluation, general utilities                                                                                                                         |
 
 ## Architecture
 
@@ -35,7 +35,7 @@ gen-schema: evalModules validates refs, refinements, row validators
   |       |       `sel.and`, `sel.when`, `sel.star` compose predicates
   |       |       `sel.matches` evaluates against row context
   |       |
-  |       +--> gen-dispatch: mkRule + one-shot dispatch, gen-scope.circular loop, gen-graph.phaseOrder
+  |       +--> gen-dispatch: mkProduction + one-shot dispatch, gen-scope.circular loop, gen-graph.phaseOrder
   |               condition = gen-select selector
   |               produce = grouped action list (enrich | nixos)
   |               convergence loop: enrich actions feed back into context
@@ -117,7 +117,7 @@ sql.query "SELECT hostname, cores FROM servers WHERE cores > 4 AND ram_gb >= 16"
 
 ## Rule Dispatch
 
-Rules use gen-dispatch's `mkRule` with gen-select selectors as conditions. Group ordering comes from `gen-graph.phaseOrder` (consumed as `groupOrder`); under multi-group dispatch every rule declares its `group`. Two action groups:
+Rules use gen-dispatch's `mkProduction` with gen-select selectors as conditions. Group ordering comes from `gen-graph.phaseOrder` (consumed as `groupOrder`); under multi-group dispatch every rule declares its `group`. Two action groups:
 
 | Group        | Actions  | Purpose                                          |
 | ------------ | -------- | ------------------------------------------------ |
@@ -125,8 +125,8 @@ Rules use gen-dispatch's `mkRule` with gen-select selectors as conditions. Group
 | `config`     | `nixos`  | Collect NixOS module fragments                   |
 
 ```nix
-# Web servers get nginx: `mkRule options condition produce`
-genDispatch.mkRule { identity = "web-nginx"; group = "config"; }
+# Web servers get nginx: `mkProduction options condition produce`
+genDispatch.mkProduction { identity = "web-nginx"; group = "config"; }
   (sel.when (_id: ctx: builtins.elem "web" ((ctx.data _id).tags or [])))
   (_id: _ctx: [ (fx.nixos { services.nginx.enable = true; }) ])
 ```
@@ -137,12 +137,12 @@ Pass 1 enriches web servers with `has-nginx = true`. Pass 2 fires only on enrich
 
 ```nix
 # Pass 1: enrichment
-genDispatch.mkRule { identity = "nginx-enrichment"; group = "structural"; }
+genDispatch.mkProduction { identity = "nginx-enrichment"; group = "structural"; }
   (sel.when (...web tagged...))
   (_: _: [ (fx.enrich { key = "has-nginx"; value = true; }) ])
 
 # Pass 2: fires after enrichment
-genDispatch.mkRule { identity = "nginx-monitoring"; group = "config"; }
+genDispatch.mkProduction { identity = "nginx-monitoring"; group = "config"; }
   (sel.when (_id: ctx: (ctx.data _id).has-nginx or false))
   (_: _: [ (fx.nixos { services.prometheus.exporters.nginx.enable = true; }) ])
 ```
@@ -230,7 +230,7 @@ matching = builtins.filter (id: sel.matches prodSelector id ctx) serverNodes;
 **gen-select --> gen-dispatch**: selector condition dispatches rule, produces actions
 
 ```nix
-testRule = genDispatch.mkRule { identity = "bridge-test"; }
+testRule = genDispatch.mkProduction { identity = "bridge-test"; }
   (sel.when (_id: ctx: builtins.elem "web" ((ctx.data _id).tags or [])))
   (_id: _ctx: [{ __action = "tagged"; value = true; }]);
 ```

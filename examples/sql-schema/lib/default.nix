@@ -111,16 +111,16 @@ let
 
   sel = genSelect;
 
-  # Default demo rules — gen-dispatch mkRule with gen-select selectors
+  # Default demo rules — gen-dispatch mkProduction with gen-select selectors
   demoRules = [
     # All servers get SSH (unconditional)
-    (genDispatch.mkRule {
+    (genDispatch.mkProduction {
       identity = "ssh-everywhere";
       group = "config";
     } (sel.star) (_id: _ctx: [ (rulesLib.fx.nixos { services.openssh.enable = true; }) ]))
 
     # Web-tagged servers get nginx
-    (genDispatch.mkRule
+    (genDispatch.mkProduction
       {
         identity = "web-nginx";
         group = "config";
@@ -130,7 +130,7 @@ let
     )
 
     # Database-tagged servers get postgresql
-    (genDispatch.mkRule
+    (genDispatch.mkProduction
       {
         identity = "db-postgresql";
         group = "config";
@@ -140,7 +140,7 @@ let
     )
 
     # ACME certs: servers with exposed port 443
-    (genDispatch.mkRule
+    (genDispatch.mkProduction
       {
         identity = "acme-certs";
         group = "config";
@@ -156,7 +156,7 @@ let
     )
 
     # Admin-role users on server get sudo
-    (genDispatch.mkRule
+    (genDispatch.mkProduction
       {
         identity = "admin-sudo";
         group = "config";
@@ -174,7 +174,7 @@ let
     )
 
     # Prod servers get monitoring
-    (genDispatch.mkRule
+    (genDispatch.mkProduction
       {
         identity = "prod-monitoring";
         group = "config";
@@ -189,7 +189,7 @@ let
 
     # --- Fixpoint convergence demo ---
     # Pass 1: web servers get enrichment flag
-    (genDispatch.mkRule
+    (genDispatch.mkProduction
       {
         identity = "nginx-enrichment";
         group = "structural";
@@ -206,7 +206,7 @@ let
     )
 
     # Pass 2: fires only after enrichment adds has-nginx to context
-    (genDispatch.mkRule
+    (genDispatch.mkProduction
       {
         identity = "nginx-monitoring";
         group = "config";

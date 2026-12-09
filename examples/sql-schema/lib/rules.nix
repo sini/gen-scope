@@ -15,7 +15,7 @@
 }:
 let
   inherit (genDispatch)
-    mkRule
+    mkProduction
     dispatch
     mkActions
     ;
