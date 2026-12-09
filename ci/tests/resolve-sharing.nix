@@ -45,11 +45,10 @@ let
   r = S.resolve opts;
   rw = S.resolve (opts // { mode = "witnesses"; });
   nodes = res: map (a: a.node) res.answers;
-  # `withheld` is a function of a node id; its value at the start is the data it publishes.
-  data = s: res: {
-    inherit (res) mode answers;
-    withheld = res.withheld s;
-  };
+  # The WHOLE result record, so a field a later revision adds is in reach: `withheld` is the one
+  # function of the published record (of a node id), replaced by its value at the start, the data it
+  # publishes. Selecting the fields by name would leave a planted function field unread.
+  data = s: res: res // { withheld = res.withheld s; };
   starts = [
     "a"
     "b"
