@@ -113,10 +113,12 @@ in
     childDepth
     edgePrefix
     flattenChildren
-    ntaCandidatesMarker
     resolutionalNames
     structural
     ;
+  # The literal, not an `inherit` from `structural`: a literal allocates no thunk at load. The suite pins
+  # it to the marker `mkCandidates` stamps (`tests/nta-candidates.nix`).
+  ntaCandidatesMarker = "gen-scope/nta-candidates";
   inherit (modules.wellFounded)
     Pos
     reduct

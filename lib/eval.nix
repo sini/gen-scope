@@ -1194,7 +1194,7 @@ let
     let
       t = decodeNta id;
       # the product as built: a candidate group's members answer by key (`ntaMember`), where `get` presents it
-      # (`presentNta`)
+      # as its members or a refusal
       product = ev._childSet t.host ntaChannel;
     in
     if t == null || !(declared ? ${ntaChannel}) || kinds == null then
@@ -1247,25 +1247,6 @@ let
       throw "gen-scope.nta: ${what}: NTA '${name}' on host '${host}' yields group '${group}' with no key '${key}'"
     else
       product.${name}.${group}.${key};
-
-  # The `nta` channel as `get` presents it: a CANDIDATE GROUP reads as a closed group's key set where it is complete
-  # (its members), and as a refusal by its stated reason where it is incomplete, so no reader of the raw channel
-  # takes a candidate record's own fields for child keys or an incomplete group for all its children. By-key reads
-  # (`ntaTarget`, `getNta`) read the product as built. Lazy per group: a closed group is handed through unread.
-  presentNta =
-    v:
-    builtins.mapAttrs (
-      name:
-      builtins.mapAttrs (
-        group: g:
-        if (g._type or null) != structural.ntaCandidatesMarker then
-          g
-        else if g.incomplete != null then
-          throw "gen-scope.nta: a read of ${ntaChannel} reached group '${group}' of NTA '${name}', a candidate group whose children are not all representable: ${g.incomplete}"
-        else
-          g.members
-      )
-    ) v;
 
   # `f` over the values of a child-bearing attribute at its depth. `mapAttrs` is lazy in values,
   # so an `nta` group's key set is still forced alone.
@@ -1627,14 +1608,12 @@ let
                                   a:
                                   hostVals.${a}.${name}.${group}.${key}
                                     or (hostAtMiss runAttributes isQuotientAttr nodeId name group key a);
-                                getNta = getNtaAt {
-                                  _childSet =
-                                    tid: a:
-                                    if tid == childNode.id && !(quotientAttrs.${a} or true) then
-                                      wrapped._eval.${a}
-                                    else
-                                      self._childSet tid a;
-                                } childNode.id;
+                                getNta = getNtaAt (
+                                  if !(quotientAttrs.${ntaChannel} or true) then
+                                    wrapped._eval.${ntaChannel}
+                                  else
+                                    self._childSet childNode.id ntaChannel
+                                ) childNode.id;
                                 node = tid: if tid == childNode.id then wrapped else self.node tid;
                                 get =
                                   tid: a:
@@ -1664,14 +1643,12 @@ let
                                 a:
                                 hostVals.${a}.${name}.${group}.${key}
                                   or (hostAtMiss runAttributes isQuotientAttr nodeId name group key a);
-                              getNta = getNtaAt {
-                                _childSet =
-                                  tid: a:
-                                  if tid == childNode.id && !(quotientAttrs.${a} or true) then
-                                    wrapped._eval.${a}
-                                  else
-                                    self._childSet tid a;
-                              } childNode.id;
+                              getNta = getNtaAt (
+                                if !(quotientAttrs.${ntaChannel} or true) then
+                                  wrapped._eval.${ntaChannel}
+                                else
+                                  self._childSet childNode.id ntaChannel
+                              ) childNode.id;
                               node = tid: if tid == childNode.id then wrapped else self.node tid;
                               get =
                                 tid: a:
@@ -1735,12 +1712,8 @@ let
             # `getNta`'s own door-named text (R6), not by `get`'s reused message, since the
             # caller invoked `getNta` and never minted or saw the child's identifier.
             getNtaAt =
-              acc: host:
-              let
-                # The host's product, read once per reader rather than once per child read, as built (`ntaTarget`).
-                product = acc._childSet host ntaChannel;
-              in
-              name: group: key: attrName:
+              # The host's product, as built (`ntaTarget`), read once per reader rather than once per child read.
+              product: host: name: group: key: attrName:
               if !round.open && !(quotientAttrs.${attrName} or true) then
                 if attrClass.${attrName} == 2 then
                   (product.${name}.${group}.${key}._eval or (ntaMember "`getNta`" product host name group key)._eval)
@@ -1786,7 +1759,9 @@ let
                   else if declaredRelation != null && rootEval.reader ? ${nodeId} then
                     rootEval.reader.${nodeId}
                   else if runAttributes ? ${ntaChannel} then
-                    bindReader declaredRelation (self // { getNta = getNtaAt self nodeId; }) nodeId
+                    bindReader declaredRelation (
+                      self // { getNta = getNtaAt (self._childSet nodeId ntaChannel) nodeId; }
+                    ) nodeId
                   else
                     bindReader declaredRelation self nodeId
                 ) nodeId;
@@ -2423,7 +2398,7 @@ let
                   reader = builtins.mapAttrs (
                     id: _:
                     if runAttributes ? ${ntaChannel} then
-                      bindReader declaredRelation (self // { getNta = getNtaAt self id; }) id
+                      bindReader declaredRelation (self // { getNta = getNtaAt (self._childSet id ntaChannel) id; }) id
                     else
                       bindReader declaredRelation self id
                   ) roots;
@@ -2563,7 +2538,24 @@ let
               if (attrClass.${attrName} or 0) == 2 then
                 (demand "self.get" id attrName).nodes
               else if attrName == ntaChannel then
-                presentNta (demand "self.get" id attrName)
+                # The `nta` channel as `get` presents it: a CANDIDATE GROUP reads as a closed group's key set where it
+                # is complete (its members), and as a refusal by its stated reason where it is incomplete, so no
+                # reader of the raw channel takes a candidate record's own fields for child keys or an incomplete
+                # group for all its children. By-key reads (`ntaTarget`, `getNta`) read the product as built. Lazy per
+                # group: a closed group is handed through unread. Written in place at both `get` sites, never as a
+                # shared binding, which costs a thunk per load.
+                builtins.mapAttrs (
+                  name:
+                  builtins.mapAttrs (
+                    group: g:
+                    if (g._type or null) != structural.ntaCandidatesMarker then
+                      g
+                    else if g.incomplete != null then
+                      throw "gen-scope.nta: a read of ${ntaChannel} reached group '${group}' of NTA '${name}', a candidate group whose children are not all representable: ${g.incomplete}"
+                    else
+                      g.members
+                  )
+                ) (demand "self.get" id attrName)
               else
                 demand "self.get" id attrName;
             # The record behind a child channel, for `childRecordsOf` only. It is `get`'s demand, and
@@ -3069,7 +3061,18 @@ let
               if isQuotientAttr attrName then
                 throw (rawOnQuotient id attrName)
               else if attrName == ntaChannel then
-                presentNta (getTraced id attrName).value
+                builtins.mapAttrs (
+                  name:
+                  builtins.mapAttrs (
+                    group: g:
+                    if (g._type or null) != structural.ntaCandidatesMarker then
+                      g
+                    else if g.incomplete != null then
+                      throw "gen-scope.nta: a read of ${ntaChannel} reached group '${group}' of NTA '${name}', a candidate group whose children are not all representable: ${g.incomplete}"
+                    else
+                      g.members
+                  )
+                ) (getTraced id attrName).value
               else
                 (getTraced id attrName).value
             );
