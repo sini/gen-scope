@@ -315,8 +315,8 @@
           [ $((stat - t100)) -le $((36 * 300)) ] || die child-cost-400 "the nta channel costs $((stat - t100)) thunks over 300 children, above 36 per child"
           # The same channel when each child reads through its own record's `getNta`: the per-child
           # accessor `child-cost` never forces. The marginal is pinned EXACTLY at 52 thunks per
-          # child, measured on upstream Nix, Determinate and Lix alike and equal to the reading
-          # before candidate groups existed, where a per-child accessor record read 54. Any binding
+          # child, measured on upstream Nix, Determinate and Lix alike. 52 is also the reading
+          # before candidate groups existed; a per-child accessor record on the read path reads 54. Any binding
           # added to or removed from the per-child path moves it; each value is the hand-derived 2n.
           statOf nta-read-cost-100 nrThunks
           [ "$val" = "200" ] || die nta-read-cost-100 "expected value 200, got '$val'"
