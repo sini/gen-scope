@@ -2542,8 +2542,8 @@ let
                 # is complete (its members), and as a refusal by its stated reason where it is incomplete, so no
                 # reader of the raw channel takes a candidate record's own fields for child keys or an incomplete
                 # group for all its children. By-key reads (`ntaTarget`, `getNta`) read the product as built. Lazy per
-                # group: a closed group is handed through unread. Written in place at both `get` sites, never as a
-                # shared binding, which costs a thunk per load.
+                # group: a closed group is handed through unread. Written in place at both `get` sites rather than as a
+                # shared binding: a named binding is one more thunk allocated on every load.
                 builtins.mapAttrs (
                   name:
                   builtins.mapAttrs (
