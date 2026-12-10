@@ -382,8 +382,8 @@
           growsUnder list 5 || die set-one-fold "list.elements grow faster than linear in the twins: $c_list_100 / $c_list_400 / $c_list_1600"
 
           # 0/0 is a false pass: the runner must have executed every cell above.
-          [ "$ran" = "60" ] || die runner "expected 60 evaluations, ran $ran"
-          echo "tests-process: 60 cells, every exit read unpiped, every death on its named channel; nta-cyc channel: $(cat "$TMPDIR/channel-nta-cyc")" > $out
+          [ "$ran" = "62" ] || die runner "expected 62 evaluations, ran $ran"
+          echo "tests-process: 62 cells, every exit read unpiped, every death on its named channel; nta-cyc channel: $(cat "$TMPDIR/channel-nta-cyc")" > $out
         ''
         + ''
           cat "$out"
