@@ -600,6 +600,67 @@ let
     in
     builtins.length ev.allNodeIds + builtins.foldl' (a: i: a + ev.get i "v") 0 ev.allNodeIds;
 
+  # The `nta` channel's cost per child when each child reads through its OWN record's `getNta`. A
+  # host with `n` children, each holding one empty-seed child of its own and reading that child's
+  # `leaf` through `getNta`, so every child's accessor is built AND read: the per-child path
+  # `childCost` never forces, since only its host calls `getNta`. The runner pins the marginal per
+  # child exactly. The value is 2n.
+  ntaReadCost =
+    n:
+    let
+      keys = map toString (builtins.genList (i: i) n);
+      ev =
+        evalLib.eval { }
+          {
+            children = _: _: { };
+            depth = self: id: if id == "h" then 0 else self.getHostAt "pos";
+            pos =
+              self: id:
+              let
+                d = self.get id "depth" + 1;
+              in
+              if id == "h" then
+                {
+                  sub.g = builtins.listToAttrs (
+                    map (k: {
+                      name = k;
+                      value = d;
+                    }) keys
+                  );
+                }
+              else
+                { sub.g.x = d; };
+            leaf = self: id: self.get id "depth";
+            mid = self: _: self.getNta "sub" "g" "x" "leaf";
+            sum = self: _: builtins.foldl' (acc: k: acc + self.getNta "sub" "g" k "mid") 0 keys;
+          }
+          (mkRoots {
+            parentGraph = ag.node "h";
+            decls.h = { };
+            kindById.h = "nest";
+            kinds = mkKinds [
+              (mkKind {
+                nta.sub =
+                  self: id:
+                  if id == "h" then
+                    {
+                      g = builtins.listToAttrs (
+                        map (k: {
+                          name = k;
+                          value = [ ];
+                        }) keys
+                      );
+                    }
+                  else if self.get id "depth" == 1 then
+                    { g.x = [ ]; }
+                  else
+                    { };
+              } "nest")
+            ];
+          });
+    in
+    ev.get "h" "sum";
+
   # U2.0-g — a same-kind `nta` chain of depth `n`, one empty-seed child per node, bounded by a
   # `depth` read through `getHostAt`. `what` picks the read: every id (`allNodeIds`), or the
   # deepest node's `depth` by its identifier. The verdict is the evaluator's own function-call
@@ -865,6 +926,10 @@ else if arm == "child-cost-100" then
   childCost 100
 else if arm == "child-cost-400" then
   childCost 400
+else if arm == "nta-read-cost-100" then
+  ntaReadCost 100
+else if arm == "nta-read-cost-400" then
+  ntaReadCost 400
 else if arm == "walk-cost-100" then
   walkCost 100
 else if arm == "walk-cost-400" then

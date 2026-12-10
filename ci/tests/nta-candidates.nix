@@ -86,5 +86,11 @@ in
       });
       expected = true;
     };
+    # The facade exports the marker as a literal, so nothing else ties it to the tag `mkCandidates`
+    # stamps and the evaluator tests: a drifted literal would leave every other cell green.
+    test-the-exported-marker-is-the-tag-mkCandidates-stamps = {
+      expr = (mkCandidates { members = { }; })._type == genScope.ntaCandidatesMarker;
+      expected = true;
+    };
   };
 }
