@@ -97,7 +97,7 @@ in
 
     test-the-literal-surface-is-the-refusing-fold = {
       expr = completeness;
-      expected = "complete: 78 names";
+      expected = "complete: 79 names";
     };
 
     # No caller input reaches the fold above: every module's name set is the same with the three

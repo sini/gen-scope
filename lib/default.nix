@@ -71,6 +71,7 @@ in
     leastModel
     leastModelRounds
     leastModelUnary
+    whyModel
     ;
   inherit (modules.mint)
     argumentBinding

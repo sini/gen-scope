@@ -225,13 +225,11 @@
 # ── THE TRACE IS A RECORD, AND DELIBERATELY NOT AN ALGEBRA ──
 # Each resource key maps to the claims that produced it, each wiring entry to the claim that
 # emitted it, and each claim to its parent chain. THEORY: this is why/derivation provenance in the
-# sense of Cheney, Chiticariu & Tan (2009) — a name taken from the literature rather than a citation
-# checked against a held copy; neither that survey nor the semiring paper is in the project archive,
-# which is stated because an unmarked citation reads as a checked one. The provenance SEMIRING of
-# Green, Karvounarakis & Tannen
-# — annotations carrying a `(+, ×)` algebra that composes under the query operators — is
-# DELIBERATELY NOT REALIZED here and is not planned: these traces are records about a run, not
-# algebraic values, and nothing in this library computes with them.
+# sense of Cheney, Chiticariu & Tan (2009). The trace realizes no provenance SEMIRING of Green,
+# Karvounarakis & Tannen — annotations carrying a `(+, ×)` algebra that composes under the query
+# operators: these traces are records about a run, not algebraic values, and nothing computes with
+# them. The library's one semiring is `whyModel`'s Irr(K_Why) (least-model.nix), which never reads
+# the trace.
 #
 # ── THE LOOP CARRIES NO REFUSAL, AND THE REFUSALS IT DOES NOT CARRY ARE INEXPRESSIBLE ──
 # A backward or same-stratum emission is not detected, because it cannot be written: a sub-claim's
@@ -1476,16 +1474,14 @@ let
       # projections stay for the readers they suit, and nothing has to reassemble the whole from
       # them.
       #
-      # THEORY: why/derivation provenance in the sense of Cheney, Chiticariu & Tan (2009), named
-      # from the literature rather than checked against a held copy (neither primary is in the
-      # project archive) — every entry names the claim that emitted it, so a consumer holding a wiring value can say which
+      # THEORY: why/derivation provenance in the sense of Cheney, Chiticariu & Tan (2009) — every
+      # entry names the claim that emitted it, so a consumer holding a wiring value can say which
       # claim contributed it and where in the run. The Green–Karvounarakis–Tannen provenance
       # SEMIRING — annotations carrying a `(+, ×)` algebra that composes under the query operators —
-      # is DELIBERATELY NOT REALIZED here and is not planned: these entries are records about a run,
+      # is NOT REALIZED by the trace: these entries are records about a run,
       # not algebraic values, and nothing in this library computes with them. The rider is part of
       # the citation and travels with it, because a provenance citation arriving on its own reads as
-      # a claim that the receiving library implements the semiring algebra, which it does not and
-      # will not.
+      # a claim that the trace carries the semiring algebra; `whyModel` is the one place it is computed.
       #
       # ── HOW THIS IS READ, WHICH IS BY TESTING THE KEY AND NOT BY DEFAULTING IT ──
       # A key sits here for every subject a claim was ABOUT, so a MISSING key means the subject was
@@ -1525,10 +1521,9 @@ let
       );
 
       # ── the claim trace, in global schedule order ──
-      # THEORY: why/derivation provenance in the sense of Cheney, Chiticariu & Tan (2009), named
-      # from the literature rather than checked against a held copy — each
+      # THEORY: why/derivation provenance in the sense of Cheney, Chiticariu & Tan (2009) — each
       # artifact maps to the claims that produced it, extended by parent chains to the roots. The
-      # Green–Karvounarakis–Tannen provenance SEMIRING is DELIBERATELY NOT REALIZED: these are
+      # Green–Karvounarakis–Tannen provenance SEMIRING is NOT REALIZED by the trace: these are
       # records about a run, not annotations carrying an algebra that composes under operators,
       # and nothing in this library computes with them.
       traceClaims = map (r: {

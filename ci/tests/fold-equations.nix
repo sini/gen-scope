@@ -441,9 +441,10 @@ in
     # `resolve`, a name it takes over from the retired selector. 94 rather than 100: `buildNodes` and
     # the five retired resolution names are no published names. 74 rather than 94: the 21 algebraic-graph
     # constructors publish as the one name `graph`.
+    # One more for `whyModel`, which the engine publishes beside `leastModel`.
     test-the-comparand-is-the-library-without-this-module = {
       expr = builtins.length incumbentNames;
-      expected = 77;
+      expected = 78;
     };
     # One: the fold's entry, and nothing else. This cell is the module's inventory, and an export it
     # does not list is an export nothing measured.
