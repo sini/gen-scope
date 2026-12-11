@@ -251,6 +251,141 @@ let
     else
       leastModelRounds { inherit program seed; };
 
+  # ── THE WHY-PROVENANCE MODEL: `lfp` OVER Irr(K_Why) RATHER THAN OVER B ──
+  # The same immediate-consequence operator, with each atom carrying the minimal why-provenance of its
+  # derivation instead of a bit (Green, Karvounarakis & Tannen 2007 Def 5.5, naive Kleene from 0;
+  # Cheney, Chiticariu & Tan 2009 §5: `x + y = Min(x ∪ y)`, `x · y = Min(x ⊎ y)`). A value is a set of
+  # witness sets, each a set of opaque STRING elements; the caller names what an element is.
+  #
+  # CANONICAL FORM, which is also the stop test: a witness set is its elements sorted and deduplicated;
+  # a value is an antichain under ⊆ of those sets, sorted by `toJSON` of each set. `0 = [ ]` and
+  # `1 = [ [ ] ]`. Two rounds whose canonical values are `==` are the fixpoint.
+  #
+  # ★ THE ROUND DOES NOT STOP AT THE FIRST DERIVATION. A value can shrink after it is first derived (a
+  # later, shorter derivation absorbs an earlier, longer one), so the stop test is equality of the
+  # annotations, never of the support.
+  #
+  # ★ THE BOUND IS `|atoms| + 1` ROUNDS, AND EXCEEDING IT IS REFUSED AS AN ENGINE DEFECT, never read
+  # as a cap — the doctrine at the head of this file.
+  #
+  # REFUSED BY NAME: a negative literal (the semiring has no negation; GKT07 §10), a fact with no
+  # annotation (defaulting it to `1` claims the empty instance as its witness), and a fact annotated
+  # `0` (it would leave `derived` while `leastModel` keeps it, breaking support parity).
+  whyModel =
+    annotation: program:
+    let
+      asSet =
+        xs:
+        builtins.listToAttrs (
+          map (x: {
+            name = x;
+            value = null;
+          }) xs
+        );
+      subsetOf =
+        a: b:
+        let
+          bs = asSet b;
+        in
+        builtins.all (x: bs ? ${x}) a;
+      # Min, then the canonical order: sets keyed by `toJSON`, which sorts and deduplicates them.
+      canon =
+        v:
+        let
+          sets = builtins.attrValues (
+            builtins.listToAttrs (
+              map (
+                s:
+                let
+                  c = builtins.attrNames (asSet s);
+                in
+                {
+                  name = builtins.toJSON c;
+                  value = c;
+                }
+              ) v
+            )
+          );
+        in
+        builtins.filter (
+          s: !(builtins.any (o: builtins.length o < builtins.length s && subsetOf o s) sets)
+        ) sets;
+      zero = [ ];
+      one = [ [ ] ];
+      plus = x: y: canon (x ++ y);
+      times = x: y: canon (builtins.concatMap (a: map (b: a ++ b) y) x);
+
+      negative = builtins.filter (r: r.neg != [ ]) program.rules;
+      facts = builtins.filter (r: r.pos == [ ] && r.neg == [ ]) program.rules;
+      unannotated = builtins.filter (r: !(annotation ? ${r.head})) facts;
+      zeroFacts = builtins.filter (r: annotation ? ${r.head} && canon annotation.${r.head} == zero) facts;
+      isValue =
+        v: builtins.isList v && builtins.all (s: builtins.isList s && builtins.all builtins.isString s) v;
+      malformed = builtins.filter (a: !(isValue annotation.${a})) (builtins.attrNames annotation);
+      factHeads = asSet (map (r: r.head) facts);
+      stray = builtins.filter (a: !(factHeads ? ${a})) (builtins.attrNames annotation);
+      byHead = builtins.groupBy (r: r.head) program.rules;
+
+      step =
+        acc:
+        if acc.done then
+          acc
+        else
+          let
+            valueOf = atom: acc.annotations.${atom} or zero;
+            ruleValue =
+              r:
+              if r.pos == [ ] then
+                canon annotation.${r.head}
+              else
+                builtins.foldl' (v: b: times v (valueOf b)) one r.pos;
+            summed = builtins.mapAttrs (_: rs: builtins.foldl' (v: r: plus v (ruleValue r)) zero rs) byHead;
+            next = builtins.removeAttrs summed (
+              builtins.filter (a: summed.${a} == zero) (builtins.attrNames summed)
+            );
+          in
+          {
+            annotations = next;
+            done = next == acc.annotations;
+            rounds = acc.rounds + 1;
+          };
+      final = prelude.iterateBounded forceFields step {
+        annotations = { };
+        done = false;
+        rounds = 0;
+      } (program.atoms ++ [ null ]);
+    in
+    if negative != [ ] then
+      throw "gen-scope: whyModel refuses the negative literal(s) ${builtins.toJSON (builtins.head negative).neg} in the rule for '${(builtins.head negative).head}': why-provenance over a semiring is defined for definite programs only, and a negated body has no annotation"
+    else if !builtins.isAttrs annotation then
+      throw "gen-scope: whyModel's annotation is a ${builtins.typeOf annotation}, not an attribute set of fact -> [ [ string ] ]"
+    else if malformed != [ ] then
+      throw "gen-scope: whyModel's annotation for ${builtins.toJSON malformed} is not a list of lists of strings: a why-provenance value is a set of witness sets"
+    else if unannotated != [ ] then
+      throw "gen-scope: whyModel has no annotation for the fact(s) ${
+        builtins.toJSON (map (r: r.head) unannotated)
+      }: a fact's why-provenance is the caller's to state, and defaulting it to [ [ ] ] would claim the empty instance as its witness"
+    else if stray != [ ] then
+      throw "gen-scope: whyModel has an annotation for ${builtins.toJSON stray}, which the program states as no fact: an annotation names a fact's witness, and a key naming none would be silently ignored"
+    else if zeroFacts != [ ] then
+      throw "gen-scope: whyModel refuses the fact(s) ${
+        builtins.toJSON (map (r: r.head) zeroFacts)
+      } annotated [ ] (zero): a fact with no witness would leave the derived set while leastModel keeps it"
+    else if !final.done then
+      throw "gen-scope: whyModel did not converge within |atoms| + 1 = ${
+        toString (builtins.length program.atoms + 1)
+      } rounds; the bound is a theorem about Irr(K_Why), so this is an engine defect and not a cap"
+    else
+      {
+        inherit (final) annotations;
+        derived = builtins.mapAttrs (_: _: true) final.annotations;
+        converged = final.done;
+        work = {
+          arm = "why";
+          inherit (final) rounds;
+        };
+      };
+
   # The arm names, as data, so a cell reads a closed enumeration rather than two string literals.
   armNames = [
     "unary"
@@ -269,4 +404,6 @@ in
   leastModel = seed: program: leastModel { inherit program seed; };
   leastModelUnary = seed: program: leastModelUnary { inherit program seed; };
   leastModelRounds = seed: program: leastModelRounds { inherit program seed; };
+  # Positional as `leastModel`: the annotation is the configuration, the program the subject.
+  inherit whyModel;
 }
