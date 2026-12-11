@@ -11,7 +11,6 @@
   prelude,
   key,
   decodeNta,
-  ntaChannel,
 }:
 let
   # A node id may carry store-path string context, which an attribute name cannot: the visited sets
@@ -50,7 +49,7 @@ let
   # decoded host's `nta` product AS BUILT, the read `node`'s own `nta` arm makes (`ntaTarget`): a member under its
   # name, group and key is an `nta` child, and its label is that name, the key the product files it under. A
   # candidate group is tested on its `members`, as `ntaMember` tests it, so a member `node` serves from an incomplete
-  # group answers its name rather than the group's refusal; the marker is spelled in place, as `_containedAs` is,
+  # group answers its name rather than the group's refusal; the marker and the channel name (`ntaChannel`'s `"nta-children"`) are spelled in place, as `_containedAs` is,
   # and the candidate cells of `ci/tests/contained-as.nix` hold the spelling. The host is resolved once, as `node`
   # resolves it, so the read is flat in nesting depth. The product read goes through `tryEval` because an
   # evaluation whose kinds declare no NTA runs no such channel and refuses the name there. Every other id, a
@@ -62,7 +61,7 @@ let
     self: id:
     let
       t = decodeNta id;
-      p = builtins.tryEval (self._childSet t.host ntaChannel);
+      p = builtins.tryEval (self._childSet t.host "nta-children");
       g = ((if p.success then p.value else { }).${t.name} or { }).${t.group} or { };
     in
     if

@@ -58,10 +58,7 @@ let
   };
   queries = import ./queries.nix {
     inherit prelude;
-    inherit (evalModule.cores)
-      decodeNta
-      ntaChannel
-      ;
+    inherit (evalModule.cores) decodeNta;
     key = scopeKey;
   };
   # The one resolution calculus. It takes gen-graph's published key former applied under THIS
