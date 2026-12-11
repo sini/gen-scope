@@ -84,6 +84,7 @@ in
     ancestors
     children
     childrenIds
+    containedAs
     descendants
     isAncestor
     isDescendant

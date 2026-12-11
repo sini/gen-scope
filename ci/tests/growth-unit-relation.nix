@@ -54,7 +54,8 @@ let
     } "lazy")
     (genScope.mkKind {
       below = [ "plain" ];
-      spawns.plain = copy;
+      spawns.plain.produced = "plain";
+      spawns.plain.builder = copy;
     } "sp")
   ];
   res = name: compute: {
@@ -284,7 +285,8 @@ in
               (genScope.mkKind { } "plain")
               (genScope.mkKind {
                 below = [ "plain" ];
-                spawns.plain = _: id: { "${id}-c".decls.defs = [ 1 ]; };
+                spawns.plain.produced = "plain";
+                spawns.plain.builder = _: id: { "${id}-c".decls.defs = [ 1 ]; };
               } "spn")
             ];
             kindById.sn = "spn";

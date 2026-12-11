@@ -115,6 +115,7 @@ let
       kindById ? { },
       kinds ? null,
       strict ? true,
+      containedAs ? { },
     }:
     let
       # A node id is a string that MAY carry store-path context, and an attribute name cannot: Nix
@@ -287,7 +288,37 @@ let
               __edges = prelude.mapAttrs (_label: idx: idx.${k} or [ ]) edgeIndex;
             };
           };
+
     in
+    # ── THE ROOT LABEL ── `containedAs` maps a root's id to the label of the registry containing it,
+    # the label of the root's incoming containment edge, as a spawn entry's key is its children's and
+    # an NTA's name its children's. The roots it names carry it under the internal field `_containedAs`, as a spawned child carries its entry's, read
+    # only by the query `containedAs`, which answers null beside them; a caller declaring none builds
+    # every record as before, and the scope never carries the map.
+    assert
+      { } == containedAs
+      || (
+        if !builtins.isAttrs containedAs then
+          throw "gen-scope.mkRoots: `containedAs` must be an attribute set mapping a root's id to its label, not a ${builtins.typeOf containedAs}."
+        else
+          let
+            names = builtins.attrNames containedAs;
+            vertices = builtins.listToAttrs (
+              map (id: {
+                name = toKey id;
+                value = null;
+              }) nodeOrder
+            );
+            malformed = prelude.filter (k: !builtins.isString containedAs.${k}) names;
+            unknown = prelude.filter (k: !(vertices ? ${k})) names;
+          in
+          if malformed != [ ] then
+            throw "gen-scope.mkRoots: `containedAs` gives ${builtins.toJSON malformed} a label that is not a string. A root's label is the name of the registry containing it."
+          else if unknown != [ ] then
+            throw "gen-scope.mkRoots: `containedAs` labels ${builtins.toJSON unknown}, which name no vertex of this scope. A label is answered for the root it names, so it labels a vertex the contributions, `decls` or `kindById` declare."
+          else
+            true
+      );
     builtins.seq parentIndex {
       inherit nodeOrder;
       # The registry travels WITH the node set, because the evaluator needs the same vocabulary
@@ -303,7 +334,8 @@ let
           in
           {
             name = k;
-            value = nodeOf id k;
+            value =
+              if containedAs ? ${k} then nodeOf id k // { _containedAs = containedAs.${k}; } else nodeOf id k;
           }
         ) nodeOrder
       );

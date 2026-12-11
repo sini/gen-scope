@@ -95,6 +95,7 @@ in
 
   options = {
     mkRoots.optional = [
+      "containedAs"
       "decls"
       "edgeGraphs"
       "importGraph"

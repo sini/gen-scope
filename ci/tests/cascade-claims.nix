@@ -1973,7 +1973,7 @@ in
     # algebraic-graph constructors publish as the one name `graph`.
     test-the-comparand-is-the-library-without-this-module = {
       expr = builtins.length incumbentNames;
-      expected = 73;
+      expected = 74;
     };
     # Four doors. The doors are the registration and run entries and nothing else — the consumer
     # accessors that used to sit beside them reconstructed a list the run already computed, and the
