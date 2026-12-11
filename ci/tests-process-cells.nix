@@ -663,9 +663,11 @@ let
     ev.get "h" "sum";
 
   # U2.0-g — a same-kind `nta` chain of depth `n`, one empty-seed child per node, bounded by a
-  # `depth` read through `getHostAt`. `what` picks the read: every id (`allNodeIds`), or the
-  # deepest node's `depth` by its identifier. The verdict is the evaluator's own function-call
-  # count at two depths, read by the runner: a host resolved twice per level costs 2^depth.
+  # `depth` read through `getHostAt`. `what` picks the read: every id (`allNodeIds`), the
+  # deepest node's `depth` by its identifier, or (`record`) the same `depth` reached through each
+  # host's own record with `getNta`, which never names an identifier. The verdict is the
+  # evaluator's own function-call count at two depths, read by the runner: a host resolved twice
+  # per level costs 2^depth; for `record`, the symbol table's bytes at two depths.
   chain =
     what: n:
     let
@@ -676,6 +678,8 @@ let
             imports = _: _: [ ];
             depth = self: id: if id == "r" then 0 else self.getHostAt "pos";
             pos = self: id: { sub.g.k = self.get id "depth" + 1; };
+            deep =
+              self: id: if self.get id "depth" < n then self.getNta "sub" "g" "k" "deep" else self.get id "depth";
           }
           (mkRoots {
             parentGraph = ag.node "r";
@@ -698,7 +702,12 @@ let
         }
       ) "r" (builtins.genList (x: x) n);
     in
-    if what == "ids" then builtins.length ev.allNodeIds else ev.get deepest "depth";
+    if what == "ids" then
+      builtins.length ev.allNodeIds
+    else if what == "record" then
+      ev.get "r" "deep"
+    else
+      ev.get deepest "depth";
 
   # The two `==`-collapsing folds' cost, beside the constructions their specs
   # reject, built here (never in lib/) as the runner's live controls. Each value is `deepSeq`'d,
@@ -923,6 +932,10 @@ else if arm == "chain-byid-6" then
   chain "byid" 6
 else if arm == "chain-byid-12" then
   chain "byid" 12
+else if arm == "chain-record-6" then
+  chain "record" 6
+else if arm == "chain-record-12" then
+  chain "record" 12
 else if arm == "child-cost-100" then
   childCost 100
 else if arm == "child-cost-400" then

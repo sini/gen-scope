@@ -1137,7 +1137,14 @@ let
       # that resolves by identifier pays a resolution per call, and two per level compound into
       # 2^depth down a nested chain.
       hostNode = ev.node id;
-      host = kindOfNode kinds nodes id hostNode;
+      # With no registered id in the minted image, `nodes ? id` is false for a minted id: answer
+      # kindOfNode's unregistered arm without the membership test, which interns `id` as a symbol,
+      # and a nested host's id grows with its depth.
+      host =
+        if registered == null && builtins.substring 0 4 id == ntaIdPrefix then
+          (if (hostNode.kind or null) == null then null else hostNode.${kindField})
+        else
+          kindOfNode kinds nodes id hostNode;
       hostKind = hostNode.kind or null;
       # The host attributes a seed may address, each demanded once per host: every element of every
       # child's seed reads one, and a demand per element re-ran `get`'s checks per child.

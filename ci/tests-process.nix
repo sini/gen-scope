@@ -301,6 +301,19 @@
             [ "$val" = "$v12" ] || die "chain-$w-12" "expected value $v12, got '$val'"
             [ $((2 * calls)) -lt $((5 * c6)) ] || die "chain-$w-12" "function calls grew from $c6 at depth 6 to $calls at depth 12, not under 2.5x: enumeration is superlinear in depth"
           done
+          # The same chain read through each host's own record, which never names an identifier:
+          # the symbol table's bytes are EQUAL at depth 6 and 12. A minted identifier contains its
+          # host's, so interning one per nested host grows the table quadratically in depth; the
+          # membership test in kindOfNode did, reading 10274 then 11207 bytes on upstream Nix at 3d7e966.
+          statsRun chain-record-6
+          [ "$val" = "6" ] || die chain-record-6 "expected value 6, got '$val'"
+          nestedStat symbols bytes
+          s6=$stat
+          statsRun chain-record-12
+          [ "$val" = "12" ] || die chain-record-12 "expected value 12, got '$val'"
+          nestedStat symbols bytes
+          echo "chain-record: symbol bytes $s6 at depth 6, $stat at depth 12"
+          [ "$stat" = "$s6" ] || die chain-record-12 "symbol bytes grew from $s6 at depth 6 to $stat at depth 12: a nested host's identifier is interned"
 
           # U2.0-h — the `nta` channel's cost per child: the evaluator's thunks
           # at 400 children less those at 100, over 300, is at most 36 — measured 36 on upstream Nix,
@@ -382,8 +395,8 @@
           growsUnder list 5 || die set-one-fold "list.elements grow faster than linear in the twins: $c_list_100 / $c_list_400 / $c_list_1600"
 
           # 0/0 is a false pass: the runner must have executed every cell above.
-          [ "$ran" = "62" ] || die runner "expected 62 evaluations, ran $ran"
-          echo "tests-process: 62 cells, every exit read unpiped, every death on its named channel; nta-cyc channel: $(cat "$TMPDIR/channel-nta-cyc")" > $out
+          [ "$ran" = "64" ] || die runner "expected 64 evaluations, ran $ran"
+          echo "tests-process: 64 cells, every exit read unpiped, every death on its named channel; nta-cyc channel: $(cat "$TMPDIR/channel-nta-cyc")" > $out
         ''
         + ''
           cat "$out"
