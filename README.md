@@ -992,9 +992,9 @@ A claim the run did not settle is RETURNED, never thrown. Over a registry this l
 
 ### The trace
 
-Each resource key maps to the claims that produced it, each wiring entry to the claim that emitted it, and each claim to its parent chain, in global schedule order. This is why/derivation provenance in the sense of Cheney, Chiticariu & Tan (2009) — a name taken from the literature, not a checked citation: this project holds neither that survey nor the semiring paper named below.
+Each resource key maps to the claims that produced it, each wiring entry to the claim that emitted it, and each claim to its parent chain, in global schedule order. This is why/derivation provenance in the sense of Cheney, Chiticariu & Tan (2009).
 
-★ **The Green–Karvounarakis–Tannen provenance SEMIRING — annotations carrying a `(+, ×)` algebra that composes under the query operators — is deliberately NOT realized here and is not planned.** These traces are records about a run, not algebraic values, and nothing in this library computes with them. The rider is part of the citation and travels with it, because a provenance citation arriving on its own reads as a claim that the receiving library implements the semiring algebra, which it does not and will not.
+★ **The trace realizes no Green–Karvounarakis–Tannen provenance SEMIRING** — annotations carrying a `(+, ×)` algebra that composes under the query operators. These traces are records about a run, not algebraic values, and nothing computes with them. The library's one semiring is `whyModel`'s Irr(K_Why) (`lib/least-model.nix`), which never reads the trace. The rider is part of the citation and travels with it, because a provenance citation arriving on its own reads as a claim that the trace carries the semiring algebra; `whyModel` is the one place it is computed.
 
 ### What the registry does not establish
 
