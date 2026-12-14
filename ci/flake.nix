@@ -42,6 +42,7 @@
       inherit inputs;
       name = "gen-scope";
       testModules = ./tests;
+      readRoots = [ ./tests-error ];
       # `genGraph` and `genPreludeLib` are here for the armed negative controls: a refusal cell is
       # only meaningful beside a construction built the wrong way, and building one means calling
       # the same graph surface the library calls and instantiating the library against a
