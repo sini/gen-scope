@@ -1355,6 +1355,49 @@ in
         msg = exactly "gen-scope.folds.typed: key 'k': the checker's `verify` returned a int rather than null or a string, for the fragment from s0";
       };
     };
+    # A reason envelope (`{ message; … }`, a gen-types primitive's) refuses with its message, as a string reason does
+    test-typed-reads-a-reason-envelope-by-its-message = {
+      expr = folds.typed {
+        verify =
+          v:
+          if v == 1 then
+            null
+          else
+            {
+              message = "expected one";
+              __toString = r: r.message;
+            };
+      } folds.list "k" (sited [ 2 ]);
+      expectedError = {
+        type = "ThrownError";
+        msg = exactly "gen-scope.folds.typed: key 'k': fragment from s0: expected one";
+      };
+    };
+    # the same refusal through a string reason: the two forms read alike
+    test-typed-reads-a-string-reason-as-before = {
+      expr = folds.typed { verify = v: if v == 1 then null else "expected one"; } folds.list "k" (sited [
+        2
+      ]);
+      expectedError = {
+        type = "ThrownError";
+        msg = exactly "gen-scope.folds.typed: key 'k': fragment from s0: expected one";
+      };
+    };
+    # a set that is no envelope (no `message`, or one that is not a string) stays the malformed answer
+    test-typed-refuses-a-set-without-a-message = {
+      expr = folds.typed { verify = _: { reason = "x"; }; } folds.list "k" (sited [ 1 ]);
+      expectedError = {
+        type = "ThrownError";
+        msg = exactly "gen-scope.folds.typed: key 'k': the checker's `verify` returned a set rather than null or a string, for the fragment from s0";
+      };
+    };
+    test-typed-refuses-an-envelope-whose-message-is-not-a-string = {
+      expr = folds.typed { verify = _: { message = 7; }; } folds.list "k" (sited [ 1 ]);
+      expectedError = {
+        type = "ThrownError";
+        msg = exactly "gen-scope.folds.typed: key 'k': the checker's `verify` returned a set rather than null or a string, for the fragment from s0";
+      };
+    };
     # At the cascade the site is the claim's identity, rendered as the cascade renders it.
     test-typed-at-the-cascade-names-the-claim = {
       expr =

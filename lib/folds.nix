@@ -692,8 +692,9 @@ let
 
   # ── `typed`: A CHECKER OVER EVERY FRAGMENT, BEFORE THE FOLD, NAMING THE CONTRIBUTOR ──
   # `typed checker fold` is a fold of this vocabulary. `checker` is anything carrying
-  # `verify : value -> null | string` (gen-types' checker contract, read by shape: gen-scope takes no
-  # gen-types input). Each fragment's value is verified in pinned order; the first that fails is
+  # `verify : value -> null | reason` (gen-types' checker contract, read by shape: gen-scope takes no
+  # gen-types input), where a reason is a string, or the envelope `{ message; … }` whose `message` is a
+  # string (a gen-types primitive's, whose text is built where it is read). Each fragment's value is verified in pinned order; the first that fails is
   # refused as `key '<key>': fragment from <site>: <reason>`, and `fold` is handed the same edges
   # only when every fragment passed, so its own refusals name sites too.
   checkerDefect =
@@ -732,6 +733,11 @@ let
                 {
                   inherit (e) site;
                   reason = r;
+                }
+              else if isAttrs r && r ? message && isString r.message then
+                {
+                  inherit (e) site;
+                  reason = r.message;
                 }
               else
                 throw "gen-scope.folds.typed: key '${key}': the checker's `verify` returned a ${typeOf r} rather than null or a string, for the fragment from ${e.site}"
