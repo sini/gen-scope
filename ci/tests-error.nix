@@ -33,12 +33,17 @@
 # hand: a hand-written pattern is one forgotten backslash away from a metacharacter matching
 # something it was meant to spell.
 #
-# ★ ONE CELL IS DELIBERATELY OUTSIDE THAT RULE, and it is the arity cell at the end. Its message is
-# the EVALUATOR'S, not this library's: it renders the offending value, including a thunk placeholder
-# and an attribute set whose printed form is the evaluator's business and not a contract anyone
-# here owns. Anchoring it would pin this suite to the internals of a renderer no clause in this
-# repository governs, so it matches on the invariant part — the error's own sentence — and says so.
-# The rule above is about messages we author; this cell asserts one we merely receive.
+# ★ EVALUATOR-OWNED MESSAGES ARE OUTSIDE THAT RULE — notably the arity bound cell
+# (`test-a-wrong-arity-resolver-is-not-refused-and-this-is-the-bound` in `cascade-refusals`,
+# `./tests-error/cascade.nix`). Its message is the EVALUATOR'S, not this library's: it renders the
+# offending value, including a thunk placeholder and an attribute set whose printed form is the
+# evaluator's business and not a contract anyone here owns. Anchoring it would pin this suite to the
+# internals of a renderer no clause in this repository governs, so it matches on the invariant part
+# — the error's own sentence — and says so. The rule above is about messages we author; such cells
+# assert ones we merely receive.
+#
+# This facade imports the per-concern error-plane modules under `./tests-error/` (shared helpers
+# live in `./tests-error/_helpers.nix`).
 {
   imports = [
     ./tests-error/cascade.nix

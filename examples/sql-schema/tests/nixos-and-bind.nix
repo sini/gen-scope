@@ -3,8 +3,8 @@
   sql,
   genSchema,
   genGraph,
-  schema ? sql.schema,
-  fleet ? sql.fleet,
+  schema,
+  fleet,
 }:
 {
   bind = {
