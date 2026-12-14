@@ -455,10 +455,8 @@ let
       # and two edges rather than one shared builder under the kind's name.
       #
       # One binding, decided only for a kind that declares a spawn, so a kind declaring none pays
-      # nothing for the entry checks. The retired kind-keyed form `<kind> = builder` is named apart
-      # from a merely malformed entry: it is the form every pre-label declaration wrote, and its fix
-      # is a rewrite, not a typo.
-      # A healthy declaration is read in one pass; the four lists below are built only to name a defect.
+      # nothing for the entry checks.
+      # A healthy declaration is read in one pass; the three lists below are built only to name a defect.
       defect =
         if
           !isAttrs spawns
@@ -483,7 +481,6 @@ let
         else
           let
             names = attrNames spawns;
-            misfiled = filter (l: callable spawns.${l}) names;
             # An entry is not `{ produced = <string>; builder; }`: read off its key set and `produced`,
             # never `builder`, so a refusal fires before any builder is forced.
             malformed = filter (
@@ -505,9 +502,7 @@ let
             undeclaredSpawn = unique (filter (k: !(elem k below)) (map (l: spawns.${l}.produced) names));
             unbuildableSpawn = filter (l: !(callable spawns.${l}.builder)) names;
           in
-          if misfiled != [ ] then
-            "declares spawn(s) ${toJSON misfiled} in the retired kind-keyed form `<kind> = builder`. A spawn entry is keyed by its LABEL, the name of the containment edge its children hang under, and names the kind it produces: write `<label> = { produced = \"<kind>\"; builder = self: id: …; }`."
-          else if malformed != [ ] then
+          if malformed != [ ] then
             "declares spawn entr(ies) ${toJSON malformed} that are not an attribute set of exactly `produced` (the produced kind's name, a string) and `builder`. A spawn entry is `<label> = { produced = \"<kind>\"; builder = self: id: …; }`."
           else if undeclaredSpawn != [ ] then
             "declares a spawn producing kind(s) ${toJSON undeclaredSpawn} that its `below` set ${toJSON below} does not carry. A spawn's produced kind must be BELOW its host's, which is what makes the expansion descend a rank that strictly decreases — declare the kind in `below`, or spawn a kind that is already there."

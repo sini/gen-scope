@@ -2214,8 +2214,9 @@ in
 
   # ── THE CONTAINMENT LABEL'S REFUSALS (den-hoag-f77c8 U1a) ──
   # A builder asserting its child's `containedAs`, an `mkRoots` label naming no vertex or not a
-  # string, and the spawn entry's two shape refusals: the retired kind-keyed form and an entry that
-  # is not `{ produced; builder; }`. The admitting half is `tests/contained-as.nix`.
+  # string, and the spawn entry's shape refusal: an entry that is not `{ produced; builder; }`, the
+  # retired kind-keyed form `<kind> = builder` among them. The admitting half is
+  # `tests/contained-as.nix`.
   config.flake.testsError.contained-as-refusals =
     let
       hostWith =
@@ -2307,7 +2308,7 @@ in
         expr = builtins.deepSeq (hostWith { needle = _: _: { }; }) null;
         expectedError = {
           type = "ThrownError";
-          msg = exactly ''gen-scope.mkKind: kind 'host' declares spawn(s) ["needle"] in the retired kind-keyed form `<kind> = builder`. A spawn entry is keyed by its LABEL, the name of the containment edge its children hang under, and names the kind it produces: write `<label> = { produced = "<kind>"; builder = self: id: …; }`.'';
+          msg = exactly ''gen-scope.mkKind: kind 'host' declares spawn entr(ies) ["needle"] that are not an attribute set of exactly `produced` (the produced kind's name, a string) and `builder`. A spawn entry is `<label> = { produced = "<kind>"; builder = self: id: …; }`.'';
         };
       };
       test-A6-an-entry-that-is-not-produced-and-builder-is-refused-by-name = {

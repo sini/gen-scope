@@ -228,7 +228,7 @@ So:
 - **The produced kind must be `below` the host's**, refused at `mkKind` where the declaration is built. A non-descending expansion is **inexpressible**, not detected: `mkKinds` mints each kind against the kinds declared before it, so every resolved `below` edge strictly decreases `depth`, and nothing at evaluation time compares two ranks.
 - **The substrate stamps `kind`** from the entry's `produced`, `parent` from the host, and `id` from the key the builder returned the child under, and stamps the produced kind's **record** beside them: the record the host's kind resolved under that kind's name when it was minted. The evaluator follows that record, never a lookup of `kind` in the registry, so no registry value — a `//` merge of two registries included — can re-route a spawn chain. The entry's label rides the same stamp under an internal field, read only by the query `containedAs`.
   A builder returning a record that carries its own `kind` is refused by name — that field is the only way a firing-time kind choice could still be attempted. A `parent` other than the host, a label of its own (`containedAs`, or the internal `_containedAs`), or an `id` other than the child's key, is refused by name too: the key is the identity, and a second copy that disagrees names a node nothing registered.
-- **A host's entries compose in `below` order of their `produced`, then by label** (bytewise) within one kind, the only order an attribute set carries. The retired kind-keyed form `<kind> = builder` is refused by name, naming the entry form.
+- **A host's entries compose in `below` order of their `produced`, then by label** (bytewise) within one kind, the only order an attribute set carries.
 - **A node of no kind spawns nothing**, and that is the honest reading rather than a hole: an expansion descends a rank, and a node outside the kind vocabulary has none.
 - **A builder states its children's order by returning a list.** A builder (or a `children` body) returns either a list of `{ name; value; }` — `builtins.listToAttrs`' own input shape — whose order is the list's, or an attribute set keyed by child id, whose order is its names'. The key is the child's identity either way, so a list naming one child twice is refused by name, as is an entry that is not a `{ name; value; }` pair and a value that is neither shape. `get id "derived-children"` still answers the identity-keyed map; the order is read through `childrenIds`, `siblings`, `descendants`, `collectionAttr` and `allNodeIds`.
 
@@ -921,8 +921,7 @@ mkKind {
                      #   be in `below`; the substrate stamps `kind` from `produced` and the label
                      #   (read by `containedAs`), so a builder chooses neither, and a child's `id`
                      #   from the key it is returned under. Entries compose in `below` order of
-                     #   their `produced`, then by label (bytewise) within one kind; the retired
-                     #   kind-keyed form `<kind> = builder` is refused by name
+                     #   their `produced`, then by label (bytewise) within one kind
   nta ? { };         # name → builder: the recursive NTA channel, children of the host's own kind
   dedupKey ? null;   # groups claimants; required together with `foldFragments`
   foldFragments ? null;  # merges a group's resource fragments, handed as contributor edges
