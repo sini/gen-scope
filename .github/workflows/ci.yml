@@ -12,4 +12,4 @@ jobs:
   # gen-harness rev locked in ci/flake.lock, so one harness identity governs the run; `relock`
   # rewrites it when that lock moves.
   evaluators:
-    uses: sini/gen-harness/.github/workflows/evaluators.yml@9ef865d9caf6efc5cd09a1bd7992783e685e15d5
+    uses: sini/gen-harness/.github/workflows/evaluators.yml@57153bade3cc58e0660c4f3faf24063f1d477883
