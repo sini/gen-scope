@@ -251,7 +251,8 @@ let
       locked =
         locked:
         if builtins.attrNames locked == [ "lastModified" "narHash" "owner" "repo" "rev" "type" ] && locked.type == "github" then
-          builtins.fetchTarball { url = "https://github.com/''${locked.owner}/''${locked.repo}/archive/''${locked.rev}.tar.gz"; sha256 = locked.narHash; }
+          let tarball = builtins.fetchTarball { url = "https://github.com/''${locked.owner}/''${locked.repo}/archive/''${locked.rev}.tar.gz"; sha256 = locked.narHash; }; in
+          builtins.seq (builtins.path { name = "source"; sha256 = locked.narHash; path = tarball; }) tarball
         else
           throw "gen-scope: a locked node of type `''${toString (locked.type or null)}` with attributes ''${toString (builtins.attrNames locked)} has no fixed-output form here; refusing rather than falling back to fetchTree";
     };
@@ -666,7 +667,8 @@ in
   # ★★★ C1: `src` TAKES THE FIXED-OUTPUT RULE, AND `builtins.fetchTree` IS GONE FROM `default.nix`.
   # Upstream Nix's `fetchTree` of a locked `github` node looks its revision up in the git tarball
   # cache per process even when the store path is valid; `fetchTarball` keyed on the node's `narHash`
-  # does not. This cell is also the one that sees a URL-template typo: C4 cannot on a warm store,
+  # does not, once a read-write evaluation has made that path valid (the rule's `builtins.path`,
+  # den #808). This cell is also the one that sees a URL-template typo: C4 cannot on a warm store,
   # because the URL is read only on a miss.
   flake.tests.entry.test-the-fetch-rule-is-the-fixed-output-rule = {
     expr = countFetch (builtins.readFile ../../default.nix);
