@@ -68,7 +68,8 @@
   prelude,
   kindSetDefect,
   sameKindValue,
-  # Where `mkRoots`' record defines `kinds` (`unsafeGetAttrPos`), or null for no fast path.
+  # The definition site of a built record's `kinds` (`unsafeGetAttrPos` of the assembly point's
+  # `carryKinds` literal, which `mkRoots` builds the attribute with), or null for no fast path.
   admittedKindsPos ? null,
 }:
 {

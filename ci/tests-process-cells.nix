@@ -42,7 +42,7 @@ let
   inherit
     (import "${libSrc}/require-scope.nix" {
       inherit prelude kindSetDefect sameKindValue;
-      admittedKindsPos = builtins.unsafeGetAttrPos "kinds" (mkRoots { });
+      admittedKindsPos = builtins.unsafeGetAttrPos "kinds" (carryKinds null);
     })
     requireScope
     ;
@@ -62,11 +62,12 @@ let
   };
   inherit
     (import "${libSrc}/build-nodes.nix" {
-      inherit prelude kindSetDefect;
+      inherit prelude kindSetDefect carryKinds;
       key = graph.key "gen-scope";
     })
     mkRoots
     ;
+  carryKinds = kinds: { inherit kinds; };
   ag = import "${libSrc}/graph.nix";
   # The declaration constructor, inlined rather than imported: `resolve.nix` is not needed for
   # anything else here, and the record shape is the (K1)-capped one the evaluator checks.

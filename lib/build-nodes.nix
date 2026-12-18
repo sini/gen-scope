@@ -32,6 +32,9 @@
   prelude,
   kindSetDefect,
   key,
+  # Builds the record's `kinds` attribute: the assembly point passes the one literal whose definition
+  # site `requireScope` recognises as this constructor's (`require-scope.nix`).
+  carryKinds ? kinds: { inherit kinds; },
 }:
 let
   door = import ./door.nix { inherit prelude; };
@@ -319,27 +322,29 @@ let
           else
             true
       );
-    builtins.seq parentIndex {
-      inherit nodeOrder;
+    builtins.seq parentIndex (
+      {
+        inherit nodeOrder;
+        nodes = builtins.listToAttrs (
+          map (
+            id:
+            let
+              k = toKey id;
+            in
+            {
+              name = k;
+              value =
+                if containedAs ? ${k} then nodeOf id k // { _containedAs = containedAs.${k}; } else nodeOf id k;
+            }
+          ) nodeOrder
+        );
+      }
       # The registry travels WITH the node set, because the evaluator needs the same vocabulary
       # this constructor validated against and a second formal there would be a second declaration.
       # `null` is the no-kinds case and reads as one: an evaluator handed it runs no spawn channel,
       # which is exactly right for a scope whose nodes have no kinds to descend from.
-      inherit kinds;
-      nodes = builtins.listToAttrs (
-        map (
-          id:
-          let
-            k = toKey id;
-          in
-          {
-            name = k;
-            value =
-              if containedAs ? ${k} then nodeOf id k // { _containedAs = containedAs.${k}; } else nodeOf id k;
-          }
-        ) nodeOrder
-      );
-    };
+      // carryKinds kinds
+    );
 
   # ── MULTI-PARENT ATTACHMENT, THE OTHER HALF OF THE `P`-PARTIAL-FUNCTION REFUSAL ──
   # `parentIndex`'s own throw above recommends minting a distinct `@`-suffixed id per parent when one
