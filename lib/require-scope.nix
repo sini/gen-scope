@@ -79,23 +79,7 @@
   requireScope =
     entry: scope:
     let
-      must = "gen-scope.${entry}: `scope` must be the record returned by `mkRoots` ({ nodes, nodeOrder })";
-      pass = "A node map alone does not carry the declared order — pass the whole record.";
-      bad = detail: throw "${must}; ${detail}. ${pass}";
-
       kinds = scope.kinds or null;
-      kindsDefect =
-        if kinds == null then
-          null
-        # The right operand is read in place, not passed: an operand allocates no thunk per `eval`.
-        else if builtins.unsafeGetAttrPos "kinds" scope == import ./admitted-kinds-pos.nix then
-          null
-        else
-          kindSetDefect kinds;
-      kindsMust = "gen-scope.${entry}: `scope.kinds` must be a kind registry, whose `kinds` maps each name to the kind `mkKinds` minted under it";
-      kindsPass = "Mint the kinds with `mkKinds` over their declarations and pass the result.";
-      badKinds = detail: throw "${kindsMust}; ${detail}. ${kindsPass}";
-
       contradicting =
         if !(prelude.any (k: k.kindValue != null) (prelude.attrValues kinds.kinds)) then
           [ ]
@@ -116,18 +100,45 @@
             )
           ) (builtins.attrNames scope.nodes);
     in
-    if !(builtins.isAttrs scope) then
-      bad "received a ${builtins.typeOf scope}"
-    else if !(scope ? nodes) then
-      bad "received an attrset with no `nodes`"
-    else if !(builtins.isAttrs scope.nodes) then
-      bad "received an attrset whose `nodes` is a ${builtins.typeOf scope.nodes}, not an attrset"
-    else if !(scope ? nodeOrder) then
-      bad "received an attrset with no `nodeOrder`"
-    else if !(builtins.isList scope.nodeOrder) then
-      bad "received an attrset whose `nodeOrder` is a ${builtins.typeOf scope.nodeOrder}, not a list"
-    else if kindsDefect != null then
-      badKinds kindsDefect
+    # The record's shape is tested in place and its refusal texts are bound only on the refusing
+    # branch, so an admitted record allocates nothing for them.
+    if
+      !(
+        builtins.isAttrs scope
+        && scope ? nodes
+        && builtins.isAttrs scope.nodes
+        && scope ? nodeOrder
+        && builtins.isList scope.nodeOrder
+      )
+    then
+      let
+        must = "gen-scope.${entry}: `scope` must be the record returned by `mkRoots` ({ nodes, nodeOrder })";
+        pass = "A node map alone does not carry the declared order — pass the whole record.";
+        bad = detail: throw "${must}; ${detail}. ${pass}";
+      in
+      if !(builtins.isAttrs scope) then
+        bad "received a ${builtins.typeOf scope}"
+      else if !(scope ? nodes) then
+        bad "received an attrset with no `nodes`"
+      else if !(builtins.isAttrs scope.nodes) then
+        bad "received an attrset whose `nodes` is a ${builtins.typeOf scope.nodes}, not an attrset"
+      else if !(scope ? nodeOrder) then
+        bad "received an attrset with no `nodeOrder`"
+      else
+        bad "received an attrset whose `nodeOrder` is a ${builtins.typeOf scope.nodeOrder}, not a list"
+    # The registry is decided in the test itself, so an admitted record allocates nothing for the
+    # decision. The right operand of the position test is read in place, not passed: an operand
+    # allocates no thunk per `eval`. A refusal decides the registry again to word its defect.
+    else if
+      kinds != null
+      && builtins.unsafeGetAttrPos "kinds" scope != import ./admitted-kinds-pos.nix
+      && kindSetDefect kinds != null
+    then
+      let
+        kindsMust = "gen-scope.${entry}: `scope.kinds` must be a kind registry, whose `kinds` maps each name to the kind `mkKinds` minted under it";
+        kindsPass = "Mint the kinds with `mkKinds` over their declarations and pass the result.";
+      in
+      throw "${kindsMust}; ${kindSetDefect kinds}. ${kindsPass}"
     else if kinds == null || contradicting == [ ] then
       scope
     else

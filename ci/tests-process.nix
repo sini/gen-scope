@@ -317,17 +317,17 @@
           [ "$stat" = "$s6" ] || die chain-record-12 "symbol bytes grew from $s6 at depth 6 to $stat at depth 12: a nested host's identifier is interned"
 
           # The registry door per `eval` of one constant scope: the thunks of 400 evaluations
-          # less those of 100, over 300, is EXACTLY 95, measured on upstream Nix, Determinate and
-          # Lix alike, where re-admitting the registry on every `eval` read 166 (also what the shipped
-          # assembly reads with `lib/require-scope.nix`'s position test removed). A registry
-          # `mkRoots` admitted is decided once per registry value, never per evaluation; each value
-          # is the hand-derived n.
+          # less those of 100, over 300, is EXACTLY 70, where re-admitting the registry on every
+          # `eval` read 166 (also what the shipped assembly reads with `lib/require-scope.nix`'s
+          # position test removed) and binding the accessor's off-path helpers, the door's refusal
+          # texts and the quotient test once each per `eval` read 95. A registry `mkRoots` admitted
+          # is decided once per registry value, never per evaluation; each value is the hand-derived n.
           statOf registry-door-100 nrThunks
           [ "$val" = "100" ] || die registry-door-100 "expected value 100, got '$val'"
           d100=$stat
           statOf registry-door-400 nrThunks
           [ "$val" = "400" ] || die registry-door-400 "expected value 400, got '$val'"
-          [ $((stat - d100)) -eq $((95 * 300)) ] || die registry-door-400 "an eval of one constant scope costs $((stat - d100)) thunks over 300 evaluations, not exactly 95 per evaluation"
+          [ $((stat - d100)) -eq $((70 * 300)) ] || die registry-door-400 "an eval of one constant scope costs $((stat - d100)) thunks over 300 evaluations, not exactly 70 per evaluation"
 
           # U2.0-h — the `nta` channel's cost per child: the evaluator's thunks
           # at 400 children less those at 100, over 300, is at most 36 — measured 36 on upstream Nix,

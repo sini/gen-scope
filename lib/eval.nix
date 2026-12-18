@@ -1328,15 +1328,19 @@ let
     entry: checked: attributes:
     let
       kinds = checked.kinds or null;
-      # The `nta` channel runs only where some registered kind declares an NTA: a registry that
-      # declares none has no `nta` child to carry, and its attribute set stays what it was.
-      declaresNta = builtins.any (k: (k.nta or { }) != { }) (builtins.attrValues kinds.kinds);
       run =
         selected
         // {
           ${spawnChannel} = spawnFrom kinds checked.nodes;
         }
-        // (if declaresNta then { ${ntaChannel} = ntaFrom kinds checked.nodes run; } else { });
+        # The `nta` channel runs only where some registered kind declares an NTA: a registry that
+        # declares none has no `nta` child to carry, and its attribute set stays what it was.
+        // (
+          if builtins.any (k: (k.nta or { }) != { }) (builtins.attrValues kinds.kinds) then
+            { ${ntaChannel} = ntaFrom kinds checked.nodes run; }
+          else
+            { }
+        );
       selected =
         if attributes ? ${selectionChannel} then
           attributes
@@ -1475,16 +1479,18 @@ let
 
       # The two arms of the binding above, taken once each so the divergence the five collapsed
       # copies carried has exactly two names instead of five inline spellings.
-      onDemand = ntaOnDemandOf (checked.kinds or null) checked.nodes;
-      childRecordsStrict = childRecordsOf {
+      # The child-record readers are read only by a walk or a non-root resolution, so the three are bound
+      # under one name: an evaluation that reaches neither allocates one thunk for them, not three.
+      childRecords.onDemand = ntaOnDemandOf (checked.kinds or null) checked.nodes;
+      childRecords.strict = childRecordsOf {
         attributes = runAttributes;
         requireChildrenAttribute = true;
-        inherit onDemand;
+        inherit (childRecords) onDemand;
       };
-      childRecordsLenient = childRecordsOf {
+      childRecords.lenient = childRecordsOf {
         attributes = runAttributes;
         requireChildrenAttribute = false;
-        inherit onDemand;
+        inherit (childRecords) onDemand;
       };
     in
     let
@@ -1539,18 +1545,24 @@ let
             # nothing for it to intersect with. The attribute set is one set for every node, so the
             # names do not vary by node; membership does. The per-node signature is the interface's,
             # because a substrate whose attribute set varies by node must still answer per node.
-            resolutionalNamesAll = structural.resolutionalNames (builtins.attrNames runAttributes);
+            # HELPERS NO ROOT DEMAND REACHES (the reuse vocabulary, the warm read, the `nta` reader, the
+            # circular rounds, non-root resolution, the child wrapper, the walk) are members of ONE
+            # binding, `deferred`: an evaluation that reaches none of them allocates one thunk for them
+            # rather than one each, and one that reaches any allocates them once, as before.
+            deferred.resolutionalNamesAll = structural.resolutionalNames (builtins.attrNames runAttributes);
             # A node outside the enumerated set (an on-demand `nta` child) is in no relation this
             # evaluation publishes, so a decision has no facts about it and nothing of it is reusable.
             resolutionalAt =
-              nodeId: if self.allNodes ? ${identifier "resolutional" nodeId} then resolutionalNamesAll else [ ];
+              nodeId:
+              if self.allNodes ? ${identifier "resolutional" nodeId} then deferred.resolutionalNamesAll else [ ];
 
             # served nodeId = reusable nodeId ∩ resolutional nodeId. A total function, not a check
             # that can fail.
             servedAt =
-              nodeId: builtins.filter (a: builtins.elem a resolutionalNamesAll) (decision.reusable nodeId);
+              nodeId:
+              builtins.filter (a: builtins.elem a deferred.resolutionalNamesAll) (decision.reusable nodeId);
 
-            servePrior =
+            deferred.servePrior =
               nodeId: attrName:
               if prior == null then
                 throw "gen-scope: the decision reuses '${attrName}' on '${nodeId}' but no prior evaluation was supplied"
@@ -1638,8 +1650,8 @@ let
                                 getHostAt =
                                   a:
                                   hostVals.${a}.${name}.${group}.${key}
-                                    or (hostAtMiss runAttributes isQuotientAttr nodeId name group key a);
-                                getNta = getNtaAt (
+                                    or (hostAtMiss runAttributes (a: quotientAttrs.${a} or false) nodeId name group key a);
+                                getNta = deferred.getNtaAt (
                                   if !(quotientAttrs.${ntaChannel} or true) then
                                     wrapped._eval.${ntaChannel}
                                   else
@@ -1673,8 +1685,8 @@ let
                               getHostAt =
                                 a:
                                 hostVals.${a}.${name}.${group}.${key}
-                                  or (hostAtMiss runAttributes isQuotientAttr nodeId name group key a);
-                              getNta = getNtaAt (
+                                  or (hostAtMiss runAttributes (a: quotientAttrs.${a} or false) nodeId name group key a);
+                              getNta = deferred.getNtaAt (
                                 if !(quotientAttrs.${ntaChannel} or true) then
                                   wrapped._eval.${ntaChannel}
                                 else
@@ -1702,14 +1714,17 @@ let
                 else if attrClass.${attrName} != 3 then
                   (
                     if structural.childDepth attrName == 1 then
-                      if raw.nodeOrder == [ ] then raw else raw // { nodes = builtins.mapAttrs (_: wrapChild) raw.nodes; }
+                      if raw.nodeOrder == [ ] then
+                        raw
+                      else
+                        raw // { nodes = builtins.mapAttrs (_: deferred.wrapChild) raw.nodes; }
                     else
-                      mapAtDepth (structural.childDepth attrName) wrapChild raw
+                      mapAtDepth (structural.childDepth attrName) deferred.wrapChild raw
                   )
                 else
                   raw
               else if !round.open && decision.isClean nodeId && builtins.elem attrName (servedAt nodeId) then
-                servePrior nodeId attrName
+                deferred.servePrior nodeId attrName
               else
                 applyAttr acc nodeId attrName fn;
 
@@ -1742,7 +1757,7 @@ let
             # host). Only once that resolves does an unknown or quotient attribute refuse — as
             # `getNta`'s own door-named text (R6), not by `get`'s reused message, since the
             # caller invoked `getNta` and never minted or saw the child's identifier.
-            getNtaAt =
+            deferred.getNtaAt =
               # The host's product, as built (`ntaTarget`), read once per reader rather than once per child read.
               product: host: name: group: key: attrName:
               if !round.open && !(quotientAttrs.${attrName} or true) then
@@ -1760,7 +1775,7 @@ let
                   builtins.seq child (
                     throw "gen-scope.nta: `getNta`: unknown attribute '${attrName}' on NTA '${name}' group '${group}' key '${key}' of host '${host}' (in self.get)"
                   )
-                else if isQuotientAttr attrName then
+                else if quotientAttrs.${attrName} or false then
                   builtins.seq child (
                     throw "gen-scope.nta: `getNta`: '${attrName}' on NTA '${name}' group '${group}' key '${key}' of host '${host}' demands a raw value of a quotient-converged instance — its carrier declares `quotient = true`, so what converged is a class representative under the declared order and not a fixed point of the step; `getNta` reads raw values only (in self.get)"
                   )
@@ -1777,7 +1792,7 @@ let
             applyAttr =
               acc: nodeId: attrName: fn:
               if isCircularDecl fn then
-                circularDemand nodeId attrName (fn // { step = bindStepReader declaredRelation fn.step; })
+                deferred.circularDemand nodeId attrName (fn // { step = bindStepReader declaredRelation fn.step; })
               else if builtins.isAttrs fn then
                 throw "gen-scope: attribute '${attrName}' on '${nodeId}' is declared as a record that is not a circular declaration — an attribute is a function `self: id: value`, or the record `circular { carrier = { bottom; leq; height; quotient; }; } step` returns; anything else is refused by name rather than reaching Nix as an anonymous call error"
               else if acc != null && declaredRelation == null then
@@ -1789,9 +1804,13 @@ let
                     bindReader declaredRelation acc nodeId
                   else if declaredRelation != null && rootEval.reader ? ${nodeId} then
                     rootEval.reader.${nodeId}
+                  # Unarmed, `bindReader` answers its accessor unchanged, so the reader is built in place
+                  # rather than handed to it.
+                  else if runAttributes ? ${ntaChannel} && declaredRelation == null then
+                    self // { getNta = deferred.getNtaAt (self._childSet nodeId ntaChannel) nodeId; }
                   else if runAttributes ? ${ntaChannel} then
                     bindReader declaredRelation (
-                      self // { getNta = getNtaAt (self._childSet nodeId ntaChannel) nodeId; }
+                      self // { getNta = deferred.getNtaAt (self._childSet nodeId ntaChannel) nodeId; }
                     ) nodeId
                   else
                     bindReader declaredRelation self nodeId
@@ -1809,12 +1828,12 @@ let
             # between the two occurrences are that cycle exactly, and admission is asked of it —
             # a quotient declaration on the segment refuses BY NAME; otherwise the re-entry is served
             # the in-progress iterate.
-            instanceKey = nodeId: attrName: "${identifier "instanceKey" nodeId}.${attrName}";
+            deferred.instanceKey = nodeId: attrName: "${identifier "instanceKey" nodeId}.${attrName}";
 
-            circularDemand =
+            deferred.circularDemand =
               nodeId: attrName: decl:
               let
-                key = instanceKey nodeId attrName;
+                key = deferred.instanceKey nodeId attrName;
                 declExtras = builtins.filter (
                   n:
                   !(builtins.elem n [
@@ -1831,7 +1850,7 @@ let
               else if defect != null then
                 throw "gen-scope: circular attribute on '${nodeId}' ${defect}"
               else if onPath then
-                closeCycle decl key
+                deferred.closeCycle decl key
               else if round.open && !decl.carrier.quotient then
                 # CASE 2, member: one step against the previous level, served from the round's shared
                 # snapshot. A member is never pushed on the path — its reads are level-map lookups,
@@ -1839,9 +1858,9 @@ let
                 round.members.${key}
                   or (throw "gen-scope: circular instance '${key}' is demanded inside an open round whose universe does not carry it — its node is outside the evaluated node set the round was derived from")
               else if decl.carrier.quotient then
-                nestedAscent nodeId decl key
+                deferred.nestedAscent nodeId decl key
               else
-                openRound nodeId decl key;
+                deferred.openRound nodeId decl key;
 
             # CASE 3 — the cycle-closure check, over the walked path's segment. Complete for the
             # property despite quantifying only over the path, because of the strategy split: every
@@ -1849,7 +1868,7 @@ let
             # declaration selects the nested ascent), so at any closure every quotient participating
             # in the cycle is on the segment. A demand that closes no cycle is checked against
             # nothing.
-            closeCycle =
+            deferred.closeCycle =
               decl: key:
               let
                 tailFrom =
@@ -1877,7 +1896,7 @@ let
             # level an open round returns the ascent is PROVISIONAL (the arming rule): a refusal
             # raised inside it does not fire, and the ascent returns its LAST iterate — the value
             # before the offending step, the only one the chain invariant still covers.
-            nestedAscent =
+            deferred.nestedAscent =
               nodeId: decl: key:
               let
                 inherit (decl.carrier) leq height;
@@ -1935,7 +1954,7 @@ let
             # bound is Σ hᵢ + 1 — the height of the product order, a REFUSAL THRESHOLD and never a
             # stopping rule. universe ⊇ M at every level, so the budget is sound without knowing the
             # membership: a larger budget delays a refusal and can never cause one.
-            openRound =
+            deferred.openRound =
               nodeId: decl: key:
               let
                 eligibleNames = builtins.filter (an: memberEligible runAttributes.${an}) (
@@ -1944,7 +1963,7 @@ let
                 universe = prelude.concatMap (
                   nid:
                   map (an: {
-                    key = instanceKey nid an;
+                    key = deferred.instanceKey nid an;
                     inherit nid an;
                     inherit (runAttributes.${an}) carrier;
                     # The universe's entries are the OTHER demand path a body reaches the substrate
@@ -1958,9 +1977,9 @@ let
               if !(builtins.any (i: i.key == key) universe) then
                 throw "gen-scope: circular instance '${key}' is not in the round's universe — its node is outside the evaluated node set the universe is derived from"
               else if builtins.length universe == 1 then
-                degenerateAscent nodeId decl key
+                deferred.degenerateAscent nodeId decl key
               else
-                runSharedRound {
+                deferred.runSharedRound {
                   inherit universe;
                   targetKey = key;
                 };
@@ -1969,7 +1988,7 @@ let
             # of the composed rule, and the landed single-attribute behaviour must not move — the
             # own-value exit, the `!ascends` refusal at the first offending step and the derived
             # `h + 1` bound, each with its landed text byte-identical.
-            degenerateAscent =
+            deferred.degenerateAscent =
               nodeId: decl: key:
               let
                 inherit (decl.carrier) leq height;
@@ -2081,7 +2100,7 @@ let
             # nothing undemanded is ever forced. A cone stationary across two consecutive levels IS a
             # fixed point of the round's deterministic step on everything the answer is computed
             # from — no counting precondition — and any member still moving refuses BY NAME.
-            runSharedRound =
+            deferred.runSharedRound =
               { universe, targetKey }:
               let
                 index = builtins.listToAttrs (
@@ -2395,7 +2414,7 @@ let
                 builtins.seq (settleWalk [ targetKey ] targetKey) (builtins.elemAt levelsRaw bound).${targetKey}
               );
 
-            wrapChild =
+            deferred.wrapChild =
               childNode:
               childNode
               // {
@@ -2429,7 +2448,9 @@ let
                   reader = builtins.mapAttrs (
                     id: _:
                     if runAttributes ? ${ntaChannel} then
-                      bindReader declaredRelation (self // { getNta = getNtaAt (self._childSet id ntaChannel) id; }) id
+                      bindReader declaredRelation (
+                        self // { getNta = deferred.getNtaAt (self._childSet id ntaChannel) id; }
+                      ) id
                     else
                       bindReader declaredRelation self id
                   ) roots;
@@ -2437,7 +2458,7 @@ let
 
             # ── THE PARENT CHAIN, GROUNDED BEFORE IT IS DESCENDED ──
             # `parseParent` names an id; nothing obliges that id to resolve. Handed straight to
-            # `childRecordsStrict`, an unresolvable one falls through to `genericResolve`, whose
+            # `childRecords.strict`, an unresolvable one falls through to `genericResolve`, whose
             # walk re-enters `resolveNode` through the very child being looked up and diverges
             # into `stack overflow; max-call-depth exceeded` — an abort `tryEval` cannot catch,
             # naming neither the node nor the parent. The SIBLING failure on the same user error —
@@ -2446,7 +2467,7 @@ let
             # This grounds the chain first: walk `parseParent` up to a root, and refuse by name
             # when it runs out or turns back on itself. Cost is O(depth) over ids, forcing no
             # record, against the child-record read it guards.
-            parentGrounds =
+            deferred.parentGrounds =
               seen: pid:
               if roots ? ${pid} then
                 true
@@ -2456,11 +2477,11 @@ let
                 let
                   up = parseParent pid;
                 in
-                if up == null then false else parentGrounds ([ pid ] ++ seen) up;
+                if up == null then false else deferred.parentGrounds ([ pid ] ++ seen) up;
 
             # Resolve a node by ID.
             # Roots: direct lookup. Non-roots: via parseParent or generic walk.
-            resolveNode =
+            deferred.resolveNode =
               id:
               let
                 nta = ntaTarget (checked.kinds or null) checked.nodes runAttributes self id;
@@ -2474,29 +2495,29 @@ let
                   parentId = parseParent id;
                 in
                 if parentId == null then
-                  genericResolve id
-                else if !(parentGrounds [ id ] parentId) then
+                  deferred.genericResolve id
+                else if !(deferred.parentGrounds [ id ] parentId) then
                   throw "gen-scope: node '${id}' not reachable (parent: ${parentId}) — '${parentId}' does not resolve either: its `parseParent` chain reaches no root. A parent naming a node the scope cannot ground is the same user error as a parent that does not carry the child, and it is refused the same way."
                 else
                   let
-                    all = (childRecordsStrict self parentId).nodes;
+                    all = (childRecords.strict self parentId).nodes;
                   in
                   if all ? ${id} then
                     all.${id}
                   else
                     throw "gen-scope: node '${id}' not reachable (parent: ${parentId})"
               else
-                genericResolve id;
+                deferred.genericResolve id;
 
             # Fallback resolution: walk from all roots through children.
             # O(n) worst case — use parseParent for production scale.
-            genericResolve =
+            deferred.genericResolve =
               id:
               let
                 walkChildren =
                   parentId:
                   let
-                    all = (childRecordsStrict self parentId).nodes;
+                    all = (childRecords.strict self parentId).nodes;
                   in
                   if all ? ${id} then
                     all.${id}
@@ -2513,17 +2534,18 @@ let
             # The materialization walk itself, before it is collapsed into an attrset. Both
             # `allNodes` and `allNodeIds` are projections of this ONE list, so a consumer that
             # wants the node set AND its order pays for a single walk.
-            walkEntries = prelude.concatMap self._walkFrom checked.nodeOrder;
+            deferred.walkEntries = prelude.concatMap self._walkFrom checked.nodeOrder;
 
-            # `effectiveAttributes` yields one node-independent attribute set, so this test is total
-            # over every attribute an accessor can name.
-            # `isQuotientDecl` at a declared name, read from `quotientAttrs`: a function and a
-            # malformed carrier are `false` there, and an undeclared name defaults to `false`.
-            isQuotientAttr = attrName: quotientAttrs.${attrName} or false;
+            # THE QUOTIENT TEST is `quotientAttrs.${a} or false`, read in place at each site rather than
+            # bound, so an evaluation allocates nothing for it. `effectiveAttributes` yields one
+            # node-independent attribute set, so the test is total over every attribute an accessor
+            # can name: `isQuotientDecl` at a declared name (a function and a malformed carrier are
+            # `false` there), and `false` at an undeclared one.
 
             # `walkEntries` carry each id as it was written, so `allNodeIds` answers it with its context;
             # the node MAP they become is keyed by the id's text.
-            byKey = es: prelude.listToAttrs (map (e: e // { name = identifier "allNodes" e.name; }) es);
+            deferred.byKey =
+              es: prelude.listToAttrs (map (e: e // { name = identifier "allNodes" e.name; }) es);
 
             # The demand both accessors delegate to, kept off the record: a third published demand
             # form would stand outside the two-form contract. `who` names the entry the caller used.
@@ -2533,35 +2555,36 @@ let
               let
                 id = identifier who callerId;
               in
-              builtins.seq id (
-                builtins.addErrorContext "evaluating '${attrName}' on '${id}'" (
-                  if !(runAttributes ? ${attrName}) then
-                    throw (unknownAttribute id attrName)
-                  else if (if declaredRelation == null then rootEval else rootEval.own) ? ${id} then
-                    (if declaredRelation == null then rootEval else rootEval.own).${id}.${attrName}
+              # The identifier is decided by the assertion's test, outside the frame; `assert` evaluates
+              # its body in place, where `seq` would allocate it.
+              assert builtins.isString id;
+              (builtins.addErrorContext "evaluating '${attrName}' on '${id}'" (
+                if !(runAttributes ? ${attrName}) then
+                  throw (unknownAttribute id attrName)
+                else if (if declaredRelation == null then rootEval else rootEval.own) ? ${id} then
+                  (if declaredRelation == null then rootEval else rootEval.own).${id}.${attrName}
+                else
+                  let
+                    n = self.node id;
+                  in
+                  # While a round is open the co-located cache is not consulted — its fields refuse
+                  # by construction (the lifetime rule at `wrapChild`) — and the demand routes
+                  # through the guarded per-attribute evaluator instead.
+                  if !round.open && n ? _eval then
+                    n._eval.${attrName}
                   else
-                    let
-                      n = self.node id;
-                    in
-                    # While a round is open the co-located cache is not consulted — its fields refuse
-                    # by construction (the lifetime rule at `wrapChild`) — and the demand routes
-                    # through the guarded per-attribute evaluator instead.
-                    if !round.open && n ? _eval then
-                      n._eval.${attrName}
-                    else
-                      evalAttr null id attrName runAttributes.${attrName}
-                )
-              );
+                    evalAttr null id attrName runAttributes.${attrName}
+              ));
 
           in
           {
-            node = id: resolveNode (identifier "self.node" id);
+            node = id: deferred.resolveNode (identifier "self.node" id);
 
             # The two demand forms over one demand. Each refuses by name, BEFORE evaluating
             # anything, on the declarations the other one serves.
             get =
               id: attrName:
-              if isQuotientAttr attrName then
+              if quotientAttrs.${attrName} or false then
                 builtins.seq (identifier "self.get" id) (throw (rawOnQuotient id attrName))
               else
               # The projection is written in place on the declaration's class, so a read allocates
@@ -2594,7 +2617,7 @@ let
             _childSet = id: attrName: demand "self.get" id attrName;
             getRepresentative =
               id: attrName:
-              if (runAttributes ? ${attrName}) && !(isQuotientAttr attrName) then
+              if (runAttributes ? ${attrName}) && !(quotientAttrs.${attrName} or false) then
                 builtins.seq (identifier "self.getRepresentative" id) (throw (repOnNonQuotient id attrName))
               else
                 demand "self.getRepresentative" id attrName;
@@ -2624,7 +2647,9 @@ let
                     rd = self // {
                       get =
                         tid: a:
-                        if tid == id && !round.open && n ? _eval && runAttributes ? ${a} && !(isQuotientAttr a) then
+                        if
+                          tid == id && !round.open && n ? _eval && runAttributes ? ${a} && !(quotientAttrs.${a} or false)
+                        then
                           if attrClass.${a} == 2 then n._eval.${a}.nodes else n._eval.${a}
                         else
                           self.get tid a;
@@ -2636,10 +2661,10 @@ let
                           self._childSet tid a;
                       node = tid: if tid == id then n else self.node tid;
                     };
-                    all = childRecordsLenient rd id;
+                    all = childRecords.lenient rd id;
                     ntaKids =
                       if runAttributes ? ${ntaChannel} then
-                        structural.flattenChildren ntaChannel (ntaEnumerated onDemand rd id)
+                        structural.flattenChildren ntaChannel (ntaEnumerated childRecords.onDemand rd id)
                       else
                         { };
                   in
@@ -2661,15 +2686,15 @@ let
             # they could spell it. The demanding (strict) arm: every caller asks ONE id for its
             # records, so the `children` half is exactly the guarded `get` and the refusal axis
             # does not move.
-            _childRecords = id: (childRecordsStrict self id).nodes;
-            _childOrder = id: (childRecordsStrict self id).nodeOrder;
+            _childRecords = id: (childRecords.strict self id).nodes;
+            _childOrder = id: (childRecords.strict self id).nodeOrder;
 
             # Full tree materialization. Forces all children attributes recursively.
             # O(n) — each node computed once. Use for gen-graph global ops, diagrams.
             # An attrset is a SET: `attrNames` on it answers in bytewise codepoint order, and the
             # order the walk found the nodes in is not recoverable from this value. Consumers
             # that need that order read `allNodeIds`.
-            allNodes = byKey walkEntries;
+            allNodes = deferred.byKey deferred.walkEntries;
 
             # The SAME node set as `allNodes`, as an ORDERED list of ids in MATERIALIZATION
             # order: root order, then pre-order depth-first through `children` /
@@ -2709,7 +2734,7 @@ let
             # recurses once per node (Nix's call-depth ceiling), and this is an O(n) surface.
             allNodeIds =
               let
-                names = map (e: e.name) walkEntries;
+                names = map (e: e.name) deferred.walkEntries;
                 n = builtins.length names;
                 firstAt = prelude.listToAttrs (
                   prelude.genList (i: {
@@ -2732,13 +2757,13 @@ let
             # O(n) walk but result size ≤ matching nodes.
             allNodesWhere =
               pred:
-              byKey (
+              deferred.byKey (
                 builtins.filter (e: pred e.value) (prelude.concatMap self._walkFrom (builtins.attrNames roots))
               );
 
             # Subtree materialization: forces only the subtree rooted at a given node.
             # O(subtree size). Does not touch nodes outside the subtree.
-            subtreeOf = rootId: byKey (self._walkFrom rootId);
+            subtreeOf = rootId: deferred.byKey (self._walkFrom rootId);
 
             # Kind-targeted materialization: all nodes of a given kind.
             # Walks full tree but only includes matching kinds.
@@ -2793,7 +2818,7 @@ let
               prelude.genAttrs structuralNamesAll (
                 name:
                 structural.flattenChildren name (
-                  if name == ntaChannel then ntaEnumerated onDemand self id else self.get id name
+                  if name == ntaChannel then ntaEnumerated childRecords.onDemand self id else self.get id name
                 )
               );
 
