@@ -43,6 +43,16 @@
 # hand-built record need not carry the field — a node set with no kinds has nothing to spawn and
 # therefore nothing to bound.
 #
+# ── ADMITTED ONCE PER REGISTRY VALUE ──
+# `mkRoots` admits the registry it is handed before its record exists (forcing the record forces
+# the admission). A record whose `kinds` attribute is still the one `mkRoots`' record DEFINED —
+# same definition site, which `//`, `intersectAttrs` and `removeAttrs` carry together with the
+# value and which any new definition of `kinds` (`// { kinds = …; }`, a hand-built record,
+# `mapAttrs`, `listToAttrs`) replaces or drops — holds a registry that constructor already decided,
+# so this door does not decide it again on every `eval` of a constant scope. The test reads a
+# source position and forces nothing of the registry. Every other record is decided here in full.
+# The node checks below run on every record, whatever its registry.
+#
 # ── AND EVERY NODE'S KIND VALUE AGREES WITH ITS KIND'S ──
 # A kind carries its gen-schema kind value and every node of it carries the same one; gen-select
 # matches `sel.kind` on the NODE's copy. A hand-built record whose node of registered kind K carries
@@ -58,6 +68,8 @@
   prelude,
   kindSetDefect,
   sameKindValue,
+  # Where `mkRoots`' record defines `kinds` (`unsafeGetAttrPos`), or null for no fast path.
+  admittedKindsPos ? null,
 }:
 {
   requireScope =
@@ -68,7 +80,13 @@
       bad = detail: throw "${must}; ${detail}. ${pass}";
 
       kinds = scope.kinds or null;
-      kindsDefect = if kinds == null then null else kindSetDefect kinds;
+      kindsDefect =
+        if kinds == null then
+          null
+        else if admittedKindsPos != null && builtins.unsafeGetAttrPos "kinds" scope == admittedKindsPos then
+          null
+        else
+          kindSetDefect kinds;
       kindsMust = "gen-scope.${entry}: `scope.kinds` must be a kind registry, whose `kinds` maps each name to the kind `mkKinds` minted under it";
       kindsPass = "Mint the kinds with `mkKinds` over their declarations and pass the result.";
       badKinds = detail: throw "${kindsMust}; ${detail}. ${kindsPass}";

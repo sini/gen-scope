@@ -315,6 +315,18 @@
           echo "chain-record: symbol bytes $s6 at depth 6, $stat at depth 12"
           [ "$stat" = "$s6" ] || die chain-record-12 "symbol bytes grew from $s6 at depth 6 to $stat at depth 12: a nested host's identifier is interned"
 
+          # The registry door per `eval` of one constant scope: the thunks of 400 evaluations
+          # less those of 100, over 300, is EXACTLY 95, measured on upstream Nix, Determinate and
+          # Lix alike, where re-admitting the registry on every `eval` read 166. A registry
+          # `mkRoots` admitted is decided once per registry value, never per evaluation; each value
+          # is the hand-derived n.
+          statOf registry-door-100 nrThunks
+          [ "$val" = "100" ] || die registry-door-100 "expected value 100, got '$val'"
+          d100=$stat
+          statOf registry-door-400 nrThunks
+          [ "$val" = "400" ] || die registry-door-400 "expected value 400, got '$val'"
+          [ $((stat - d100)) -eq $((95 * 300)) ] || die registry-door-400 "an eval of one constant scope costs $((stat - d100)) thunks over 300 evaluations, not exactly 95 per evaluation"
+
           # U2.0-h — the `nta` channel's cost per child: the evaluator's thunks
           # at 400 children less those at 100, over 300, is at most 36 — measured 36 on upstream Nix,
           # Determinate and Lix alike, where c93a5c0 read 68 and the per-application attribute
@@ -395,8 +407,8 @@
           growsUnder list 5 || die set-one-fold "list.elements grow faster than linear in the twins: $c_list_100 / $c_list_400 / $c_list_1600"
 
           # 0/0 is a false pass: the runner must have executed every cell above.
-          [ "$ran" = "64" ] || die runner "expected 64 evaluations, ran $ran"
-          echo "tests-process: 64 cells, every exit read unpiped, every death on its named channel; nta-cyc channel: $(cat "$TMPDIR/channel-nta-cyc")" > $out
+          [ "$ran" = "66" ] || die runner "expected 66 evaluations, ran $ran"
+          echo "tests-process: 66 cells, every exit read unpiped, every death on its named channel; nta-cyc channel: $(cat "$TMPDIR/channel-nta-cyc")" > $out
         ''
         + ''
           cat "$out"

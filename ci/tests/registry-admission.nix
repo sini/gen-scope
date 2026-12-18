@@ -300,6 +300,79 @@ in
       expr = caught (runEval (handBuilt merged "host"));
       expected = refused;
     };
+    # A registry swapped into a record `mkRoots` built is not the value it admitted, so the
+    # evaluator's door decides it in full: the merge is refused, a coherent copy admitted.
+    test-G3-eval-refuses-a-merge-swapped-into-a-built-record = {
+      expr = caught (runEval (buildScope okKinds "host" // { kinds = merged; }));
+      expected = refused;
+    };
+    test-G3-eval-admits-a-coherent-registry-swapped-into-a-built-record = {
+      expr = runEval (buildScope okKinds "host" // { kinds = okKinds // { }; });
+      expected = runEval (buildScope okKinds "host");
+    };
+    # The honest routes past the constructor's admission, each decided at the evaluator's door: a
+    # merge mapped or rebuilt into a built record, a separately minted registry of the same
+    # declarations (admitted) and a merged one of the same shape (refused). A nodes-only update
+    # keeps the registry and still meets the node checks.
+    test-G3-eval-refuses-a-merge-mapped-into-a-built-record = {
+      expr = caught (
+        runEval (builtins.mapAttrs (n: v: if n == "kinds" then merged else v) (buildScope okKinds "host"))
+      );
+      expected = refused;
+    };
+    test-G3-eval-admits-a-same-shape-registry-minted-separately = {
+      expr = runEval (
+        buildScope okKinds "host"
+        // {
+          kinds = mkKinds [
+            itemDecl
+            hostDecl
+          ];
+        }
+      );
+      expected = runEval (buildScope okKinds "host");
+    };
+    test-eval-refuses-a-nodes-only-update-whose-node-order-is-not-a-list = {
+      expr = caught (runEval (buildScope okKinds "host" // { nodeOrder = "root"; }));
+      expected = refused;
+    };
+    test-eval-admits-a-nodes-only-update-of-a-built-record = {
+      expr =
+        let
+          s = buildScope okKinds "host";
+        in
+        runEval (s // { inherit (s) nodes nodeOrder; });
+      expected = runEval (buildScope okKinds "host");
+    };
+    # Laziness on the swapped route: a same-shape registry whose kind value holds nested data the
+    # door never reads is admitted without forcing it, as on a hand-built record.
+    test-eval-does-not-force-nested-kind-data-of-a-swapped-registry =
+      let
+        kv = deep: {
+          kind = "item";
+          __mint.minted = "item:m";
+          __sealed = { };
+          extra.deep = deep;
+        };
+        withValue = mkKinds [
+          (mkKind { kindValue = kv 1; } "item")
+          hostDecl
+        ];
+        poisoned = withValue // {
+          kinds = withValue.kinds // {
+            item = withValue.kinds.item // {
+              kindValue = kv (throw "nested kind data forced");
+            };
+          };
+        };
+      in
+      {
+        expr = runEval (buildScope withValue "host" // { kinds = poisoned; });
+        expected = [
+          "root"
+          "root-i"
+        ];
+      };
     test-G3-mkRoots-refuses-the-same-merge = {
       expr = caught (buildScope merged "host");
       expected = refused;

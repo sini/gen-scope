@@ -39,7 +39,11 @@ let
     mkKinds
     resolveClaims
     ;
-  inherit (import "${libSrc}/require-scope.nix" { inherit prelude kindSetDefect sameKindValue; })
+  inherit
+    (import "${libSrc}/require-scope.nix" {
+      inherit prelude kindSetDefect sameKindValue;
+      admittedKindsPos = builtins.unsafeGetAttrPos "kinds" (mkRoots { });
+    })
     requireScope
     ;
   # The declared relation's input type. The evaluator takes it as a formal like `requireScope`, so
@@ -102,6 +106,34 @@ let
     ) scope).get
       "n"
       target;
+
+  # ── THE REGISTRY DOOR, PER `eval` OF ONE CONSTANT SCOPE ── `n` evaluations of the one scope
+  # `mkRoots` built over a two-kind registry, each answering 1. `mkRoots` admitted that registry
+  # value, so no evaluation decides it again: the marginal is the evaluation alone.
+  doorScope = mkRoots {
+    parentGraph = ag.node "n";
+    importGraph = ag.empty;
+    decls.n = { };
+    kindById.n = "top";
+    kinds = mkKinds [
+      (mkKind { } "leaf")
+      (mkKind { below = [ "leaf" ]; } "top")
+    ];
+  };
+  doorCost =
+    n:
+    builtins.foldl' (
+      acc: i:
+      acc
+      +
+        (evalLib.eval { } {
+          children = _self: _id: { };
+          imports = _self: _id: [ ];
+          v = _self: _id: i - i + 1;
+        } doorScope).get
+          "n"
+          "v"
+    ) 0 (builtins.genList (i: i) n);
 
   # ── A27 CELL 2 — THE ONLY CELL THAT MEASURES D ∖ N. Three members, four lines: the target
   # `t` reads `m`'s checked entry at ONE level only (its own value passes 1 exactly once), `m`
@@ -936,6 +968,10 @@ else if arm == "chain-record-6" then
   chain "record" 6
 else if arm == "chain-record-12" then
   chain "record" 12
+else if arm == "registry-door-100" then
+  doorCost 100
+else if arm == "registry-door-400" then
+  doorCost 400
 else if arm == "child-cost-100" then
   childCost 100
 else if arm == "child-cost-400" then

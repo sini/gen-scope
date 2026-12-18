@@ -297,6 +297,53 @@ in
         };
       };
 
+      # The same merge reaching the evaluator through a record `mkRoots` built for a valid registry:
+      # an ordinary `//` update, `mapAttrs` and `listToAttrs` each define `kinds` anew, so the
+      # constructor's admission does not carry and the door decides the merge, by the same name.
+      test-G3-eval-refuses-a-merge-updated-into-a-built-record = {
+        expr = (genScope.eval { } attributes (buildWith okKinds // { kinds = merged; })).allNodeIds;
+        expectedError = {
+          type = "ThrownError";
+          msg = exactly (registryRefusal "eval" mergeDetail);
+        };
+      };
+      test-G3-eval-refuses-a-merge-mapped-into-a-built-record = {
+        expr =
+          (genScope.eval { } attributes (
+            builtins.mapAttrs (n: v: if n == "kinds" then merged else v) (buildWith okKinds)
+          )).allNodeIds;
+        expectedError = {
+          type = "ThrownError";
+          msg = exactly (registryRefusal "eval" mergeDetail);
+        };
+      };
+      test-G3-eval-refuses-a-merge-rebuilt-into-a-built-record = {
+        expr =
+          (genScope.eval { } attributes (
+            let
+              s = buildWith okKinds;
+            in
+            builtins.listToAttrs (
+              map (n: {
+                name = n;
+                value = if n == "kinds" then merged else s.${n};
+              }) (builtins.attrNames s)
+            )
+          )).allNodeIds;
+        expectedError = {
+          type = "ThrownError";
+          msg = exactly (registryRefusal "eval" mergeDetail);
+        };
+      };
+      # A nodes-only update keeps the constructor's registry and still meets the record's own checks.
+      test-eval-refuses-a-built-record-whose-node-order-was-updated-away = {
+        expr = (genScope.eval { } attributes (buildWith okKinds // { nodeOrder = "root"; })).allNodeIds;
+        expectedError = {
+          type = "ThrownError";
+          msg = exactly "gen-scope.eval: `scope` must be the record returned by `mkRoots` ({ nodes, nodeOrder }); received an attrset whose `nodeOrder` is a string, not a list. A node map alone does not carry the declared order — pass the whole record.";
+        };
+      };
+
       # C4 — the evaluator's own refusal of a spawn key with no resolved kind to stamp.
       test-C4-a-spawn-with-no-resolved-kind-names-host-key-and-kind = {
         expr = (genScope.eval { } attributes (handBuilt edited)).allNodeIds;

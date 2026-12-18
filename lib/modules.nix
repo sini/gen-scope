@@ -87,6 +87,7 @@ let
     (import ./require-scope.nix {
       inherit prelude;
       inherit (cascadeModule) kindSetDefect sameKindValue;
+      admittedKindsPos = builtins.unsafeGetAttrPos "kinds" (mkRoots.mkRoots { });
     })
     requireScope
     ;
