@@ -19,6 +19,8 @@
   genPreludeSrc,
   genGraphSrc,
   genAlgebraSrc,
+  # gen-identity, for the one cell that builds the SHIPPED assembly (`shipped` below).
+  genIdentitySrc,
   libSrc,
 }:
 let
@@ -110,15 +112,20 @@ let
 
   # ── THE REGISTRY DOOR, PER `eval` OF ONE CONSTANT SCOPE ── `n` evaluations of the one scope
   # `mkRoots` built over a two-kind registry, each answering 1. `mkRoots` admitted that registry
-  # value, so no evaluation decides it again: the marginal is the evaluation alone.
-  doorScope = mkRoots {
-    parentGraph = ag.node "n";
-    importGraph = ag.empty;
+  # value, so no evaluation decides it again: the marginal is the evaluation alone. Built through the
+  # SHIPPED assembly (`lib/default.nix`, hence `lib/modules.nix`'s `carryKinds` and
+  # `admittedKindsPos`), never a replica of it, so the cell reads the wiring consumers get.
+  shipped = import "${libSrc}/default.nix" {
+    inherit prelude graph algebra;
+    identity = import "${genIdentitySrc}/lib";
+  };
+  doorScope = shipped.mkRoots {
+    parentGraph = shipped.graph.node "n";
     decls.n = { };
     kindById.n = "top";
-    kinds = mkKinds [
-      (mkKind { } "leaf")
-      (mkKind { below = [ "leaf" ]; } "top")
+    kinds = shipped.mkKinds [
+      (shipped.mkKind { } "leaf")
+      (shipped.mkKind { below = [ "leaf" ]; } "top")
     ];
   };
   doorCost =
@@ -127,7 +134,7 @@ let
       acc: i:
       acc
       +
-        (evalLib.eval { } {
+        (shipped.eval { } {
           children = _self: _id: { };
           imports = _self: _id: [ ];
           v = _self: _id: i - i + 1;

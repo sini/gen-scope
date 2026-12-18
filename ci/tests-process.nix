@@ -41,7 +41,7 @@
           }:$PATH
           export cells=${./tests-process-cells.nix} libSrc=${../lib}
           export genPreludeSrc=${inputs.gen-prelude} genGraphSrc=${inputs.gen-graph}
-          export genAlgebraSrc=${inputs.gen-algebra}
+          export genAlgebraSrc=${inputs.gen-algebra} genIdentitySrc=${inputs.gen-identity}
           # A FRESH working directory per run: the `hctl2` arm copies lib/ into the CWD, and a second
           # run in the same directory finds the first run's patched copy (measured).
           TMPDIR=$(mktemp -d) out=$(mktemp)
@@ -79,6 +79,7 @@
               --argstr genPreludeSrc "$genPreludeSrc" \
               --argstr genGraphSrc "$genGraphSrc" \
               --argstr genAlgebraSrc "$genAlgebraSrc" \
+              --argstr genIdentitySrc "$genIdentitySrc" \
               --argstr libSrc "$2" \
               "$cells" 2> "$TMPDIR/err") || rc=$?
             ran=$((ran + 1))
@@ -317,7 +318,8 @@
 
           # The registry door per `eval` of one constant scope: the thunks of 400 evaluations
           # less those of 100, over 300, is EXACTLY 95, measured on upstream Nix, Determinate and
-          # Lix alike, where re-admitting the registry on every `eval` read 166. A registry
+          # Lix alike, where re-admitting the registry on every `eval` read 166 (also what the shipped
+          # assembly reads with `lib/modules.nix`'s `admittedKindsPos` set to null). A registry
           # `mkRoots` admitted is decided once per registry value, never per evaluation; each value
           # is the hand-derived n.
           statOf registry-door-100 nrThunks

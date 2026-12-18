@@ -51,10 +51,11 @@
 # `mapAttrs`, `listToAttrs`) replaces or drops — holds a registry that constructor already decided,
 # so this door does not decide it again on every `eval` of a constant scope. The test reads a
 # source position and forces nothing of the registry. Every other record is decided here in full.
-# The position is a LOCAL CONSTRUCTOR MARKER for this library's own `mkRoots`, read to skip a
-# repeated decision: it is not a portable identity of a registry and not a security check (a caller
-# can define `kinds` at any site it likes); it only lets an honest record keep the decision its
-# constructor already made.
+# The position is a LOCAL CONSTRUCTOR MARKER for the `mkRoots` at this source site, read to skip a
+# repeated decision. Every instance built from the same source shares it, whatever arguments it was
+# applied to, so under coherent pins they decide a registry alike. It is not a portable identity of a
+# registry and not a security check (a caller can define `kinds` at any site it likes); it only lets
+# an honest record keep the decision its constructor already made.
 # The node checks below run on every record, whatever its registry.
 #
 # ── AND EVERY NODE'S KIND VALUE AGREES WITH ITS KIND'S ──
