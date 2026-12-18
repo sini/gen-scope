@@ -319,7 +319,7 @@
           # The registry door per `eval` of one constant scope: the thunks of 400 evaluations
           # less those of 100, over 300, is EXACTLY 95, measured on upstream Nix, Determinate and
           # Lix alike, where re-admitting the registry on every `eval` read 166 (also what the shipped
-          # assembly reads with `lib/modules.nix`'s `admittedKindsPos` set to null). A registry
+          # assembly reads with `lib/require-scope.nix`'s position test removed). A registry
           # `mkRoots` admitted is decided once per registry value, never per evaluation; each value
           # is the hand-derived n.
           statOf registry-door-100 nrThunks

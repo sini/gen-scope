@@ -44,7 +44,6 @@ let
   inherit
     (import "${libSrc}/require-scope.nix" {
       inherit prelude kindSetDefect sameKindValue;
-      admittedKindsPos = builtins.unsafeGetAttrPos "kinds" (carryKinds null);
     })
     requireScope
     ;
@@ -64,12 +63,11 @@ let
   };
   inherit
     (import "${libSrc}/build-nodes.nix" {
-      inherit prelude kindSetDefect carryKinds;
+      inherit prelude kindSetDefect;
       key = graph.key "gen-scope";
     })
     mkRoots
     ;
-  carryKinds = kinds: { inherit kinds; };
   ag = import "${libSrc}/graph.nix";
   # The declaration constructor, inlined rather than imported: `resolve.nix` is not needed for
   # anything else here, and the record shape is the (K1)-capped one the evaluator checks.
@@ -113,8 +111,8 @@ let
   # ── THE REGISTRY DOOR, PER `eval` OF ONE CONSTANT SCOPE ── `n` evaluations of the one scope
   # `mkRoots` built over a two-kind registry, each answering 1. `mkRoots` admitted that registry
   # value, so no evaluation decides it again: the marginal is the evaluation alone. Built through the
-  # SHIPPED assembly (`lib/default.nix`, hence `lib/modules.nix`'s `carryKinds` and
-  # `admittedKindsPos`), never a replica of it, so the cell reads the wiring consumers get.
+  # SHIPPED assembly (`lib/default.nix`, hence `lib/carry-kinds.nix` and
+  # `lib/admitted-kinds-pos.nix`), never a replica of it, so the cell reads the wiring consumers get.
   shipped = import "${libSrc}/default.nix" {
     inherit prelude graph algebra;
     identity = import "${genIdentitySrc}/lib";

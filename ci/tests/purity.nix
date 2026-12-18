@@ -196,9 +196,11 @@ in
     expr = map (s: s.name) sources;
     expected = [
       "lib/acceptance.nix"
+      "lib/admitted-kinds-pos.nix"
       "lib/ascent.nix"
       "lib/build-nodes.nix"
       "lib/calculus.nix"
+      "lib/carry-kinds.nix"
       "lib/cascade.nix"
       "lib/default.nix"
       "lib/door.nix"

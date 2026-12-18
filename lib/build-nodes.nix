@@ -32,9 +32,6 @@
   prelude,
   kindSetDefect,
   key,
-  # Builds the record's `kinds` attribute: the assembly point passes the one literal whose definition
-  # site `requireScope` recognises as this constructor's (`require-scope.nix`).
-  carryKinds ? kinds: { inherit kinds; },
 }:
 let
   door = import ./door.nix { inherit prelude; };
@@ -343,7 +340,8 @@ let
       # this constructor validated against and a second formal there would be a second declaration.
       # `null` is the no-kinds case and reads as one: an evaluator handed it runs no spawn channel,
       # which is exactly right for a scope whose nodes have no kinds to descend from.
-      // carryKinds kinds
+      # `carry-kinds.nix` is the one literal whose definition site `requireScope` recognises.
+      // import ./carry-kinds.nix kinds
     );
 
   # ── MULTI-PARENT ATTACHMENT, THE OTHER HALF OF THE `P`-PARTIAL-FUNCTION REFUSAL ──

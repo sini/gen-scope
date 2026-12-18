@@ -50,7 +50,8 @@
 # value and which any new definition of `kinds` (`// { kinds = …; }`, a hand-built record,
 # `mapAttrs`, `listToAttrs`) replaces or drops — holds a registry that constructor already decided,
 # so this door does not decide it again on every `eval` of a constant scope. The test reads a
-# source position and forces nothing of the registry. Every other record is decided here in full.
+# source position (`admitted-kinds-pos.nix`, where `carry-kinds.nix` defines the attribute) and
+# forces nothing of the registry. Every other record is decided here in full.
 # The position is a LOCAL CONSTRUCTOR MARKER for the `mkRoots` at this source site, read to skip a
 # repeated decision. Every instance built from the same source shares it, whatever arguments it was
 # applied to, so under coherent pins they decide a registry alike. It is not a portable identity of a
@@ -73,9 +74,6 @@
   prelude,
   kindSetDefect,
   sameKindValue,
-  # The definition site of a built record's `kinds` (`unsafeGetAttrPos` of the assembly point's
-  # `carryKinds` literal, which `mkRoots` builds the attribute with), or null for no fast path.
-  admittedKindsPos ? null,
 }:
 {
   requireScope =
@@ -89,7 +87,8 @@
       kindsDefect =
         if kinds == null then
           null
-        else if admittedKindsPos != null && builtins.unsafeGetAttrPos "kinds" scope == admittedKindsPos then
+        # The right operand is read in place, not passed: an operand allocates no thunk per `eval`.
+        else if builtins.unsafeGetAttrPos "kinds" scope == import ./admitted-kinds-pos.nix then
           null
         else
           kindSetDefect kinds;

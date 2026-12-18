@@ -51,11 +51,8 @@ let
   # below: the registry TYPE is decided beside the fold that mints its kinds, and the refusal is
   # minted at the door where the defect is. `cascade.nix` takes `{ prelude }` and reaches neither of
   # these two modules, so the binding is acyclic.
-  # The one literal that defines a built record's `kinds`; its definition site is how
-  # `requireScope` recognises a registry `mkRoots` admitted (`require-scope.nix`).
-  carryKinds = kinds: { inherit kinds; };
   mkRoots = import ./build-nodes.nix {
-    inherit prelude carryKinds;
+    inherit prelude;
     inherit (cascadeModule) kindSetDefect;
     key = scopeKey;
   };
@@ -90,7 +87,6 @@ let
     (import ./require-scope.nix {
       inherit prelude;
       inherit (cascadeModule) kindSetDefect sameKindValue;
-      admittedKindsPos = builtins.unsafeGetAttrPos "kinds" (carryKinds null);
     })
     requireScope
     ;
