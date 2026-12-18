@@ -317,7 +317,8 @@
           [ "$stat" = "$s6" ] || die chain-record-12 "symbol bytes grew from $s6 at depth 6 to $stat at depth 12: a nested host's identifier is interned"
 
           # The registry door per `eval` of one constant scope: the thunks of 400 evaluations
-          # less those of 100, over 300, is EXACTLY 70, where re-admitting the registry on every
+          # less those of 100, over 300, is EXACTLY 70, measured on upstream Nix, Determinate and Lix alike,
+          # where re-admitting the registry on every
           # `eval` read 166 (also what the shipped assembly reads with `lib/require-scope.nix`'s
           # position test removed) and binding the accessor's off-path helpers, the door's refusal
           # texts and the quotient test once each per `eval` read 95. A registry `mkRoots` admitted
