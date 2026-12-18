@@ -22,9 +22,32 @@
 # kind resolved when it was minted, so the chain descends a `depth` fixed at minting whatever the
 # registry value; the door refuses the merge anyway, by name, because it files two different kinds
 # under one name and a reader looking a kind up by name would silently get the other one.
-{ genScope, ... }:
+{
+  genScope,
+  genPreludeLib,
+  genGraph,
+  genIdentity,
+  genAlgebra,
+  ...
+}:
 let
   inherit (genScope) mkKind mkKinds;
+
+  # The two assembly paths a consumer builds the library by, over the same dependencies: the
+  # `import ./lib` form the flake's `lib` output and gen-merge's ci seam use (`genScope` itself), and
+  # the standalone root entry with named formals that gen-merge's own root entry resolves. A third
+  # instance is the same source at another store path: a different definition site for `kinds`.
+  libDeps = {
+    prelude = genPreludeLib;
+    graph = genGraph;
+    identity = genIdentity;
+    algebra = genAlgebra;
+  };
+  viaRootEntry = import ../.. libDeps;
+  atOtherSite = import (builtins.path {
+    path = ../../lib;
+    name = "gen-scope-lib-elsewhere";
+  }) libDeps;
 
   # One spawn per host, keyed by the produced id so each level mints a fresh node.
   spawnOf = suffix: _self: id: {
@@ -373,6 +396,43 @@ in
           "root-i"
         ];
       };
+    # Across the two assembly paths, and from another definition site: a scope one instance built
+    # evaluates under the other; a merge swapped into it is refused by each. The marker is a local
+    # constructor fact — a record built at another site is decided in full, as is any new `kinds`.
+    test-cross-path-root-entry-evaluates-a-lib-built-scope = {
+      expr = (viaRootEntry.eval { } attributes (buildScope okKinds "host")).allNodeIds;
+      expected = runEval (buildScope okKinds "host");
+    };
+    test-cross-path-lib-evaluates-a-root-entry-built-scope = {
+      expr = runEval (
+        viaRootEntry.mkRoots {
+          parentGraph = viaRootEntry.graph.node "root";
+          kindById.root = "host";
+          decls.root = { };
+          kinds = okKinds;
+        }
+      );
+      expected = runEval (buildScope okKinds "host");
+    };
+    test-cross-path-another-site-evaluates-a-lib-built-scope = {
+      expr = (atOtherSite.eval { } attributes (buildScope okKinds "host")).allNodeIds;
+      expected = runEval (buildScope okKinds "host");
+    };
+    test-cross-path-each-refuses-a-swapped-merge = {
+      expr =
+        map
+          (S: caught (S.eval { } attributes (buildScope okKinds "host" // { kinds = merged; })).allNodeIds)
+          [
+            genScope
+            viaRootEntry
+            atOtherSite
+          ];
+      expected = [
+        refused
+        refused
+        refused
+      ];
+    };
     test-G3-mkRoots-refuses-the-same-merge = {
       expr = caught (buildScope merged "host");
       expected = refused;

@@ -371,6 +371,31 @@ in
         };
       };
 
+      # An invalid registry mints no record at all, even with no roots: forcing it, reading its
+      # `kinds`, or evaluating it each meets the constructor's refusal, so no record carrying the
+      # constructor's `kinds` exists for a later door to pass.
+      test-mkRoots-with-no-roots-refuses-a-merge-when-forced = {
+        expr = builtins.seq (genScope.mkRoots { kinds = merged; }) null;
+        expectedError = {
+          type = "ThrownError";
+          msg = exactly (registryRefusal "mkRoots" mergeDetail);
+        };
+      };
+      test-mkRoots-with-no-roots-refuses-a-merge-when-kinds-is-read = {
+        expr = builtins.attrNames (genScope.mkRoots { kinds = merged; }).kinds;
+        expectedError = {
+          type = "ThrownError";
+          msg = exactly (registryRefusal "mkRoots" mergeDetail);
+        };
+      };
+      test-mkRoots-with-no-roots-refuses-a-merge-when-evaluated = {
+        expr = (genScope.eval { } attributes (genScope.mkRoots { kinds = merged; })).allNodeIds;
+        expectedError = {
+          type = "ThrownError";
+          msg = exactly (registryRefusal "mkRoots" mergeDetail);
+        };
+      };
+
       test-G3-mkRoots-refuses-the-same-merge-by-name = {
         expr = (buildWith merged).nodeOrder;
         expectedError = {
