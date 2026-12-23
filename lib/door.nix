@@ -70,11 +70,12 @@ in
     else if n == 1 then
       d (o: x: impl (o // { ${a0} = x; }))
     else if n == 2 then
-      # `{ }` is answered with `body { }` without building the prelude door, which is that door's own
-      # answer (`checkOptions _ _ { } ≡ { }`). The door is built when its contract is read or a
-      # non-empty set is checked; its spec cannot be refused, so deferring it defers no refusal. A
-      # one-operand door keeps the plain form: where its options are given, as at `mkKind`, the
-      # wrapper costs more than it saves.
+      # `{ }` is answered with `empty`, which is `body { }` without building the prelude door, that
+      # door's own answer (`checkOptions _ _ { } ≡ { }`), and bound once per door, so an
+      # empty-options call shares one closure rather than applying `body` to `{ }` each time
+      # (`{ } // r ≡ r`). The door is built when its contract is read or a non-empty set is checked;
+      # its spec cannot be refused, so deferring it defers no refusal. A one-operand door keeps the
+      # plain form: where its options are given, as at `mkKind`, the wrapper costs more than it saves.
       let
         body =
           o: x: y:
@@ -85,11 +86,17 @@ in
               ${a1} = y;
             }
           );
+        empty =
+          x: y:
+          impl {
+            ${a0} = x;
+            ${a1} = y;
+          };
         checked = d body;
       in
       {
         inherit (checked) __contract __functionArgs;
-        __functor = _: o: if o == { } then body o else checked o;
+        __functor = _: o: if o == { } then empty else checked o;
       }
     else
       throw "gen-scope door.nix: ${doorName name} takes ${toString n} positional operands; a door past two states its record instead";
