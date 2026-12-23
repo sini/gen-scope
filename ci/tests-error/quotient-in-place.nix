@@ -3,7 +3,7 @@
 # `getHostAt` on a quotient attribute refuses whatever its three sites answer, so `tryEval` cannot
 # tell a plant from the stock tree there; which refusal fires is the sites' whole effect. Each plant
 # misspells one site's `quotient` in a copy of `lib/eval.nix` (`../tests/_fixtures/quotient-in-place.nix`;
-# the site table and the other ten sites are `../tests/quotient-in-place.nix`). Each site is read
+# the site table and the other seven sites are `../tests/quotient-in-place.nix`). Each site is read
 # on both child-record branches, so a cell also says which branch the site does NOT reach.
 {
   genScope,
@@ -70,11 +70,11 @@ in
     test-site-1-does-not-reach-the-plain-branch = at (fx.planted 1) "plain" // {
       expectedError = err (quotient "plain");
     };
-    # Site 4, the plain branch's miss.
-    test-site-4-plain-child-misdiagnoses-the-miss = at (fx.planted 4) "plain" // {
+    # Site 3, the plain branch's miss.
+    test-site-3-plain-child-misdiagnoses-the-miss = at (fx.planted 3) "plain" // {
       expectedError = err (noEntry "plain");
     };
-    test-site-4-does-not-reach-the-candidate-branch = at (fx.planted 4) "candidate" // {
+    test-site-3-does-not-reach-the-candidate-branch = at (fx.planted 3) "candidate" // {
       expectedError = err (quotient "candidate");
     };
   };

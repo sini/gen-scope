@@ -1682,14 +1682,10 @@ let
                                     (runAttributes.${a}.kind or null) == "circular"
                                     && (runAttributes.${a}.carrier.quotient or null) == true
                                   ) nodeId name group key a);
+                                # The `nta` channel is the library's own declaration, never circular, so it needs no
+                                # quotient test.
                                 getNta = deferred.getNtaAt (
-                                  if
-                                    runAttributes ? ${ntaChannel}
-                                    && !(
-                                      (runAttributes.${ntaChannel}.kind or null) == "circular"
-                                      && (runAttributes.${ntaChannel}.carrier.quotient or null) == true
-                                    )
-                                  then
+                                  if runAttributes ? ${ntaChannel} then
                                     wrapped._eval.${ntaChannel}
                                   else
                                     self._childSet childNode.id ntaChannel
@@ -1733,14 +1729,10 @@ let
                                   (runAttributes.${a}.kind or null) == "circular"
                                   && (runAttributes.${a}.carrier.quotient or null) == true
                                 ) nodeId name group key a);
+                              # The `nta` channel is the library's own declaration, never circular, so it needs no
+                              # quotient test.
                               getNta = deferred.getNtaAt (
-                                if
-                                  runAttributes ? ${ntaChannel}
-                                  && !(
-                                    (runAttributes.${ntaChannel}.kind or null) == "circular"
-                                    && (runAttributes.${ntaChannel}.carrier.quotient or null) == true
-                                  )
-                                then
+                                if runAttributes ? ${ntaChannel} then
                                   wrapped._eval.${ntaChannel}
                                 else
                                   self._childSet childNode.id ntaChannel
@@ -2609,9 +2601,10 @@ let
             # THE QUOTIENT TEST is the declaration's own `kind` and `carrier.quotient`, read in place at
             # each site through `runAttributes` rather than bound, so an evaluation allocates nothing for
             # it. Every site writes it in ONE spelling, and `ci/tests/quotient-in-place.nix` pins the
-            # spelling, its site count and each site's behaviour. `effectiveAttributes` yields one
-            # node-independent attribute set, so the test is total over every attribute an accessor
-            # can name: `isQuotientDecl` at a declared name (a function and a malformed carrier are
+            # spelling, its site count and each site's behaviour. A reader of the `nta` channel alone
+            # (a child's `getNta`, the walk's reader) carries no copy: that channel is never circular.
+            # `effectiveAttributes` yields one node-independent attribute set, so the test is total over
+            # every attribute an accessor can name: `isQuotientDecl` at a declared name (a function and a malformed carrier are
             # `false` there), and `false` at an undeclared one.
 
             # `walkEntries` carry each id as it was written, so `allNodeIds` answers it with its context;
@@ -2725,19 +2718,13 @@ let
                   id: n:
                   let
                     # `demand`'s co-located arm, on `n`; every other read, a root's included, is `get`'s.
+                    # This reader is handed only to `childRecords.lenient` (which reads `_childSet`) and
+                    # `ntaEnumerated` (which `get`s the `nta` channel, the library's own declaration and
+                    # never circular), so its `get` needs no quotient test.
                     rd = self // {
                       get =
                         tid: a:
-                        if
-                          tid == id
-                          && !round.open
-                          && n ? _eval
-                          && runAttributes ? ${a}
-                          && !(
-                            (runAttributes.${a}.kind or null) == "circular"
-                            && (runAttributes.${a}.carrier.quotient or null) == true
-                          )
-                        then
+                        if tid == id && !round.open && n ? _eval && runAttributes ? ${a} then
                           if attrClass.${a} == 2 then n._eval.${a}.nodes else n._eval.${a}
                         else
                           self.get tid a;

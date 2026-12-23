@@ -13,7 +13,8 @@
 # misspelt read answers `null`, so the site reads `false` and nothing throws.
 #
 # NOT A SUITE: under `_fixtures/`, which the tree importer skips. Read by `tests/quotient-in-place.nix`
-# (the pin and the `tryEval` behaviours) and `tests-error/quotient-in-place.nix` (the sites whose
+# (the pin, the `tryEval` behaviours, and the readers of the `nta` channel alone, which carry no
+# copy) and `tests-error/quotient-in-place.nix` (the sites whose
 # behaviour is a message).
 {
   genScope,
@@ -173,6 +174,7 @@ let
       rootGetQuotient = nest.get "r" "q";
       rootGetRepresentative = nest.getRepresentative "r" "q";
       walkOwnGet = (walkedRun m.eval).allNodeIds;
+      walkNodeIds = nest.allNodeIds;
       debugGetQuotient = debug.get "r" "q";
       debugGetRepresentative = debug.getRepresentative "r" "q";
     };
@@ -192,6 +194,43 @@ let
         "reads";
     candidate = (candidatesRun m.eval).get "r" "readHost";
   };
+
+  # ── THE READERS OF THE `nta` CHANNEL ALONE, which carry no copy ──
+  # A child's two `getNta` reads name `ntaChannel` itself: their test is the channel's presence.
+  channelReads = builtins.length (
+    builtins.filter builtins.isList (
+      builtins.split "getNta = deferred[.]getNtaAt [(]\n[[:space:]]+if runAttributes [?] [$][{]ntaChannel[}] then" source
+    )
+  );
+  # The walk's reader: its `get`, planted with an assertion on the name it is asked for at its own node.
+  walkAnchor = "get =\n                        tid: a:\n                        if tid == id && !round.open && n ? _eval && runAttributes ? \${a} then";
+  walkAnchored = builtins.length (builtins.split walkAnchorRegex source) == 3;
+  walkAnchorRegex = "get =\n[[:space:]]+tid: a:\n[[:space:]]+if tid == id && !round[.]open && n [?] _eval && runAttributes [?] [$][{]a[}] then";
+  walkPlanted =
+    guard:
+    let
+      text =
+        builtins.replaceStrings
+          [ walkAnchor ]
+          [
+            "get =\n                        tid: a:\n                        assert ${guard};\n                        if tid == id && !round.open && n ? _eval && runAttributes ? \${a} then"
+          ]
+          source;
+    in
+    assert text != source;
+    instantiate (builtins.replaceStrings [ "import ./" ] [ "import ${../../../lib}/" ] text);
+  # Only the channel reaches it: asserting so moves no witness …
+  walkOnlyChannel = battery (walkPlanted "tid != id || a == ntaChannel") == stockBattery;
+  # … and CONTROL, the plant is reached: asserting the opposite moves the walk.
+  walkReached =
+    let
+      b = battery (walkPlanted "tid != id || a != ntaChannel");
+    in
+    builtins.filter (n: b.${n} != stockBattery.${n}) (builtins.attrNames b);
+  # The channel's premise: a hand-written circular `nta` channel is refused.
+  handWrittenCircularChannel =
+    answer
+      (fx.nestWith genScope.eval (extra // { nta-children = q; })).allNodeIds;
 
   stock = instantiate (plantedText (-1));
   planted = k: instantiate (plantedText k);
@@ -217,6 +256,11 @@ in
     q
     hostAt
     battery
+    channelReads
+    walkAnchored
+    walkOnlyChannel
+    walkReached
+    handWrittenCircularChannel
     ;
   sites = builtins.length matches;
   # Each site's two reads select one name.
