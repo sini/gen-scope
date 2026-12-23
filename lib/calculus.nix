@@ -338,6 +338,46 @@ let
     "inbound"
   ];
 
+  # A mark is read for `admits` wherever an edge is classified; its `name` only by `withheld`.
+  markAt =
+    id: what: m:
+    if !(isAttrs m) || !(m ? admits) then
+      refuse "resolve" "the ${what} of node ${renderId id} carry ${
+        if isAttrs m then "a mark with no admits" else "a ${typeOf m}"
+      }, not a mark { name; admits; }"
+    else
+      m
+      // {
+        admits = callableAt "resolve" "a mark's admits (${what} of node ${renderId id})" "a bool" m.admits;
+      };
+  marksOf =
+    id: what: ms:
+    if isList ms then
+      map (markAt id what) ms
+    else
+      refuse "resolve" "the ${what} of node ${renderId id} is a ${typeOf ms}, not a list of marks { name; admits; }";
+  admitsLetter =
+    id: l: m:
+    let
+      r = m.admits l;
+    in
+    if isBool r then
+      r
+    else
+      badResult "resolve" "a mark's admits" "at node ${renderId id} on the label ${toJSON l}" "a bool" r;
+
+  # ── ONE READER OF A NODE'S MARKS ──
+  # `nodeMarks self id` is the node's declared marks, checked; `admitsEdge self src l` is the verdict
+  # on ONE edge with letter `l` authored at `src`: followed only if EVERY mark there admits it (an
+  # empty list is open). The walk below and `collectionAttr`'s "children" and "siblings" gathers
+  # read marks through these, so a gather and a resolution cannot disagree about an edge. Neither
+  # name is published (`modules.nix` removes both).
+  nodeMarks =
+    self: id: marksOf id "`${structural.markAttribute}`" (self.get id structural.markAttribute);
+  admitsEdge =
+    self: src: l:
+    builtins.all (admitsLetter src l) (nodeMarks self src);
+
   # ── THE WALK ───────────────────────────────────────────────────────────────────────────────────
   run =
     o: mode: direction: self: from:
@@ -352,37 +392,7 @@ let
         else
           null;
 
-      # A mark is read for `admits` wherever an edge is classified; its `name` only by `withheld`.
-      markAt =
-        id: what: m:
-        if !(isAttrs m) || !(m ? admits) then
-          refuse "resolve" "the ${what} of node ${renderId id} carry ${
-            if isAttrs m then "a mark with no admits" else "a ${typeOf m}"
-          }, not a mark { name; admits; }"
-        else
-          m
-          // {
-            admits = callableAt "resolve" "a mark's admits (${what} of node ${renderId id})" "a bool" m.admits;
-          };
-      marksOf =
-        id: what: ms:
-        if isList ms then
-          map (markAt id what) ms
-        else
-          refuse "resolve" "the ${what} of node ${renderId id} is a ${typeOf ms}, not a list of marks { name; admits; }";
-      marksAt =
-        id:
-        marksOf id "`${structural.markAttribute}`" (self.get id structural.markAttribute)
-        ++ (if bound == null then [ ] else marksOf id "`bound`" (bound id));
-      admitsLetter =
-        id: l: m:
-        let
-          r = m.admits l;
-        in
-        if isBool r then
-          r
-        else
-          badResult "resolve" "a mark's admits" "at node ${renderId id} on the label ${toJSON l}" "a bool" r;
+      marksAt = id: nodeMarks self id ++ (if bound == null then [ ] else marksOf id "`bound`" (bound id));
       nameOf =
         id: m:
         m.name
@@ -1301,6 +1311,8 @@ let
 in
 {
   inherit
+    admitsEdge
+    nodeMarks
     resolve
     wellFormed
     labelOrder

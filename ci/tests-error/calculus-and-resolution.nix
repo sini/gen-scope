@@ -269,8 +269,109 @@ in
       };
       cycle = ''gen-scope.resolve: node "a" is on a parent cycle: containment is a tree, and a parent chain that returns to itself is malformed data, not a scope to walk'';
       v = n: n.decls.v or null;
+      # The "children" and "siblings" gathers (`tests/gather-marks.nix` holds the answering cells): a
+      # hand-listed tree, `p` under `top`, listing `a` and `x`.
+      gatherTree =
+        {
+          parents,
+          declareMarks ? true,
+        }:
+        let
+          ids = builtins.attrNames parents;
+          roots = genScope.mkRoots {
+            parentGraph = genScope.graph.overlays (
+              map (
+                id:
+                if parents.${id} == null then
+                  genScope.graph.node id
+                else
+                  genScope.graph.edge {
+                    from = id;
+                    to = parents.${id};
+                  }
+              ) ids
+            );
+            importGraph = genScope.graph.empty;
+            decls = builtins.listToAttrs (map (id: lib.nameValuePair id { }) ids);
+            kindById = { };
+          };
+          lists = {
+            top = [ "p" ];
+            p = builtins.filter (c: parents ? ${c}) [
+              "a"
+              "x"
+            ];
+          };
+        in
+        genScope.eval { parseParent = id: parents.${id} or null; } (
+          {
+            children =
+              _: id:
+              map (c: {
+                name = c;
+                value = roots.nodes.${c};
+              }) (lists.${id} or [ ]);
+            imports = _: _: [ ];
+            gc = genScope.collectionAttr { } "children" (_: id: id);
+            gs = genScope.collectionAttr { } "siblings" (_: id: id);
+          }
+          // lib.optionalAttrs declareMarks { marks = _: _: [ ]; }
+        ) roots;
+      listedUnder =
+        x:
+        gatherTree {
+          parents = {
+            top = null;
+            p = "top";
+            a = "p";
+            inherit x;
+          };
+        };
+      noMarks = gatherTree {
+        declareMarks = false;
+        parents = {
+          top = null;
+          p = "top";
+          a = "p";
+        };
+      };
+      listedElsewhere =
+        who:
+        "gen-scope.collectionAttr: node 'p' lists 'x' among its children, but the parent of 'x' is ${who}; a gather reads the marks of the edge from the child to its parent, and there is none to 'p'. Select by `.parent`, or gather a raw list by passing a function as `traverse`";
+      undeclaredMarks =
+        id:
+        "gen-scope: node '${id}' is read for its boundary marks, but this evaluation declares no `marks` attribute — a scope that declares no boundary mark; `_: _: [ ]` states none. An absent mark is never read as an open floor (ADR-0026).";
     in
     {
+      # G8: a listed child whose `.parent` is another node, or none, refused by name in both modes.
+      test-G8-children-refuses-a-child-listed-under-another-parent = refused ((listedUnder "top").get "p" "gc") (
+        listedElsewhere "'top'"
+      );
+      test-G8-siblings-refuses-a-child-listed-under-another-parent = refused ((listedUnder "top").get "a" "gs") (
+        listedElsewhere "'top'"
+      );
+      test-G8-children-refuses-a-listed-child-with-no-parent = refused ((listedUnder null).get "p" "gc") (
+        listedElsewhere "null"
+      );
+      test-G8-siblings-refuses-a-listed-child-with-no-parent = refused ((listedUnder null).get "a" "gs") (
+        listedElsewhere "null"
+      );
+      # G11: an undeclared `marks` is refused at a host, a leaf and a root, by the evaluator's own text.
+      test-G11-children-refuses-undeclared-marks-at-a-host = refused (noMarks.get "p" "gc") (
+        undeclaredMarks "p"
+      );
+      test-G11-children-refuses-undeclared-marks-at-a-leaf = refused (noMarks.get "a" "gc") (
+        undeclaredMarks "a"
+      );
+      test-G11-children-refuses-undeclared-marks-at-a-root = refused (noMarks.get "top" "gc") (
+        undeclaredMarks "top"
+      );
+      test-G11-siblings-refuses-undeclared-marks-at-a-leaf = refused (noMarks.get "a" "gs") (
+        undeclaredMarks "a"
+      );
+      test-G11-siblings-refuses-undeclared-marks-at-a-root = refused (noMarks.get "top" "gs") (
+        undeclaredMarks "top"
+      );
       test-A5-inheritAll-refuses-a-parent-cycle = refused (genScope.inheritAll { } v F.cycle "a") cycle;
       test-A5-ancestors-refuses-a-parent-cycle = refused (genScope.collectionAttr { } "ancestors" F.ex
         F.cycle

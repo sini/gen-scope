@@ -30,6 +30,14 @@
 #                                 re-implementation: it is the same entry point taking the same
 #                                 fold it always took, so this arm doubles as the proof that a
 #                                 caller-supplied `combine` still folds.
+#   arm "collectionAttr-marked" — the same gather with ONE mark on every child, admitting
+#                                 `parent`: the per-child mark read and check the "children" mode
+#                                 pays, so every child is still gathered.
+#   arm "collectionAttr-ignoring" — the same gather with an `extract` that ignores the node
+#                                 (`_: i: [ i ]`): before the mode read marks it acquired no child;
+#                                 now it reads each child's record and marks.
+#   arm "collectionAttr-siblings" — the "siblings" mode from ONE asker beside the n children: the
+#                                 asker's mark, then each sibling's.
 #   arm "inheritAll"            — `inheritAll` up a chain of depth n with NO `combine` supplied.
 #   arm "inheritAll-defect"     — THE PRIOR IMPLEMENTATION, written out locally: the
 #                                 level-at-a-time recursion carrying a `_visited` attrset rebuilt
@@ -150,6 +158,12 @@ let
   );
   wideScope = {
     nodes = kids // {
+      asker = {
+        id = "asker";
+        kind = null;
+        parent = "root";
+        decls = { };
+      };
       root = {
         id = "root";
         kind = null;
@@ -157,9 +171,18 @@ let
         decls = { };
       };
     };
-    nodeOrder = [ "root" ] ++ map (i: "c${toString i}") range;
+    nodeOrder = [ "root" ] ++ map (i: "c${toString i}") range ++ [ "asker" ];
     kinds = null;
   };
+  # The children are listed in their written order, the asker last, so a gather's first and last
+  # values are `c0` and `c<n-1>` in every arm.
+  childList = i: if i == "root" then map (j: "c${toString j}") range ++ [ "asker" ] else [ ];
+  admitsParent = [
+    {
+      name = "admits-parent";
+      admits = l: l == "parent";
+    }
+  ];
 
   # ── FIXTURE B: a chain of depth n, one contribution each ⇒ gathered length n ──
   chainNodes = builtins.listToAttrs (
@@ -179,22 +202,31 @@ let
     kinds = null;
   };
 
-  run =
-    scope: attr: readId:
+  runWith =
+    marks: scope: attr: readId:
     (evalLib.eval
       {
         parseParent = i: (scope.nodes.${i} or { parent = null; }).parent;
       }
       {
-        children = _self: i: prelude.filterAttrs (_: node: node.parent == i) scope.nodes;
+        children =
+          _self: i:
+          if scope ? nodes.asker then
+            map (c: {
+              name = c;
+              value = scope.nodes.${c};
+            }) (childList i)
+          else
+            prelude.filterAttrs (_: node: node.parent == i) scope.nodes;
         imports = _self: _i: [ ];
-        marks = _: _: [ ];
+        inherit marks;
         gathered = attr;
       }
       scope
     ).get
       readId
       "gathered";
+  run = runWith (_: _: [ ]);
 
   out =
     if arm == "collectionAttr" then
@@ -203,6 +235,14 @@ let
       run wideScope (resolveLib.collectionAttr {
         combine = a: b: a ++ b;
       } "children" extractAt) "root"
+    else if arm == "collectionAttr-marked" then
+      runWith (_: _: admitsParent) wideScope (resolveLib.collectionAttr { } "children" extractAt) "root"
+    else if arm == "collectionAttr-ignoring" then
+      runWith (_: _: [ ]) wideScope (resolveLib.collectionAttr { } "children" (
+        _: i: if i == "asker" then [ ] else [ i ]
+      )) "root"
+    else if arm == "collectionAttr-siblings" then
+      run wideScope (resolveLib.collectionAttr { } "siblings" extractAt) "asker"
     else if arm == "inheritAll" then
       run deepScope (resolveLib.inheritAll { } extract) "n0"
     else if arm == "inheritAll-defect" then
