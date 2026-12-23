@@ -571,8 +571,9 @@ builtins.mapAttrs
           in
           if disagreeing != [ ] then
             throw (conflictingContribution first.identity mintKey first.site (head disagreeing).site)
-          # One record has no twin, and takes the path it took before the quotient below.
-          else if builtins.length records < 2 then
+          # One record has no twin, and takes the path it took before the quotient below. The test is
+          # `==` and not `<`, which Nix evaluates through a call whose operand is a thunk, one per node.
+          else if builtins.length records == 1 then
             {
               inherit (first)
                 identifier
@@ -607,7 +608,7 @@ builtins.mapAttrs
                 let
                   kept = contributed.content.${key};
                 in
-                if builtins.length vs < 2 then kept else carried kept (tail vs)
+                if builtins.length vs == 1 then kept else carried kept (tail vs)
               ) (map (r: r.content) records);
               sites = map (r: r.site) records;
             };
