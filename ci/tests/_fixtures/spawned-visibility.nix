@@ -63,6 +63,8 @@ let
   attributes = {
     children = _self: id: lib.filterAttrs (_: n: n.parent == id) nodes;
     imports = _self: _id: [ ];
+    # The two gathers read boundary marks, so the evaluation declares them (none, everywhere).
+    marks = _self: _id: [ ];
     # The two resolver traversals under test, declared on the fixture so the cells read them as
     # ordinary attributes. The siblings gather is asserted on the DECLARED child: on a spawned
     # host the traversal inherits the sibling asymmetry and gathers something pre-fix too.

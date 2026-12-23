@@ -255,6 +255,25 @@ let
   # accumulated list once per TARGET — a node's children, imports, ancestors or labelled edge set,
   # so the quantity grows with the graph rather than with anything an author writes down. A caller
   # supplying a `combine` still gets the left fold, unchanged and at the caller's own cost.
+  # `gathers self host child` — whether a gather at `host` takes `child` from its child list: the
+  # child's own marks on its `parent` edge. A listed child whose `.parent` is another node, or none,
+  # has no such edge to `host`, and is REFUSED by name rather than dropped: the list and the field
+  # state two different containments, and a silent drop would hide the mistake (a choice, as at a
+  # spawned child in the same state; the listings still report it). The reverse, a node whose
+  # `.parent` is `host` but which `host` does not list, is not gathered, silently: finding it would
+  # mean reading every node, and an inbound `parent` resolution does return it.
+  gathers =
+    self: host: child:
+    let
+      p = (self.node child).parent or null;
+    in
+    if p != host then
+      throw "gen-scope.collectionAttr: node '${host}' lists '${child}' among its children, but the parent of '${child}' is ${
+        if p == null then "null" else "'${p}'"
+      }; a gather reads the marks of the edge from the child to its parent, and there is none to '${host}'. Select by `.parent`, or gather a raw list by passing a function as `traverse`"
+    else
+      calculus.admitsEdge self child "parent";
+
   collectionAttr =
     {
       traverse,
@@ -269,13 +288,25 @@ let
           traverse self id
         else if traverse == relations.imports then
           oneHop "collectionAttr" relations.imports self id
+        # A child is gathered over its containment edge, child → parent, letter `parent`, which the
+        # CHILD authors, so the child's marks decide it (ADR-0026) whichever way it is read; the
+        # host's marks govern only its own way up, and are read here only so that an undeclared
+        # `marks` is refused at every node, as `resolve` refuses it. Not a resolution: one per child
+        # would walk the chain above it for cycles and read ancestors a declared body never named.
         else if traverse == "children" then
-          self._childOrder id
+          builtins.seq (calculus.nodeMarks self id) (builtins.filter (gathers self id) (self._childOrder id))
+        # A sibling is read up the asker's own edge and down the sibling's: the asker's marks decide
+        # the first, each sibling's the second.
         else if traverse == "siblings" then
           let
             p = (self.node id).parent;
           in
-          if p == null then [ ] else builtins.filter (cid: cid != id) (self._childOrder p)
+          builtins.seq (calculus.nodeMarks self id) (
+            if p == null || !(calculus.admitsEdge self id "parent") then
+              [ ]
+            else
+              builtins.filter (cid: cid != id && gathers self p cid) (self._childOrder p)
+          )
         # The two multi-step traversals are resolutions, so each reads the marks, D9
         # and the text-keyed id exactly as `resolve` does; a withheld edge drops its scopes silently.
         else if traverse == "ancestors" then
