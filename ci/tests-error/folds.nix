@@ -289,6 +289,27 @@ in
           + "$";
       };
     };
+    # `same` is a collapse too (ADR-0034): agreeing lists that would lose an edge are refused in
+    # `same`'s own name, naming the key, the kept fragment's site and the lost path.
+    test-same-refuses-a-non-string-collapse-that-would-lose-an-edge = {
+      expr =
+        let
+          a = builtins.toFile "folds-ctx-a" "a";
+        in
+        folds.same "k" (sited [
+          [ (builtins.unsafeDiscardStringContext a) ]
+          [ a ]
+        ]);
+      expectedError = {
+        type = "ThrownError";
+        msg =
+          "^"
+          + genPreludeLib.escapeRegex "gen-scope.folds.same: the fold at key 'k' collapses a non-string datum from s0 with 1 `==`-equal twin(s) whose store dependencies it does not carry ("
+          + ".*-folds-ctx-a"
+          + genPreludeLib.escapeRegex "); a collapse keeps its twins' dependency edges, and only a string can carry the union"
+          + "$";
+      };
+    };
     test-mergeAttrsDeep-names-itself-when-the-key-is-not-a-string = {
       expr = folds.mergeAttrsDeep 1 (sited [ ]);
       expectedError = {

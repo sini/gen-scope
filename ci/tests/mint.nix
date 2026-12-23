@@ -68,6 +68,31 @@ let
   # the prelude escapes and nixpkgs leaves bare. No literal there contains one, so the disagreement
   # cannot reach these patterns; a literal that grows one should be re-measured rather than assumed.
   exactly = msg: "^" + genPreludeLib.escapeRegex msg + "$";
+
+  # The quotient cells' instruments: a text carrying one store path, and the count of the paths a
+  # string carries. `==` cannot see a lost context, so every such cell counts.
+  ctx = n: t: "${builtins.substring 0 0 (toString (builtins.toFile "mint-ctx-${n}" n))}${t}";
+  ca = ctx "a" "x";
+  cb = ctx "b" "x";
+  ctxN = s: builtins.length (builtins.attrNames (builtins.getContext s));
+  didThrow = e: !(builtins.tryEval (builtins.deepSeq e null)).success;
+  # An emitter of node `n` at pass 1, of kind `service`, sited `site`, unless overridden.
+  em =
+    site: over:
+    {
+      pass = 1;
+      identifier = "n";
+      kind = "service";
+      relata = { };
+      content = { };
+      inherit site;
+    }
+    // over;
+  dbNode = em "s-db" {
+    pass = 0;
+    identifier = "db";
+    kind = "store";
+  };
 in
 {
   flake.tests.minting = {
@@ -582,6 +607,228 @@ in
         nodes = [ "carrier" ];
         content.tag = "well-formed";
       };
+    };
+
+    # ── A COLLAPSE IS A QUOTIENT (ADR-0034) ──
+    # Agreeing contributions are compared by `==`, which does not see string context, so each cell
+    # counts the store paths the kept string carries. Every kept STRING carries every emitter's:
+    # content values, the identifier, the kind and each relatum.
+    test-collapsed-content-carries-every-emitters-contexts = {
+      expr = map (r: ctxN r.nodes.n.content.k) [
+        (mint (withKinds [
+          (em "a" { content.k = "x"; })
+          (em "b" { content.k = ca; })
+        ]))
+        (mint (withKinds [
+          (em "a" { content.k = ca; })
+          (em "b" { content.k = "x"; })
+        ]))
+        # Across passes, with a third emitter that lacks the key.
+        (mint (withKinds [
+          (em "a" {
+            pass = 0;
+            content.k = ca;
+          })
+          (em "b" {
+            pass = 2;
+            content.k = cb;
+          })
+          (em "c" {
+            pass = 3;
+            content.o = 1;
+          })
+        ]))
+      ];
+      expected = [
+        1
+        1
+        2
+      ];
+    };
+    test-collapsed-identifier-and-relatum-carry-every-emitters-contexts = {
+      expr =
+        let
+          r = mint (withKinds [
+            dbNode
+            (em "a" {
+              identifier = ctx "ia" "app";
+              relata.backing = ctx "ra" "db";
+            })
+            (em "b" {
+              identifier = ctx "ib" "app";
+              relata.backing = ctx "rb" "db";
+            })
+          ]);
+        in
+        {
+          edges = builtins.length r.edges;
+          from = ctxN (builtins.head r.edges).from;
+          to = ctxN (builtins.head r.edges).to;
+        };
+      expected = {
+        edges = 1;
+        from = 2;
+        to = 2;
+      };
+    };
+    # The third of three emitters alone carries a context: it is kept everywhere.
+    test-a-third-emitters-context-is-kept = {
+      expr =
+        let
+          r = mint (withKinds [
+            dbNode
+            (em "a" {
+              identifier = "app";
+              relata.backing = "db";
+              content.k = "x";
+            })
+            (em "b" {
+              identifier = "app";
+              relata.backing = "db";
+              content.k = "x";
+            })
+            (em "c" {
+              identifier = ctx "i3" "app";
+              relata.backing = ctx "r3" "db";
+              content.k = ctx "k3" "x";
+            })
+          ]);
+        in
+        {
+          content = ctxN r.nodes.app.content.k;
+          from = ctxN (builtins.head r.edges).from;
+          to = ctxN (builtins.head r.edges).to;
+        };
+      expected = {
+        content = 1;
+        from = 1;
+        to = 1;
+      };
+    };
+    test-collapsed-kind-carries-every-emitters-contexts = {
+      expr =
+        ctxN
+          (mint (withKinds [
+            (em "a" { kind = ctx "ka" "service"; })
+            (em "b" { kind = ctx "kb" "service"; })
+          ])).nodes.n.kind;
+      expected = 2;
+    };
+    # The identity drops context, so twins carrying contexts mint the plain node's identity.
+    test-twins-with-contexts-mint-the-plain-identity = {
+      expr =
+        (mint (withKinds [
+          (em "a" {
+            identifier = ctx "ia" "n";
+            kind = ctx "ka" "service";
+            content.k = ca;
+          })
+          (em "b" {
+            identifier = ctx "ib" "n";
+            kind = ctx "kb" "service";
+            content.k = cb;
+          })
+        ])).nodes.n.identity == (mint (withKinds [ (em "a" { }) ])).nodes.n.identity;
+      expected = true;
+    };
+    # Controls: what the collapse does not touch reads as before.
+    test-collapse-leaves-sites-strata-conflicts-and-single-emitters-as-they-were = {
+      expr =
+        let
+          twins = mint (withKinds [
+            (em "a" { content.k = ca; })
+            (em "b" { content.k = cb; })
+          ]);
+          single = mint (withKinds [ (em "a" { content.k = ca; }) ]);
+        in
+        {
+          sites = twins.sites.n;
+          strata = twins.strata;
+          list =
+            (mint (withKinds [
+              (em "a" { content.l = [ "x" ]; })
+              (em "b" { content.l = [ "x" ]; })
+            ])).nodes.n.content;
+          conflict = didThrow (
+            mint (withKinds [
+              (em "a" { content.k = "x"; })
+              (em "b" { content.k = "y"; })
+            ])
+          );
+          single = {
+            ctx = ctxN single.nodes.n.content.k;
+            inherit (single.nodes.n) kind;
+            sites = single.sites.n;
+          };
+        };
+      expected = {
+        sites = [
+          "a"
+          "b"
+        ];
+        strata = 1;
+        list.l = [ "x" ];
+        conflict = true;
+        single = {
+          ctx = 1;
+          kind = "service";
+          sites = [ "a" ];
+        };
+      };
+    };
+    # Control: keys only one emitter writes are kept, unchanged, beside a collapsed one.
+    test-collapse-keeps-every-unshared-key-unchanged = {
+      expr =
+        let
+          r = mint (withKinds [
+            (em "a" {
+              content = {
+                k = "x";
+                p = 1;
+              };
+            })
+            (em "b" {
+              content = {
+                k = "x";
+                q = ca;
+              };
+            })
+          ]);
+        in
+        {
+          keys = builtins.attrNames r.nodes.n.content;
+          p = r.nodes.n.content.p;
+          q = [
+            r.nodes.n.content.q
+            (ctxN r.nodes.n.content.q)
+          ];
+        };
+      expected = {
+        keys = [
+          "k"
+          "p"
+          "q"
+        ];
+        p = 1;
+        q = [
+          "x"
+          1
+        ];
+      };
+    };
+    # ★ THE OPEN DEFECT, PINNED: a list (or set, or package) in minted content keeps the FIRST
+    # emitter's contexts only, because finding the loss means walking a value that may contain
+    # itself. It is an open defect with its own row (the class gen-merge has for agreeing
+    # non-strings), not an exception. A repair turns this cell red, which is the point: it must be
+    # noticed and the README sentence retired.
+    test-open-defect-a-collapsed-list-keeps-the-first-emitters-contexts-only = {
+      expr =
+        map ctxN
+          (mint (withKinds [
+            (em "a" { content.l = [ "x" ]; })
+            (em "b" { content.l = [ ca ]; })
+          ])).nodes.n.content.l;
+      expected = [ 0 ];
     };
   };
 }
