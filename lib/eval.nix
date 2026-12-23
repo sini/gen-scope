@@ -1492,8 +1492,8 @@ let
       # An attribute's class is a property of its declaration, not of the node it is read at, so
       # it is decided here, once per evaluation, and never per (node, attribute) application:
       #   0 resolutional, 1 the `nta` channel, 2 another child-bearing structural, 3 other structural.
-      # `quotientAttrs` is the same once-per-evaluation reading of a quotient-carrying circular
-      # declaration; `quotientAttrs.${a} or true` is false exactly at a declared, non-quotient name.
+      # The quotient test is NOT bound here: it is read in place at each site (see THE QUOTIENT TEST
+      # under `walkEntries`), so an evaluation allocates no per-attribute set for it.
       attrClass = builtins.mapAttrs (
         a: _:
         if !(structural.structural a) then
@@ -1504,9 +1504,6 @@ let
           2
         else
           3
-      ) runAttributes;
-      quotientAttrs = builtins.mapAttrs (
-        _: d: (d.kind or null) == "circular" && (d.carrier.quotient or null) == true
       ) runAttributes;
 
       # The two arms of the binding above, taken once each so the divergence the five collapsed
@@ -1655,8 +1652,15 @@ let
                     # is the per-node memo `get` reaches; this table is cost only. A quotient
                     # attribute is `null` here, so it never reaches `get` and the miss names it.
                     hostVals = builtins.mapAttrs (
-                      a: q: if q then null else (if acc != null then acc else self).get nodeId a
-                    ) quotientAttrs;
+                      a: _:
+                      if
+                        (runAttributes.${a}.kind or null) == "circular"
+                        && (runAttributes.${a}.carrier.quotient or null) == true
+                      then
+                        null
+                      else
+                        (if acc != null then acc else self).get nodeId a
+                    ) runAttributes;
                   in
                   builtins.mapAttrs (
                     name:
@@ -1673,10 +1677,19 @@ let
                                 # §2.3, §4.1): one selection, diagnosed only when it misses.
                                 getHostAt =
                                   a:
-                                  hostVals.${a}.${name}.${group}.${key}
-                                    or (hostAtMiss runAttributes (a: quotientAttrs.${a} or false) nodeId name group key a);
+                                  hostVals.${a}.${name}.${group}.${key} or (hostAtMiss runAttributes (
+                                    a:
+                                    (runAttributes.${a}.kind or null) == "circular"
+                                    && (runAttributes.${a}.carrier.quotient or null) == true
+                                  ) nodeId name group key a);
                                 getNta = deferred.getNtaAt (
-                                  if !(quotientAttrs.${ntaChannel} or true) then
+                                  if
+                                    runAttributes ? ${ntaChannel}
+                                    && !(
+                                      (runAttributes.${ntaChannel}.kind or null) == "circular"
+                                      && (runAttributes.${ntaChannel}.carrier.quotient or null) == true
+                                    )
+                                  then
                                     wrapped._eval.${ntaChannel}
                                   else
                                     self._childSet childNode.id ntaChannel
@@ -1684,7 +1697,14 @@ let
                                 node = tid: if tid == childNode.id then wrapped else self.node tid;
                                 get =
                                   tid: a:
-                                  if tid == childNode.id && !(quotientAttrs.${a} or true) then
+                                  if
+                                    tid == childNode.id
+                                    && runAttributes ? ${a}
+                                    && !(
+                                      (runAttributes.${a}.kind or null) == "circular"
+                                      && (runAttributes.${a}.carrier.quotient or null) == true
+                                    )
+                                  then
                                     if attrClass.${a} == 2 then wrapped._eval.${a}.nodes else wrapped._eval.${a}
                                   else
                                     self.get tid a;
@@ -1708,10 +1728,19 @@ let
                               # §2.3, §4.1): one selection, diagnosed only when it misses.
                               getHostAt =
                                 a:
-                                hostVals.${a}.${name}.${group}.${key}
-                                  or (hostAtMiss runAttributes (a: quotientAttrs.${a} or false) nodeId name group key a);
+                                hostVals.${a}.${name}.${group}.${key} or (hostAtMiss runAttributes (
+                                  a:
+                                  (runAttributes.${a}.kind or null) == "circular"
+                                  && (runAttributes.${a}.carrier.quotient or null) == true
+                                ) nodeId name group key a);
                               getNta = deferred.getNtaAt (
-                                if !(quotientAttrs.${ntaChannel} or true) then
+                                if
+                                  runAttributes ? ${ntaChannel}
+                                  && !(
+                                    (runAttributes.${ntaChannel}.kind or null) == "circular"
+                                    && (runAttributes.${ntaChannel}.carrier.quotient or null) == true
+                                  )
+                                then
                                   wrapped._eval.${ntaChannel}
                                 else
                                   self._childSet childNode.id ntaChannel
@@ -1719,7 +1748,14 @@ let
                               node = tid: if tid == childNode.id then wrapped else self.node tid;
                               get =
                                 tid: a:
-                                if tid == childNode.id && !(quotientAttrs.${a} or true) then
+                                if
+                                  tid == childNode.id
+                                  && runAttributes ? ${a}
+                                  && !(
+                                    (runAttributes.${a}.kind or null) == "circular"
+                                    && (runAttributes.${a}.carrier.quotient or null) == true
+                                  )
+                                then
                                   if attrClass.${a} == 2 then wrapped._eval.${a}.nodes else wrapped._eval.${a}
                                 else
                                   self.get tid a;
@@ -1784,7 +1820,14 @@ let
             deferred.getNtaAt =
               # The host's product, as built (`ntaTarget`), read once per reader rather than once per child read.
               product: host: name: group: key: attrName:
-              if !round.open && !(quotientAttrs.${attrName} or true) then
+              if
+                !round.open
+                && runAttributes ? ${attrName}
+                && !(
+                  (runAttributes.${attrName}.kind or null) == "circular"
+                  && (runAttributes.${attrName}.carrier.quotient or null) == true
+                )
+              then
                 if attrClass.${attrName} == 2 then
                   (product.${name}.${group}.${key}._eval or (ntaMember "`getNta`" product host name group key)._eval)
                   .${attrName}.nodes
@@ -1799,7 +1842,10 @@ let
                   builtins.seq child (
                     throw "gen-scope.nta: `getNta`: unknown attribute '${attrName}' on NTA '${name}' group '${group}' key '${key}' of host '${host}' (in self.get)"
                   )
-                else if quotientAttrs.${attrName} or false then
+                else if
+                  (runAttributes.${attrName}.kind or null) == "circular"
+                  && (runAttributes.${attrName}.carrier.quotient or null) == true
+                then
                   builtins.seq child (
                     throw "gen-scope.nta: `getNta`: '${attrName}' on NTA '${name}' group '${group}' key '${key}' of host '${host}' demands a raw value of a quotient-converged instance — its carrier declares `quotient = true`, so what converged is a class representative under the declared order and not a fixed point of the step; `getNta` reads raw values only (in self.get)"
                   )
@@ -2560,8 +2606,10 @@ let
             # wants the node set AND its order pays for a single walk.
             deferred.walkEntries = prelude.concatMap self._walkFrom checked.nodeOrder;
 
-            # THE QUOTIENT TEST is `quotientAttrs.${a} or false`, read in place at each site rather than
-            # bound, so an evaluation allocates nothing for it. `effectiveAttributes` yields one
+            # THE QUOTIENT TEST is the declaration's own `kind` and `carrier.quotient`, read in place at
+            # each site through `runAttributes` rather than bound, so an evaluation allocates nothing for
+            # it. Every site writes it in ONE spelling, and `ci/tests/quotient-in-place.nix` pins the
+            # spelling, its site count and each site's behaviour. `effectiveAttributes` yields one
             # node-independent attribute set, so the test is total over every attribute an accessor
             # can name: `isQuotientDecl` at a declared name (a function and a malformed carrier are
             # `false` there), and `false` at an undeclared one.
@@ -2608,7 +2656,10 @@ let
             # anything, on the declarations the other one serves.
             get =
               id: attrName:
-              if quotientAttrs.${attrName} or false then
+              if
+                (runAttributes.${attrName}.kind or null) == "circular"
+                && (runAttributes.${attrName}.carrier.quotient or null) == true
+              then
                 builtins.seq (identifier "self.get" id) (throw (rawOnQuotient id attrName))
               else
               # The projection is written in place on the declaration's class, so a read allocates
@@ -2641,7 +2692,13 @@ let
             _childSet = id: attrName: demand "self.get" id attrName;
             getRepresentative =
               id: attrName:
-              if (runAttributes ? ${attrName}) && !(quotientAttrs.${attrName} or false) then
+              if
+                (runAttributes ? ${attrName})
+                && !(
+                  (runAttributes.${attrName}.kind or null) == "circular"
+                  && (runAttributes.${attrName}.carrier.quotient or null) == true
+                )
+              then
                 builtins.seq (identifier "self.getRepresentative" id) (throw (repOnNonQuotient id attrName))
               else
                 demand "self.getRepresentative" id attrName;
@@ -2672,7 +2729,14 @@ let
                       get =
                         tid: a:
                         if
-                          tid == id && !round.open && n ? _eval && runAttributes ? ${a} && !(quotientAttrs.${a} or false)
+                          tid == id
+                          && !round.open
+                          && n ? _eval
+                          && runAttributes ? ${a}
+                          && !(
+                            (runAttributes.${a}.kind or null) == "circular"
+                            && (runAttributes.${a}.carrier.quotient or null) == true
+                          )
                         then
                           if attrClass.${a} == 2 then n._eval.${a}.nodes else n._eval.${a}
                         else

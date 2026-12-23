@@ -56,6 +56,7 @@
     ./tests-error/nta.nix
     ./tests-error/spawn-and-nta-modes.nix
     ./tests-error/circular.nix
+    ./tests-error/quotient-in-place.nix
     ./tests-error/scc.nix
     ./tests-error/calculus-and-resolution.nix
     ./tests-error/codomain-and-contracts.nix
