@@ -1340,25 +1340,41 @@ let
     entry: checked: attributes:
     let
       kinds = checked.kinds or null;
+      # The channels the evaluator adds, as ONE right operand: the caller's set is copied once,
+      # whichever of the three channels are present. `a // b // c` is `a // (b // c)` over the
+      # same keys, so this is the set the three chained updates built, with one copy instead of
+      # three.
+      selection = selectAmong checked.nodes attributes.${selectionChannel};
+      spawn = spawnFrom kinds checked.nodes;
+      # The `nta` channel runs only where some registered kind declares an NTA: a registry that
+      # declares none has no `nta` child to carry, and its attribute set stays what it was.
+      nta = ntaFrom kinds checked.nodes run;
       run =
-        selected
-        // {
-          ${spawnChannel} = spawnFrom kinds checked.nodes;
-        }
-        # The `nta` channel runs only where some registered kind declares an NTA: a registry that
-        # declares none has no `nta` child to carry, and its attribute set stays what it was.
+        attributes
         // (
           if builtins.any (k: (k.nta or { }) != { }) (builtins.attrValues kinds.kinds) then
-            { ${ntaChannel} = ntaFrom kinds checked.nodes run; }
+            if attributes ? ${selectionChannel} then
+              {
+                ${selectionChannel} = selection;
+                ${spawnChannel} = spawn;
+                ${ntaChannel} = nta;
+              }
+            else
+              {
+                ${spawnChannel} = spawn;
+                ${ntaChannel} = nta;
+              }
+          else if attributes ? ${selectionChannel} then
+            {
+              ${selectionChannel} = selection;
+              ${spawnChannel} = spawn;
+            }
           else
-            { }
+            { ${spawnChannel} = spawn; }
         );
       selected =
         if attributes ? ${selectionChannel} then
-          attributes
-          // {
-            ${selectionChannel} = selectAmong checked.nodes attributes.${selectionChannel};
-          }
+          attributes // { ${selectionChannel} = selection; }
         else
           attributes;
     in
