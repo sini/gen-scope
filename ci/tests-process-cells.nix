@@ -876,6 +876,70 @@ let
     in
     forced r (builtins.length r);
 
+  # ── THE QUOTIENT AT `same` AND `mintStrata` (ADR-0034) ──
+  # A text carrying one store path; `--readonly-mode` computes the path and writes nothing.
+  ctxText = "${builtins.substring 0 0 (toString (builtins.toFile "proc-ctx" "a"))}x";
+  # `n` fragments of one text carrying one context, through `same`: every twin is absorbed. The
+  # value is the hand-derived fragment count, n.
+  sameTwinsCost =
+    n:
+    let
+      r = folds.same "k" (edgesOf (_: ctxText) n);
+    in
+    forced r (n - 1 + builtins.length (builtins.attrNames (builtins.getContext r)));
+  # `n` emitters of ONE node, each writing its own content key: nothing collapses, and the content
+  # twins are gathered in one pass. The rejected arm finds each key's contributors by a scan of every
+  # record per key. The value is the hand-derived key count, n.
+  disjointEmitters =
+    n:
+    builtins.genList (i: {
+      pass = 0;
+      identifier = "n";
+      kind = "k";
+      relata = { };
+      content."k${toString i}" = "v";
+      site = "e${toString i}";
+    }) n;
+  mintDisjointCost =
+    impl: n:
+    let
+      es = disjointEmitters n;
+      r =
+        if impl == "fold" then
+          (shipped.mintStrata { } es).nodes.n.content
+        else
+          builtins.listToAttrs (
+            map (k: {
+              name = k;
+              value = map (e: e.content.${k}) (builtins.filter (e: e.content ? ${k}) es);
+            }) (builtins.concatMap (e: builtins.attrNames e.content) es)
+          );
+    in
+    forced r (builtins.length (builtins.attrNames r));
+  # Two emitters of one node whose content contains itself: `mintStrata` accepts it, so the
+  # quotient must not walk it. A walk, or a scan before one, overflows past `tryEval`, which is why
+  # this cell is a process exit. The value is the self-containing set's field count, 2.
+  mintCyclic =
+    let
+      s = {
+        self = s;
+        v = "x";
+      };
+      emit = site: {
+        pass = 0;
+        identifier = "n";
+        kind = "k";
+        relata = { };
+        content.s = s;
+        inherit site;
+      };
+      r = shipped.mintStrata { } [
+        (emit "a")
+        (emit "b")
+      ];
+    in
+    builtins.length (builtins.attrNames r.nodes.n.content.s.self);
+
   # One dedup group of `n` claims, each writing its own resource key: the
   # group's per-key combination over `n` keys and `n` contributors. The runner reads the
   # evaluator's function calls at three sizes and requires linear growth; a per-key scan of the
@@ -1044,5 +1108,25 @@ else if arm == "set-one-fold-400" then
   setOneCost 400
 else if arm == "set-one-fold-1600" then
   setOneCost 1600
+else if arm == "same-twins-100" then
+  sameTwinsCost 100
+else if arm == "same-twins-400" then
+  sameTwinsCost 400
+else if arm == "same-twins-1600" then
+  sameTwinsCost 1600
+else if arm == "mint-disjoint-100" then
+  mintDisjointCost "fold" 100
+else if arm == "mint-disjoint-400" then
+  mintDisjointCost "fold" 400
+else if arm == "mint-disjoint-1600" then
+  mintDisjointCost "fold" 1600
+else if arm == "mint-disjoint-scan-100" then
+  mintDisjointCost "scan" 100
+else if arm == "mint-disjoint-scan-400" then
+  mintDisjointCost "scan" 400
+else if arm == "mint-disjoint-scan-1600" then
+  mintDisjointCost "scan" 1600
+else if arm == "mint-cyclic" then
+  mintCyclic
 else
   throw "tests-process-cells: unknown arm '${arm}'"

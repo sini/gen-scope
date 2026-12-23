@@ -660,8 +660,8 @@ in
     };
   };
 
-  # ── `set` AND `mergeAttrsDeep` ──
-  # The two `==`-collapsing folds. Each collapse is a quotient: the kept value
+  # ── `same`, `set` AND `mergeAttrsDeep` ──
+  # The three `==`-collapsing folds. Each collapse is a quotient: the kept value
   # carries its twins' store contexts, so the context cells count the paths the kept value carries,
   # against `unique`'s own count on the same twins as the control. Every refusal's TEXT is pinned in
   # `../tests-error.nix` `folds-refusals`; the cells here pin that each is reached.
@@ -846,6 +846,177 @@ in
           { a = mkIf false { y = 2; }; }
         ]);
         expected = true;
+      };
+      # ── `same` IS A COLLAPSE TOO (ADR-0034) ──
+      # Agreeing fragments are compared by `==`, so the kept value carries every fragment's
+      # contexts: both orders, a plain first, and four fragments.
+      test-same-carries-every-fragments-contexts = {
+        expr = map (vs: ctxN (folds.same "k" (sited vs))) [
+          [
+            ca
+            cb
+          ]
+          [
+            cb
+            ca
+          ]
+          [
+            "x"
+            ca
+          ]
+          [
+            "x"
+            ca
+            "x"
+            cb
+          ]
+        ];
+        expected = [
+          2
+          2
+          1
+          2
+        ];
+      };
+      # A list or a set that would lose a context is refused (the text: `../tests-error.nix`).
+      test-same-refuses-a-list-or-set-that-would-lose-a-context = {
+        expr = map didThrow [
+          (folds.same "k" (sited [
+            [ "x" ]
+            [ ca ]
+          ]))
+          (folds.same "k" (sited [
+            { a = "x"; }
+            { a = ca; }
+          ]))
+        ];
+        expected = [
+          true
+          true
+        ];
+      };
+      # Controls: nothing to lose, so each is served as before.
+      test-same-serves-collapses-that-lose-nothing = {
+        expr =
+          let
+            drv = {
+              type = "derivation";
+              name = "d";
+              outPath = ca;
+            };
+          in
+          [
+            (folds.same "k" (sited [
+              { a.b = [ 1 ]; }
+              { a.b = [ 1 ]; }
+            ]))
+            (map ctxN (
+              folds.same "k" (sited [
+                [ ca ]
+                [ ca ]
+              ])
+            ))
+            (ctxN
+              (folds.same "k" (sited [
+                drv
+                drv
+              ])).outPath
+            )
+            (map ctxN (folds.same "k" (sited [ [ ca ] ])))
+            # The kept list already carries the context its twin would lose: served, 1.
+            (map ctxN (
+              folds.same "k" (sited [
+                [ ca ]
+                [ "x" ]
+              ])
+            ))
+          ];
+        expected = [
+          { a.b = [ 1 ]; }
+          [ 1 ]
+          1
+          [ 1 ]
+          [ 1 ]
+        ];
+      };
+      # Controls: what `same` refused before still refuses, before any context is read.
+      test-same-still-refuses-conflicts-functions-and-the-empty-list = {
+        expr = map didThrow [
+          (folds.same "k" (sited [
+            "a"
+            "b"
+          ]))
+          (folds.same "k" (sited [
+            (_: 1)
+            (_: 1)
+          ]))
+          (folds.same "k" (sited [
+            ca
+            "y"
+          ]))
+          (folds.same "k" (sited [ ]))
+        ];
+        expected = [
+          true
+          true
+          true
+          true
+        ];
+      };
+      # The repair is in the fold, so a fold that delegates to `same` carries it.
+      test-same-carries-contexts-through-bykey-and-typed = {
+        expr =
+          let
+            stringChecker.verify = v: if builtins.isString v then null else "not a string";
+          in
+          [
+            (ctxN
+              (folds.byKey { a = folds.same; } "k" (sited [
+                { a = ca; }
+                { a = cb; }
+              ])).a
+            )
+            (ctxN (
+              folds.typed stringChecker folds.same "k" (sited [
+                ca
+                cb
+              ])
+            ))
+          ];
+        expected = [
+          2
+          2
+        ];
+      };
+      # `absorb` refuses a coercible non-derivation set with siblings even when no context exists,
+      # as `set` and `mergeAttrsDeep` do. One such fragment has no twin and is served.
+      test-same-refuses-two-equal-coercible-sets-with-siblings = {
+        expr = [
+          (didThrow (
+            folds.same "k" (sited [
+              {
+                outPath = "/x";
+                v = 1;
+              }
+              {
+                outPath = "/x";
+                v = 1;
+              }
+            ])
+          ))
+          (succeeds (
+            folds.same "k" (sited [
+              {
+                outPath = "/x";
+                v = 1;
+              }
+            ])
+          ))
+        ];
+        expected = [
+          true
+          true
+        ];
       };
       test-refusals-are-reached = {
         expr = map didThrow [

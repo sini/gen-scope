@@ -166,6 +166,7 @@
 }:
 let
   inherit (prelude)
+    absorb
     attrNames
     concatMap
     filter
@@ -181,6 +182,7 @@ let
     tail
     unique
     ;
+  inherit (builtins) isString zipAttrsWith;
 
   # The round-loop forcing, taken from the module that defines it rather than written a second time:
   # two copies of a discipline agree only for as long as someone keeps them in step, and the entry's
@@ -239,6 +241,28 @@ let
   # their own map, so an emitter whose content carries this name is merging a content key and not
   # colliding with anything.
   mintKey = "identity";
+
+  # ── A COLLAPSE IS A QUOTIENT (ADR-0034) ──
+  # The merge compares agreeing contributions by `==`, which does not see string context, so keeping
+  # the first record's strings would keep one emitter's store dependencies. Each kept STRING absorbs
+  # its twins' through gen-prelude's `absorb`, the construction `folds.set` uses: a content value,
+  # the identifier, the kind and each relatum. A string always carries the union, so this adds no
+  # refusal and the door names below are never rendered.
+  #
+  # ★ STRINGS ONLY, SO NO MINTED VALUE IS WALKED. Content may contain itself, which `mintStrata`
+  # accepts, and a walk of such a value, or a scan before it, overflows uncatchably. A list, set or
+  # package in `content` therefore SILENTLY keeps the first emitter's dependencies only: an open
+  # defect, stated in the README, and not an exception to the rule.
+  carried =
+    kept: twins:
+    if isString kept then
+      absorb {
+        fn = "gen-scope.mintStrata";
+        subject = "a collapsed node";
+        at = "";
+      } kept twins
+    else
+      kept;
 
   # ── THE TWO REFUSAL TEXTS ──
   # Each names the coordinates that let a reader find the construction rather than the symptom: the
@@ -547,7 +571,8 @@ builtins.mapAttrs
           in
           if disagreeing != [ ] then
             throw (conflictingContribution first.identity mintKey first.site (head disagreeing).site)
-          else
+          # One record has no twin, and takes the path it took before the quotient below.
+          else if builtins.length records < 2 then
             {
               inherit (first)
                 identifier
@@ -558,10 +583,32 @@ builtins.mapAttrs
               inherit (contributed) content;
               # `sites` names every contributing record's site, computed directly from `records`
               # rather than reused from `contributed.sites`: that accumulator writes a content key's
-              # site only on the fold branch that first sees the key (mint.nix:381-397 above), so a
-              # second agreeing producer's site is unrecoverable from it even read as-is. `records`
-              # is the full agreeing group at this point — a disagreement has already thrown above —
-              # so this enumerates every producer, in the group's own schedule/within order.
+              # site only on the fold branch that first sees the key (the fold above), so a second
+              # agreeing producer's site is unrecoverable from it even read as-is. `records` is the
+              # full agreeing group at this point — a disagreement has already thrown above — so
+              # this enumerates every producer, in the group's own schedule/within order.
+              sites = map (r: r.site) records;
+            }
+          # ── A COLLAPSE IS A QUOTIENT (ADR-0034); see `carried` above ──
+          # The content twins are gathered in ONE `zipAttrsWith` pass over the records, after the fold
+          # above has decided every conflict, so a key with one contributor is returned as it is and a
+          # shape that collapses nothing stays linear.
+          else
+            let
+              rest = tail records;
+            in
+            {
+              inherit (first) identity;
+              identifier = carried first.identifier (map (r: r.identifier) rest);
+              kind = carried first.kind (map (r: r.kind) rest);
+              relata = mapAttrs (label: v: carried v (map (r: r.relata.${label}) rest)) first.relata;
+              content = zipAttrsWith (
+                key: vs:
+                let
+                  kept = contributed.content.${key};
+                in
+                if builtins.length vs < 2 then kept else carried kept (tail vs)
+              ) (map (r: r.content) records);
               sites = map (r: r.site) records;
             };
 
