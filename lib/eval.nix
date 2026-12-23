@@ -32,6 +32,18 @@ let
   # the circular carrier decides it of a `leq` exactly as the kind registry decides it of a `resolve`.
   callable = prelude.isApplicable;
 
+  # The round state an evaluation starts in, with no round open (the fields are read at `mkAccessor`
+  # in `eval`). It reads nothing of any evaluation, so it is one constant shared by all of them.
+  closedRound = {
+    open = false;
+    members = { };
+    qsnap = { };
+    level = 0;
+    provisional = false;
+    path = [ ];
+    qcur = { };
+  };
+
   # The accessors' identifier arguments are node identifiers; anything else is refused by the
   # accessor's name before it reaches an attribute lookup. It answers the identifier's TEXT: an id
   # may carry store-path string context (`baseNameOf pkgs.hello`) and an attribute name cannot, so
@@ -1526,15 +1538,7 @@ let
       #                 declarations on that segment and nothing else
       #   qcur        — the in-progress iterate of each nested ascent on the path, served to a
       #                 re-entry whose segment carries no quotient declaration
-      closedRound = {
-        open = false;
-        members = { };
-        qsnap = { };
-        level = 0;
-        provisional = false;
-        path = [ ];
-        qcur = { };
-      };
+      # `closedRound` is the file-level constant: it reads nothing of this evaluation.
       mkAccessor =
         round:
         prelude.fix (
