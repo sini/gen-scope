@@ -32,6 +32,10 @@ let
   # the circular carrier decides it of a `leq` exactly as the kind registry decides it of a `resolve`.
   callable = prelude.isApplicable;
 
+  # `eval`'s default decision, bound by name so the defaulted formal shares this value rather
+  # than allocating a selection of it per evaluation.
+  inherit (interface) coldDecision;
+
   # The round state an evaluation starts in, with no round open (the fields are read at `mkAccessor`
   # in `eval`). It reads nothing of any evaluation, so it is one constant shared by all of them.
   closedRound = {
@@ -1395,7 +1399,7 @@ let
       attributes,
       parseParent ? null,
       prior ? null,
-      decision ? interface.coldDecision,
+      decision ? coldDecision,
       provenance ? [ ],
       # THE CONTRACTED DECLARED RELATION — the value `gen-graph.mkDeclaredEdges` returns, and
       # nothing else. Its absence is a THIRD state rather than the empty relation: `null` says NO
