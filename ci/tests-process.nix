@@ -412,9 +412,25 @@
           sized set-one-fold
           growsUnder list 5 || die set-one-fold "list.elements grow faster than linear in the twins: $c_list_100 / $c_list_400 / $c_list_1600"
 
+          # `same` and `mintStrata` keep every contributor's contexts (ADR-0034). `same` over n
+          # twins absorbs each once: under 5x in calls and list cells. n emitters of one node, each
+          # with its own key, collapse nothing: under 5x in calls, where a scan of every record per
+          # key (the control, run beside it) is quadratic. Set cells are not held: the content fold
+          # already copies its accumulator per new key, a term the quotient neither adds nor removes.
+          sized same-twins
+          growsUnder calls 5 || die same-twins "function calls grow faster than linear in the twins: $c_calls_100 / $c_calls_400 / $c_calls_1600"
+          growsUnder list 5 || die same-twins "list.elements grow faster than linear in the twins: $c_list_100 / $c_list_400 / $c_list_1600"
+          sized mint-disjoint
+          growsUnder calls 5 || die mint-disjoint "function calls grow faster than linear in the emitters: $c_calls_100 / $c_calls_400 / $c_calls_1600"
+          sized mint-disjoint-scan
+          growsUnder calls 5 && die mint-disjoint-scan "the control's calls read linear ($c_calls_100 / $c_calls_400 / $c_calls_1600): the counter does not discriminate"
+          # Content that contains itself is served: the quotient walks no minted value. A walk dies
+          # past `tryEval`, so the verdict is this process's exit.
+          answers mint-cyclic "$libSrc" 2
+
           # 0/0 is a false pass: the runner must have executed every cell above.
-          [ "$ran" = "66" ] || die runner "expected 66 evaluations, ran $ran"
-          echo "tests-process: 66 cells, every exit read unpiped, every death on its named channel; nta-cyc channel: $(cat "$TMPDIR/channel-nta-cyc")" > $out
+          [ "$ran" = "76" ] || die runner "expected 76 evaluations, ran $ran"
+          echo "tests-process: 76 cells, every exit read unpiped, every death on its named channel; nta-cyc channel: $(cat "$TMPDIR/channel-nta-cyc")" > $out
         ''
         + ''
           cat "$out"

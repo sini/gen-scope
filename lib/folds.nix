@@ -339,7 +339,7 @@ let
 
   # ── `same`: ALL FRAGMENTS AGREE, AND THEY MUST BE COMPARABLE FOR THAT TO BE A QUESTION ──
   # Duplicate contributions that must agree are provisioned once. Returns the first fragment's value,
-  # which is the whole content of "they agree".
+  # carrying every fragment's store contexts: "they agree" up to `==`, which does not see context.
   #
   # ★★ THE GUARD IS A PRECONDITION OF THE COMPARISON AND NOT A REPAIR OF ITS DIAGNOSTIC. Nix's `==`
   # is not an equivalence relation over values containing functions — it is not even reflexive
@@ -405,13 +405,39 @@ let
   #   a fragment INEXPRESSIBLE rather than well-rendered. Refusing it early is the same direction
   #   arrived at earlier, so the refusal is a step toward that construction; rendering it politely
   #   would be a step away, and a comfortable one that removes the pressure to build the real thing.
+  #
+  # ── A COLLAPSE IS A QUOTIENT (ADR-0034), as at `set` and `mergeAttrsDeep` ──
+  # `==` is blind to string context, so returning the first fragment as it is would keep one
+  # contributor's store dependencies and drop the rest. Once `agree` has admitted and compared every
+  # fragment, the kept value absorbs its twins' edges through gen-prelude's `absorb`: a string
+  # carries the union, in any order, and a list or set that would lose one is refused by name. The
+  # scan inside `agree` has walked every fragment, which is the precondition `absorb`'s edge walk
+  # owes its totality to. One fragment has no twin and takes the path it took before.
+  #
+  # ★ `absorb` also refuses a set holding a coercible set that is not a derivation and has other
+  # attributes, EVEN WHEN NO CONTEXT EXISTS (`{ outPath = "/x"; v = 1; }` twice), as `set` and
+  # `mergeAttrsDeep` already do. ADR-0034 requires that refusal at gen-view's dedup only; here it is
+  # a default shared with the other two folds, and an exact check (the scan has already walked such
+  # a set) is the alternative.
   same =
     key: es:
     admit "same" key es (
       if es == [ ] then
         throw "gen-scope.folds.same: empty fragment list for key '${key}'"
       else
-        agree "same" (h: "key '${key}' has ${fromSite h} carrying ${h.what}") key es
+        let
+          kept = agree "same" (h: "key '${key}' has ${fromSite h} carrying ${h.what}") key es;
+        in
+        if length es < 2 then
+          kept
+        else
+          seq kept (
+            absorb {
+              fn = "gen-scope.folds.same";
+              subject = "the fold at key '${key}'";
+              at = " from ${(head es).site}";
+            } kept (values (tail es))
+          )
     );
 
   # `agree fold position key es` — `same`'s precondition and comparison, under the name of the fold
