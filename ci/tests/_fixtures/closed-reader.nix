@@ -365,6 +365,14 @@ let
       stratum = "structural";
       compute = _: _: [ ];
     };
+    # The "children" gather reads each child's boundary marks; an equation record, as `imports` is.
+    marks = {
+      name = "marks";
+      kind = "synthesized";
+      readsAttrs = [ ];
+      stratum = "structural";
+      compute = _: _: [ ];
+    };
     val = res "val" (self: id: (self.node id).decls.v or 0);
     names = res "names" (self: _: probeNames self);
   }

@@ -63,6 +63,8 @@ let
   attrs = {
     imports = _: _: [ ];
     children = _: _: { };
+    # The "children" gather reads each child's boundary marks, so the evaluation declares them.
+    marks = _: _: [ ];
   };
   evOf = kinds: genScope.eval { inherit parseParent; } attrs (scopeOf kinds);
   one = builder: evOf (hostWith [ "member" ] { member = builder; });

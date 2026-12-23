@@ -49,7 +49,7 @@ tmp=$(mktemp -d)
 trap 'rm -rf "$tmp"' EXIT
 
 sizes=${*:-"125 250 500 1000"}
-arms="collectionAttr collectionAttr-defect inheritAll inheritAll-defect"
+arms="collectionAttr collectionAttr-marked collectionAttr-ignoring collectionAttr-siblings collectionAttr-defect inheritAll inheritAll-defect"
 axes="list updates"
 
 # The budget as an exact integer comparison, so the refusal never depends on a float tool being
@@ -139,7 +139,7 @@ for arm in $arms; do
     # WHO IS ASSERTED ON WHICH AXIS, stated rather than implied. Both shipped arms are held to the
     # budget on `list`; only `inheritAll` is held on `updates` — `collectionAttr` has no `//` to hold.
     case "$arm:$axis" in
-      collectionAttr:list | inheritAll:list | inheritAll:updates)
+      collectionAttr:list | collectionAttr-marked:list | collectionAttr-ignoring:list | collectionAttr-siblings:list | inheritAll:list | inheritAll:updates)
         [ "$overruns" -eq 0 ] || refuse "$arm $axis overran the budget on $overruns of $ratios doublings"
         ;;
       collectionAttr-defect:list | inheritAll-defect:list | inheritAll-defect:updates)
