@@ -424,20 +424,21 @@ let
     admit "same" key es (
       if es == [ ] then
         throw "gen-scope.folds.same: empty fragment list for key '${key}'"
+      # One fragment has no twin. The test is `==` and not `<`, which Nix evaluates through a call
+      # whose operand is a thunk: one per fold, on the path every singleton takes.
+      else if length es == 1 then
+        agree "same" (h: "key '${key}' has ${fromSite h} carrying ${h.what}") key es
       else
         let
           kept = agree "same" (h: "key '${key}' has ${fromSite h} carrying ${h.what}") key es;
         in
-        if length es < 2 then
-          kept
-        else
-          seq kept (
-            absorb {
-              fn = "gen-scope.folds.same";
-              subject = "the fold at key '${key}'";
-              at = " from ${(head es).site}";
-            } kept (values (tail es))
-          )
+        seq kept (
+          absorb {
+            fn = "gen-scope.folds.same";
+            subject = "the fold at key '${key}'";
+            at = " from ${(head es).site}";
+          } kept (values (tail es))
+        )
     );
 
   # `agree fold position key es` — `same`'s precondition and comparison, under the name of the fold
