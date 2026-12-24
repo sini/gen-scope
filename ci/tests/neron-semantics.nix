@@ -1065,7 +1065,7 @@ in
   # === subtypeOf (van Antwerpen 2018 §2.3) ===
 
   flake.tests.subtype = {
-    # A's decls are a subset of B's — A subtypes B
+    # A's decls are a subset of B's — A's names are within B's
     test-subtype-subset = {
       expr =
         let
@@ -1092,7 +1092,7 @@ in
       expected = true;
     };
 
-    # A has a field B doesn't — not a subtype
+    # A has a field B doesn't — A's names are not within B's
     test-not-subtype-extra-field = {
       expr =
         let
@@ -1148,7 +1148,7 @@ in
       expected = true;
     };
 
-    # Empty decls subtypes everything
+    # Empty decls: its names are within every node's
     test-empty-subtypes-all = {
       expr =
         let

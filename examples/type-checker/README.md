@@ -4,7 +4,7 @@ Structural record types and class inheritance via scope graphs, implementing the
 
 ## What it demonstrates
 
-Record types are modeled as scopes with field declarations. Record extension uses R (record) edges. Class inheritance uses E (extension) edges. Structural subtyping checks that one scope's fields are a subset of another's. HOAG synthesis instantiates generic types.
+Record types are modeled as scopes with field declarations. Record extension uses R (record) edges. Class inheritance uses E (extension) edges. `subtypeOf` checks that one scope's field names are a subset of another's (field-name inclusion, not record subtyping). HOAG synthesis instantiates generic types.
 
 ```
 type Point2D = { x: Num, y: Num }
@@ -23,7 +23,7 @@ distance(p3, origin)  -- OK: Point3D <: Point2D
 
 | Feature                         | Paper                   | What it tests                                           |
 | ------------------------------- | ----------------------- | ------------------------------------------------------- |
-| `subtypeOf`                     | van Antwerpen 2018 §2.3 | Point2D \<: Point3D, structural field subset check      |
+| `subtypeOf`                     | van Antwerpen 2018 §2.3 | Point2D's field names are within Point3D's              |
 | Custom edge labels (R, E)       | van Antwerpen 2018 §2.1 | Record extension and class inheritance as labeled edges |
 | `followEdge` / `collectByLabel` | van Antwerpen 2018 §2.1 | Traverse custom edges for field collection              |
 | Scoped relations                | van Antwerpen 2018 §2.1 | Separate type vs value namespaces via `rels`            |
@@ -33,7 +33,7 @@ distance(p3, origin)  -- OK: Point3D <: Point2D
 
 ## Tests
 
-23 tests covering: structural subtyping (positive/negative), record field extension via R edges, class inheritance via E edges, scoped type/value namespaces, HOAG generic instantiation, typed queries, and ambiguity detection.
+23 tests covering: field-name inclusion (positive/negative), record field extension via R edges, class inheritance via E edges, scoped type/value namespaces, HOAG generic instantiation, typed queries, and ambiguity detection.
 
 ```bash
 # --apply forces every cell: without it a failed test renders as «error: …» and the command still exits 0

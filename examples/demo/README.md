@@ -26,7 +26,7 @@ The single-file flake exposes one output attribute per concept:
 | `hoagSynthesis`        | dynamic node synthesis (higher-order AG)                                                         |
 | `circularAttributes`   | fixpoint `circular` attributes (Sloane 2010 §2.2)                                                |
 | `importCollection`     | import-scoped collection (Neron 2015)                                                            |
-| `structuralSubtyping`  | `subtypeOf` record subtyping                                                                     |
+| `structuralSubtyping`  | `subtypeOf` field-name inclusion                                                                 |
 | `customEdgeLabels`     | custom edge labels: `followEdge`, `collectByLabel`                                               |
 | `scopedRelations`      | multiple relation namespaces on one scope                                                        |
 | `evalDebugDemo`        | structured cycle tracing via `evalDebug`                                                         |

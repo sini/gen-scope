@@ -5,12 +5,12 @@
   result,
 }:
 {
-  # --- Structural subtyping (van Antwerpen 2018 §2.3) ------------
+  # --- Field-name inclusion (subtypeOf; not record subtyping) ----
 
-  point2d-subtype-of-point3d = genScope.subtypeOf { } result "Point2D" "Point3D";
-  point3d-not-subtype-of-point2d = genScope.subtypeOf { } result "Point3D" "Point2D";
-  color-not-subtype-of-point3d = genScope.subtypeOf { } result "Color" "Point3D";
-  point2d-value-subtype = genScope.subtypeOf {
+  point2d-names-within-point3d = genScope.subtypeOf { } result "Point2D" "Point3D";
+  point3d-names-not-within-point2d = genScope.subtypeOf { } result "Point3D" "Point2D";
+  color-names-not-within-point3d = genScope.subtypeOf { } result "Color" "Point3D";
+  point2d-names-within-point3d-value-eq = genScope.subtypeOf {
     eq =
       _k: a: b:
       a == b;

@@ -400,7 +400,8 @@ let
     label: extract: self: id:
     prelude.concatMap (targetId: extract self targetId) (followEdge label self id);
 
-  # Structural subtyping (van Antwerpen §2.3).
+  # Own-name inclusion: A's names are within B's. Not record subtyping (van Antwerpen §2.3),
+  # whose direction is the reverse.
   subtypeOf =
     {
       eq ?
