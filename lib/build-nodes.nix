@@ -1,8 +1,9 @@
 # Scope graph construction: produces the node set AND the declared vertex order.
 #
-# Output shape: { nodes = { id = { id, kind, parent, decls }; }; nodeOrder = [ id … ]; }
+# Output shape: { nodes = { id = { id, kind, parent, decls, labelledEdges }; }; nodeOrder = [ id … ]; }
 # No pre-indexed edges — relationships are computed via attributes.
-# Edge declarations stored in decls.__edges for consumers to use in attribute definitions.
+# Edge declarations are published on each node record as `labelledEdges` (`{ <label> = [ target … ]; }`), for
+# consumers to use in attribute definitions; `decls` is returned exactly as the caller wrote it.
 #
 # ── WHY A RECORD AND NOT A BARE NODE MAP ──
 # The algebraic graph layer carries vertices as a LIST (`lib/graph.nix`, where `overlay` and
@@ -36,6 +37,8 @@
 let
   door = import ./door.nix { inherit prelude; };
   graph = import ./graph.nix;
+  # The record field the edge index rides, named once (`structural.nix`).
+  inherit (import ./structural.nix { inherit prelude; }) edgesField;
 
   # ── THE RESERVED LABELS, REFUSED BY NAME ──
   # `P` and `I` are this constructor's OWN names for containment and import. Neither is an ordinary
@@ -57,7 +60,7 @@ let
     }
     # The calculus's two reserved LETTERS (`calculus.nix`): `imports` reads the import relation and
     # `parent` the node's `.parent`, never an `edges-` attribute, so a lifted label spelled like
-    # either would be held under `__edges` and walked by nothing.
+    # either would be held in the record's `labelledEdges` and walked by nothing.
     {
       label = "imports";
       relation = "the calculus's import letter, whose edges arrive as the `importGraph` argument";
@@ -176,7 +179,7 @@ let
           throw "gen-scope.mkRoots: `edgeGraphs` claims label(s) ${builtins.toJSON duplicateLabels} more than once. A label names a dimension, not a node, so two contributions under one label is a collision with no order semantics to resolve it — merge them with `overlay` before contributing, or give each its own label."
         else
           # `P` and `I` become contributions IFF their graph is non-empty. Including them
-          # unconditionally would emit `decls.__edges.I = [ ]` on every node of every import-free
+          # unconditionally would emit `labelledEdges.I = [ ]` on every node of every import-free
           # graph — a node-value divergence under an identical id set.
           prelude.optional (nonEmpty parentGraph) {
             label = "P";
@@ -226,7 +229,7 @@ let
         ) (prelude.genList (i: i) n);
 
       # The `P` contribution's edges, found by label in the list. There is no label-keyed attrset to
-      # subtract from, so `I` reaches `decls.__edges` by the same path as an ordinary label.
+      # subtract from, so `I` reaches the record's `labelledEdges` by the same path as an ordinary label.
       parentEdges =
         let
           ps = prelude.filter (c: c.label == "P") contributions;
@@ -260,6 +263,26 @@ let
         }) (prelude.filter (c: c.label != "P") contributions)
       );
 
+      # ── TWO CHANNELS, NOT ONE NAMESPACE ──
+      # A node's `decls` is the caller's declaration, returned exactly as written; the edge index
+      # `mkRoots` builds from the declared edge graphs is a structural fact of the node and rides its
+      # own published field `labelledEdges` (`structural.edgesField`), beside `parent` (the containment relation's). Injecting the index
+      # into `decls` under a reserved key made the two share a namespace, and a right-biased `//`
+      # replaced a caller's own key of that name without a word.
+      #
+      # A `decls` entry that is not an attribute set is refused by name when that node's `decls` is
+      # read, and only then: the test stays demand-local, so an undemanded node's malformed entry
+      # never fires. It repeats the lookup rather than binding it, which keeps the read free of a
+      # thunk; the message is spelled once, here, for both constructors.
+      refuseNonSetDecls =
+        k:
+        let
+          t = builtins.typeOf decls.${k};
+        in
+        throw "gen-scope.mkRoots: node '${k}' is given `decls` that is ${
+          if t == "int" then "an" else "a"
+        } ${t}, not an attribute set. A node's declarations are a set of named values.";
+
       # A node carries its kind's VALUE (`kindValue`) only in a scope where some
       # registered kind declares one, and that is decided ONCE per scope, by choosing the node
       # constructor here rather than testing per node: a scope with no kinds, or kinds carrying no
@@ -272,10 +295,8 @@ let
             # Checked above against the registry, so this is a lookup rather than an admission.
             kind = kindById.${k} or null;
             parent = parentIndex.${k} or null;
-            decls = (decls.${k} or { }) // {
-              # Store edge declarations for consumers to build computed attributes from
-              __edges = prelude.mapAttrs (_label: idx: idx.${k} or [ ]) edgeIndex;
-            };
+            decls = if builtins.isAttrs (decls.${k} or { }) then decls.${k} or { } else refuseNonSetDecls k;
+            ${edgesField} = prelude.mapAttrs (_label: idx: idx.${k} or [ ]) edgeIndex;
           }
         else
           id: k: {
@@ -284,9 +305,8 @@ let
             kindValue =
               if (kindById.${k} or null) == null then null else kinds.kinds.${kindById.${k}}.kindValue;
             parent = parentIndex.${k} or null;
-            decls = (decls.${k} or { }) // {
-              __edges = prelude.mapAttrs (_label: idx: idx.${k} or [ ]) edgeIndex;
-            };
+            decls = if builtins.isAttrs (decls.${k} or { }) then decls.${k} or { } else refuseNonSetDecls k;
+            ${edgesField} = prelude.mapAttrs (_label: idx: idx.${k} or [ ]) edgeIndex;
           };
 
     in

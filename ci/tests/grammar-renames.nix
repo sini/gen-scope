@@ -168,6 +168,7 @@ in
           "decls"
           "id"
           "kind"
+          "labelledEdges"
           "parent"
         ];
         kind = "host";

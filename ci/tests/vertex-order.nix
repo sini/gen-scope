@@ -89,7 +89,7 @@ let
   ];
   attrs = {
     children = _self: _id: { };
-    imports = self: id: (self.node id).decls.__edges.I or [ ];
+    imports = self: id: (self.node id).labelledEdges.I or [ ];
     marks = _: _: [ ];
     # The retired `queryReverse`: witnesses over the converse of `imports`.
     needed-by =
@@ -348,8 +348,8 @@ in
           };
         in
         {
-          labels = builtins.attrNames r.nodes.a.decls.__edges;
-          importTargets = r.nodes.a.decls.__edges.I;
+          labels = builtins.attrNames r.nodes.a.labelledEdges;
+          importTargets = r.nodes.a.labelledEdges.I;
           parent = r.nodes.a.parent;
         };
       expected = {
@@ -363,7 +363,7 @@ in
     };
 
     # ── O4b — the EMPTY-importGraph arm, which O4a's fixture cannot see ──
-    # Including `I` unconditionally would emit `__edges.I = [ ]` on every node of every import-free
+    # Including `I` unconditionally would emit `labelledEdges.I = [ ]` on every node of every import-free
     # graph: a node-value divergence under an identical id set.
     test-O4b-an-empty-import-graph-contributes-no-label = {
       expr =
@@ -382,7 +382,7 @@ in
                 }
               ))
             ];
-          }).nodes.a.decls.__edges;
+          }).nodes.a.labelledEdges;
       expected = [ "M" ];
     };
 

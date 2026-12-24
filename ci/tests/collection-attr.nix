@@ -39,7 +39,7 @@ let
       }
       {
         children = self: id: lib.filterAttrs (_: n: n.parent == id) roots.nodes;
-        imports = self: id: (self.node id).decls.__edges.I or [ ];
+        imports = self: id: (self.node id).labelledEdges.I or [ ];
         marks = _: _: [ ];
 
         tags = self: id: (self.node id).decls.tags or [ ];

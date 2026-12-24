@@ -867,6 +867,7 @@ in
           "decls"
           "id"
           "kind"
+          "labelledEdges"
           "parent"
         ]
         "REFUSED"
@@ -1254,6 +1255,7 @@ in
             "decls"
             "id"
             "kind"
+            "labelledEdges"
             "parent"
           ]);
         }

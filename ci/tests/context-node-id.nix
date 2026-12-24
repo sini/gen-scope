@@ -166,7 +166,7 @@ in
         id = has roots.nodes.${plain}.id;
         parent = roots.nodes.${plain}.parent;
         childParent = has roots.nodes.leaf.parent;
-        edges = roots.nodes.root.decls.__edges.a == [ ctx ];
+        edges = roots.nodes.root.labelledEdges.a == [ ctx ];
         decls = roots.nodes.${plain}.decls.v;
       };
       expected = {

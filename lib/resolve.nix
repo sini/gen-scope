@@ -412,7 +412,7 @@ let
   subtypeOf =
     o: self:
     let
-      fieldsOf = n: (o.fields or (d: d)) (removeAttrs n.decls [ "__edges" ]);
+      fieldsOf = n: (o.fields or (d: d)) n.decls;
       # One record of a comparison. The field set of each scope it reaches is built once, not once per
       # field, so the cost stays linear in the record's width, and only where a field is looked for.
       record =

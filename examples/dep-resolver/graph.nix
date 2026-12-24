@@ -161,9 +161,9 @@ let
     let
       baseAttrs = {
         children = _self: id: lib.filterAttrs (_: n: n.parent == id) roots.nodes;
-        imports = _self: id: (_self.node id).decls.__edges.I or [ ];
+        imports = _self: id: (_self.node id).labelledEdges.I or [ ];
         marks = _self: _id: [ ];
-        "edges-D" = _self: id: (_self.node id).decls.__edges.D or [ ];
+        "edges-D" = _self: id: (_self.node id).labelledEdges.D or [ ];
       };
     in
     baseAttrs // userAttrs;

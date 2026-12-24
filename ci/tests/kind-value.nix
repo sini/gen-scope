@@ -106,13 +106,15 @@ let
 in
 {
   flake.tests.kind-value = {
-    # c7: a scope with no kinds keeps the node record it always had, field for field.
+    # c7: a scope with no kinds keeps its node record, field for field: no kind value beside the
+    # five fields every root carries.
     test-c7-a-kindless-node-carries-no-kind-value = {
       expr = builtins.attrNames kindless.nodes.a;
       expected = [
         "decls"
         "id"
         "kind"
+        "labelledEdges"
         "parent"
       ];
     };
@@ -123,6 +125,7 @@ in
         "decls"
         "id"
         "kind"
+        "labelledEdges"
         "parent"
       ];
     };

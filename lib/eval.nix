@@ -26,6 +26,7 @@
 let
   door = import ./door.nix { inherit prelude; };
   structural = import ./structural.nix { inherit prelude; };
+  inherit (structural) edgesField;
   interface = import ./interface.nix { inherit prelude; };
 
   # What Nix can apply, gen-prelude's one definition (`isApplicable`, the fuelled `__functor` walk):
@@ -524,7 +525,7 @@ let
   #
   # A spawn builder is not handed the evaluator. It is handed this restricted accessor, through
   # which a round's in-flight value CANNOT BE NAMED by the handle's own vocabulary: the handle
-  # serves ONE name, `node`, and the record it answers is RECONSTRUCTED from the node's own four
+  # serves ONE name, `node`, and the record it answers is RECONSTRUCTED from the node's own five
   # fields — never the evaluator's record with fields removed, which would re-acquire every field
   # a later wrapping adds (`_eval` included). A spawn declares what nodes exist; it does not
   # compute what they are worth — values are attributes, and the substrate has a place for them
@@ -544,6 +545,9 @@ let
         parent = n.parent or null;
         decls = n.decls or { };
         kind = n.kind or null;
+        # The host's edge index, the same evidence a builder read through `decls` before the index
+        # left it: dropping the field would answer `{ }` for every host, without a word.
+        ${edgesField} = n.${edgesField} or { };
       };
   };
 
@@ -886,6 +890,8 @@ let
                   throw "gen-scope: kind '${hostKind}' spawns '${label}' and its builder returned a child '${childId}' carrying its own `kind`. A spawn does not choose its child's kind: the kind is the one its entry declares as `produced`, and the substrate stamps it from there — a kind chosen while the spawn fires is one nothing can have checked descends. Drop the field."
                 else if record ? kindValue then
                   throw "gen-scope: kind '${hostKind}' spawns '${label}' and its builder returned a child '${childId}' carrying its own `kindValue`. A spawn does not choose its child's kind value any more than its kind: the value is the one the produced kind declares (`mkKind { kindValue = …; }`), stamped by the substrate with its `kind` — a value chosen while the spawn fires is one no kind declared. Drop the field."
+                else if record ? ${edgesField} then
+                  throw "gen-scope: kind '${hostKind}' spawns '${label}' and its builder returned a child '${childId}' carrying its own `${edgesField}`. A node's edge index is the one `mkRoots` builds from the declared edge graphs, and a spawned child declares none: an index chosen while the spawn fires is an edge graph nothing declared. Drop the field."
                 else if record ? containedAs || record ? _containedAs then
                   throw "gen-scope: kind '${hostKind}' spawns '${label}' and its builder returned a child '${childId}' carrying its own `containedAs`. A spawn does not choose the label of its child's containment edge any more than its kind: the label is the key its entry is declared under, answered by the substrate's `containedAs` query from that entry — a label chosen while the spawn fires is one no declaration states. Drop the field."
                 else if (record.parent or id) != id then

@@ -142,12 +142,12 @@ in
     };
 
     test-edges-I-populated = {
-      expr = basic.nodes.child.decls.__edges.I;
+      expr = basic.nodes.child.labelledEdges.I;
       expected = [ "lib" ];
     };
 
     test-edges-I-empty-for-root = {
-      expr = basic.nodes.parent.decls.__edges.I or [ ];
+      expr = basic.nodes.parent.labelledEdges.I or [ ];
       expected = [ ];
     };
 
@@ -162,7 +162,7 @@ in
     };
 
     test-multiple-imports = {
-      expr = builtins.sort builtins.lessThan multiImport.nodes.a.decls.__edges.I;
+      expr = builtins.sort builtins.lessThan multiImport.nodes.a.labelledEdges.I;
       expected = [
         "b"
         "c"
@@ -212,7 +212,7 @@ in
     };
 
     test-decls-default-empty = {
-      expr = builtins.removeAttrs basic.nodes.lib.decls [ "__edges" ];
+      expr = basic.nodes.lib.decls;
       expected = {
         z = 3;
       };
@@ -234,7 +234,7 @@ in
     };
 
     test-control-an-ordinary-label-leaves-the-I-edges-alone = {
-      expr = (collide "M").nodes.a.decls.__edges.I;
+      expr = (collide "M").nodes.a.labelledEdges.I;
       expected = [ "lib1" ];
     };
 
@@ -270,7 +270,7 @@ in
         };
       in
       {
-        expr = custom.nodes.a.decls.__edges.D;
+        expr = custom.nodes.a.labelledEdges.D;
         expected = [ "b" ];
       };
 

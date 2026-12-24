@@ -7,12 +7,12 @@ let
   # Helper: build the scope record from the constructor
   mkRoots = args: genScope.mkRoots args;
 
-  # Attributes that wire __edges.I as computed imports, and state no boundary mark (the calculus
+  # Attributes that wire the record's `labelledEdges.I` as computed imports, and state no boundary mark (the calculus
   # reads `marks` in every resolution; `[ ]` is the declaration of none).
   withImports =
     extra:
     {
-      imports = _self: id: (_self.node id).decls.__edges.I or [ ];
+      imports = _self: id: (_self.node id).labelledEdges.I or [ ];
       children = _self: _id: { };
       marks = _: _: [ ];
     }
@@ -662,7 +662,7 @@ in
               x = [ "p" ];
             };
           };
-        }).nodes.consumer.decls.__edges.I;
+        }).nodes.consumer.labelledEdges.I;
       expected = [
         "provider"
         "provider"
@@ -955,7 +955,7 @@ in
             imports = _self: _id: [ ];
             marks = _self: _id: [ ];
             children = _self: _id: { };
-            "edges-R" = self: id: (self.node id).decls.__edges.R or [ ];
+            "edges-R" = self: id: (self.node id).labelledEdges.R or [ ];
           };
           result = genScope.eval { } attributes roots;
         in
@@ -997,7 +997,7 @@ in
             imports = _self: _id: [ ];
             marks = _self: _id: [ ];
             children = _self: _id: { };
-            "edges-R" = self: id: (self.node id).decls.__edges.R or [ ];
+            "edges-R" = self: id: (self.node id).labelledEdges.R or [ ];
           };
           result = genScope.eval { } attributes roots;
         in
@@ -1047,8 +1047,8 @@ in
             imports = _self: _id: [ ];
             marks = _self: _id: [ ];
             children = _self: _id: { };
-            "edges-R" = self: id: (self.node id).decls.__edges.R or [ ];
-            "edges-E" = self: id: (self.node id).decls.__edges.E or [ ];
+            "edges-R" = self: id: (self.node id).labelledEdges.R or [ ];
+            "edges-E" = self: id: (self.node id).labelledEdges.E or [ ];
           };
           result = genScope.eval { } attributes roots;
         in
