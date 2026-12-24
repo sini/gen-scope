@@ -21,7 +21,7 @@
       parentFlags = if node.parent != null then self.get node.parent "effectiveFlags" else { };
     in
     genScope.shadow {
-      inner = (builtins.removeAttrs node.decls [ "__edges" ]);
+      inner = node.decls;
       outer = parentFlags;
     };
 
@@ -44,9 +44,7 @@
       defaults = (self.node "global").decls;
     in
     builtins.length (
-      builtins.filter (key: key != "__edges" && effective.${key} != (defaults.${key} or null)) (
-        builtins.filter (k: k != "__edges") (builtins.attrNames defaults)
-      )
+      builtins.filter (key: effective.${key} != (defaults.${key} or null)) (builtins.attrNames defaults)
     );
 
   # Circular attribute: rollout convergence (Söderberg & Hedin 2013 §4.1). The carrier is the

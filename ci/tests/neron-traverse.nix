@@ -6,7 +6,7 @@ let
   # Every graph needs children, imports, and the neron-based vals attribute.
   mkAttrs = roots: {
     children = self: id: lib.filterAttrs (_: n: n.parent == id) roots;
-    imports = self: id: (self.node id).decls.__edges.I or [ ];
+    imports = self: id: (self.node id).labelledEdges.I or [ ];
     marks = _: _: [ ];
     vals = collectionAttr { } "neron" (self: id: (self.node id).decls.val or null);
   };

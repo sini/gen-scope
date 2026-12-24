@@ -10,7 +10,7 @@
 }:
 {
   children = _self: id: lib.filterAttrs (_: n: n.parent == id) roots.nodes;
-  imports = _self: id: (_self.node id).decls.__edges.I or [ ];
+  imports = _self: id: (_self.node id).labelledEdges.I or [ ];
   # The boundary-mark floor every resolution reads; `[ ]` states none.
   marks = _: _: [ ];
 
@@ -32,12 +32,12 @@
     self: id:
     let
       node = self.node id;
-      local = builtins.removeAttrs node.decls [ "__edges" ];
+      local = node.decls;
       importIds = self.get id "imports";
       importedDecls = lib.foldl' (
         acc: iid:
         genScope.shadow {
-          inner = (builtins.removeAttrs (self.node iid).decls [ "__edges" ]);
+          inner = (self.node iid).decls;
           outer = acc;
         }
       ) { } importIds;

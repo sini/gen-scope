@@ -20,7 +20,7 @@ in
     children = _self: id: lib.filterAttrs (_: n: n.parent == id) roots.nodes;
     imports = _self: _id: [ ];
     marks = _self: _id: [ ];
-    "edges-M" = _self: id: (_self.node id).decls.__edges.M or [ ];
+    "edges-M" = _self: id: (_self.node id).labelledEdges.M or [ ];
 
     # Merged system-access-groups for a host:
     # unique(env.system-access-groups ++ host.system-access-groups)
