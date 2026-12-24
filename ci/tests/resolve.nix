@@ -89,6 +89,11 @@ let
 in
 {
   flake.tests."resolve" = {
+    test-spawned-circular-edge-without-quotient-serves = {
+      expr = import ../retained-circular.nix genScope false;
+      expected = [ 2 ];
+    };
+
     test-spawned-visits-retain-their-own-reader =
       let
         f = import ../retained-reader.nix genScope;

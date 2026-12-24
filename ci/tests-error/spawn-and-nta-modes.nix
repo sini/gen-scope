@@ -235,6 +235,14 @@ in
   # `parseParent` supplied — answers in `tests/spawned-visibility.nix`, so the pair varies exactly
   # one formal.
   config.flake.testsError.spawned-visibility-refusals = {
+    test-walk-on-spawned-quotient-edge-keeps-the-raw-refusal = {
+      expr = import ../retained-circular.nix genScope true;
+      expectedError = {
+        type = "ThrownError";
+        msg = exactly "gen-scope: self.get 'edges-x' on 'c' demands a raw value of a quotient-converged instance — its carrier declares `quotient = true`, so what converged is a class representative under the declared order and not a fixed point of the step. Read it with `getRepresentative`, which returns it tagged.";
+      };
+    };
+
     test-only-demanding-the-unrelated-record-forces-it = {
       expr = (import ../retained-reader.nix genScope).bad;
       expectedError = {

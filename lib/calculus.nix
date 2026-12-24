@@ -349,8 +349,8 @@ let
       dataFilter = callableAt "resolve" "dataFilter" "a datum or null" o.dataFilter;
       # Share a lazy acquisition across the visit, including the start mark
       # check and the datum selected at first nullable reach.
-      retain = if self ? _retainVisit then self._retainVisit self else null;
-      readerAt = id: if retain == null then self else retain id;
+      retain = if !(self ? reader) && self ? _walkFrom.retain then self._walkFrom.retain self else null;
+      readerAt = id: if retain == null || retain.roots ? ${id} then self else retain.visit id;
       firstReader = readerAt from;
       bound =
         if o ? bound then
@@ -420,10 +420,16 @@ let
       # SIBLINGS follow their production order, ROOTS follow `scope.nodeOrder`, the declared vertex
       # order. The answer is neither sorted nor deduplicated: a node on two
       # acyclic reverse paths answers twice, as a diamond does outbound.
-      sources = map (id: {
-        inherit id;
-        rd = readerAt id;
-      }) self.allNodeIds;
+      sources = map (
+        id:
+        if retain == null || retain.roots ? ${id} then
+          { inherit id; }
+        else
+          {
+            inherit id;
+            rd = retain.visit id;
+          }
+      ) self.allNodeIds;
       converse = builtins.listToAttrs (
         map (l: {
           name = attrKey "resolve" l;
@@ -433,7 +439,7 @@ let
               map (t: {
                 to = t;
                 src = s;
-              }) (prelude.unique (targetsAt s.rd s.id l))
+              }) (prelude.unique (targetsAt (s.rd or self) s.id l))
             ) sources
           );
         }) alphabet
@@ -442,10 +448,10 @@ let
 
       # One ⟨node, state⟩ expansion: the live letters in the alphabet's order, the edges within a
       # letter in the attribute's (outbound) or `allNodeIds`' (inbound) order, each admitted or
-      # withheld by the marks at its AUTHORED source. `steps` are destination ids. Only an inbound
-      # refusal reports the current id instead, the authored edge's target.
+      # withheld by the marks at its AUTHORED source. `steps` are authored targets.
+      # An inbound walk steps to the source of each admitted edge.
       classify =
-        id: src: ms: x: steps:
+        src: ms: x: steps:
         let
           blockers = if ms == [ ] then [ ] else filter (m: !(marks.admitsLetter src x.l m)) ms;
         in
@@ -454,37 +460,49 @@ let
             {
               label = x.l;
               blocked = false;
-              next = map (
-                step:
-                let
-                  rd = readerAt step;
-                in
-                {
-                  key = keyOf step x.k;
-                  node = step;
-                  st = x.d;
-                  inherit rd;
-                  x = expand rd step x.s;
-                }
-              ) steps;
-              admitted = map (s: {
-                label = x.l;
-                target = s;
-                st = x.d;
-                inherit (x) k s;
-              }) steps;
+              # A mode consumes only one successor shape. Keep a single
+              # worklist so a visit never allocates both alternatives.
+              moves =
+                if mode == "reachable" then
+                  map (
+                    step:
+                    if retain == null || retain.roots ? ${step} then
+                      {
+                        key = keyOf step x.k;
+                        node = step;
+                        st = x.d;
+                        x = expand self step x.s;
+                      }
+                    else
+                      let
+                        rd = retain.visit step;
+                      in
+                      {
+                        key = keyOf step x.k;
+                        node = step;
+                        st = x.d;
+                        inherit rd;
+                        x = expand rd step x.s;
+                      }
+                  ) (if inbound then [ src ] else steps)
+                else
+                  map (s: {
+                    label = x.l;
+                    target = if inbound then src else s;
+                    st = x.d;
+                    inherit (x) k s;
+                  }) steps;
               withheld = [ ];
             }
           else
             {
               label = x.l;
               blocked = true;
-              next = [ ];
-              admitted = [ ];
+              moves = [ ];
               withheld = map (s: {
                 from = src;
                 label = x.l;
-                target = if inbound then id else s;
+                target = s;
                 marks = map (nameOf src) blockers;
               }) steps;
             }
@@ -493,15 +511,11 @@ let
         rd: id: s:
         let
           live = s.live;
-          perLetter = concatMap (
-            x:
+          perLetter =
             if inbound then
-              map (s: classify id s.id (marksAt s.rd s.id) x [ s.id ]) (sourcesOf id x.l)
+              concatMap (x: map (s: classify s.id (marksAt (s.rd or self) s.id) x [ id ]) (sourcesOf id x.l)) live
             else
-              [
-                (classify id id here x (targetsAt rd id x.l))
-              ]
-          ) live;
+              map (x: classify id here x (targetsAt rd id x.l)) live;
           # The `parent` classifications at this node: at most one outbound, one per converse source
           # inbound. The node's parent edge is admitted when any of them is (D9 then walks its chain).
           parentRead = filter (p: p.label == parentLetter) perLetter;
@@ -509,16 +523,14 @@ let
         in
         if live == [ ] then
           {
-            next = [ ];
-            admitted = [ ];
+            moves = [ ];
             withheld = [ ];
             readsParent = false;
             admitsParent = false;
           }
         else
           {
-            next = concatMap (p: p.next) perLetter;
-            admitted = concatMap (p: p.admitted) perLetter;
+            moves = concatMap (p: p.moves) perLetter;
             withheld = concatMap (p: p.withheld) perLetter;
             readsParent = parentRead != [ ];
             admitsParent = builtins.any (p: !p.blocked) parentRead;
@@ -577,15 +589,17 @@ let
       # THE WALK LAW: the closure over ⟨node, state⟩ (gen-graph `queryAll`, carried).
       closure = builtins.genericClosure {
         startSet = [
-          {
-            key = keyOf from k0;
-            node = from;
-            st = st0;
-            rd = firstReader;
-            x = expand firstReader from start;
-          }
+          (
+            {
+              key = keyOf from k0;
+              node = from;
+              st = st0;
+              x = expand firstReader from start;
+            }
+            // (if retain == null || retain.roots ? ${from} then { } else { rd = firstReader; })
+          )
         ];
-        operator = item: item.x.next;
+        operator = item: item.x.moves;
       };
 
       # THE ACYCLIC-PATH LAW: DFS with per-path seen scopes, the start included (gen-graph
@@ -607,7 +621,6 @@ let
         {
           node = id;
           d = dataFilter (rd.node id);
-          inherit rd;
           inherit
             st
             k
@@ -618,7 +631,7 @@ let
             ;
           kids =
             let
-              fresh = filter (e: !(visited ? ${attrKey "resolve" e.target})) x.admitted;
+              fresh = filter (e: !(visited ? ${attrKey "resolve" e.target})) x.moves;
             in
             builtins.genList (
               i:
@@ -636,7 +649,8 @@ let
                 ]
               ) (ix ++ [ i ]) e.label e.target e.st e.k e.s
             ) (length fresh);
-        };
+        }
+        // (if retain == null || retain.roots ? ${id} then { } else { inherit rd; });
       flatten = t: [ t ] ++ concatMap flatten t.kids;
       tree = go { ${attrKey "resolve" from} = 0; } 0 [ ] [ ] null from st0 k0 start;
 
@@ -655,7 +669,7 @@ let
       up = builtins.genericClosure {
         startSet = map (v: {
           key = v.node;
-          parent = (v.rd.node v.node).parent;
+          parent = ((v.rd or self).node v.node).parent;
         }) (filter (v: v.x.readsParent) visits);
         operator =
           x:
@@ -736,10 +750,16 @@ let
       reachableAnswers =
         let
           nodes = builtins.genericClosure {
-            startSet = map (i: {
-              key = i.node;
-              inherit (i) rd;
-            }) (filter (i: regex.nullable i.st) closure);
+            startSet = map (
+              i:
+              if i ? rd then
+                {
+                  key = i.node;
+                  inherit (i) rd;
+                }
+              else
+                { key = i.node; }
+            ) (filter (i: regex.nullable i.st) closure);
             operator = _: [ ];
           };
         in
@@ -747,7 +767,7 @@ let
           i:
           let
             n = i.key;
-            v = dataFilter (i.rd.node n);
+            v = dataFilter ((i.rd or self).node n);
           in
           if v == null then
             [ ]
@@ -818,7 +838,7 @@ let
               entries = filter (e: e.parent != null) (
                 map (t: {
                   key = t.node;
-                  parent = (t.rd.node t.node).parent;
+                  parent = ((t.rd or self).node t.node).parent;
                 }) (filter (t: t.x.admitsParent) examined)
               );
               read = builtins.listToAttrs (
