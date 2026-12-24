@@ -202,9 +202,9 @@
             statsRun "visit-$1"
             unset NIX_COUNT_CALLS
             [ "$val" = "$2" ] || die "$statArm" "expected $2, got $val"
-            hits=$(jq -er '
+            hits=$(jq -er --arg file "$libSrc/eval.nix" '
               .functions | arrays |
-              [ .[] | select(.name == "resolveNode" and ((.file // "") | endswith("/lib/eval.nix"))) |
+              [ .[] | select(.name == "resolveNode" and .file == $file) |
                 if (.count | type) == "number" and .count > 0 then .count else error("bad resolver count") end ]
               | add // 0' "$TMPDIR/stats") || die "$statArm" "missing function counters"
             echo "$statArm: $hits resolver calls"
