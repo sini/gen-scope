@@ -13,7 +13,7 @@ let
     self: roleId:
     let
       node = self.node roleId;
-      local = lib.filterAttrs (k: v: k != "__edges" && v == true) node.decls;
+      local = lib.filterAttrs (_: v: v == true) node.decls;
       inherited = lib.foldl' (acc: rid: acc // (rolePermissions self rid)) { } (
         genScope.followEdge "R" self roleId
       );
@@ -28,9 +28,9 @@ in
     imports = _self: _id: [ ];
     # The boundary-mark floor every resolution reads; `[ ]` states none.
     marks = _: _: [ ];
-    "edges-R" = _self: id: (_self.node id).decls.__edges.R or [ ];
-    "edges-A" = _self: id: (_self.node id).decls.__edges.A or [ ];
-    "edges-D" = _self: id: (_self.node id).decls.__edges.D or [ ];
+    "edges-R" = _self: id: (_self.node id).labelledEdges.R or [ ];
+    "edges-A" = _self: id: (_self.node id).labelledEdges.A or [ ];
+    "edges-D" = _self: id: (_self.node id).labelledEdges.D or [ ];
 
     permissions =
       self: id:

@@ -52,6 +52,14 @@ let
   # therefore always recomputed and never reused.
   edgePrefix = "edges-";
 
+  # The node record's field carrying the labelled edge index `mkRoots` builds,
+  # `{ <label> = [ target … ]; }`: raw, every declared label, targets in declared order, no mark
+  # applied. It is a structural fact of the record, beside `parent`, and never an attribute name, so
+  # it is not in the namespace above: `edges-<label>` is the consumer's VISIBLE traversal over it,
+  # which the calculus filters by marks, while this field is what was authored. Every writer and
+  # reader in this library takes the name from here.
+  edgesField = "labelledEdges";
+
   structural =
     name:
     name == "children"
@@ -144,6 +152,7 @@ in
 {
   inherit
     edgePrefix
+    edgesField
     markAttribute
     projected
     structural

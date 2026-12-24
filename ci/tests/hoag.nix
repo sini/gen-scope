@@ -268,12 +268,13 @@ in
       expr = spawnHandleObs.decls.handleNames;
       expected = [ "node" ];
     };
-    test-the-node-record-a-builder-reads-has-exactly-its-four-fields = {
+    test-the-node-record-a-builder-reads-has-exactly-its-five-fields = {
       expr = spawnHandleObs.decls.nodeRecordNames;
       expected = [
         "decls"
         "id"
         "kind"
+        "labelledEdges"
         "parent"
       ];
     };

@@ -3,7 +3,7 @@
 # no caller predicate.
 #
 # THE DOMAIN is the lift, not a list written here. `mkRoots` carries exactly `edgeGraphs ∪ {P, I}`
-# — `P` as the node record's `.parent`, every other label under `decls.__edges` — and refuses a
+# — `P` as the node record's `.parent`, every other label under the record's `labelledEdges` — and refuses a
 # reserved or duplicate label at its door (`lib/build-nodes.nix`). So the census does not enumerate
 # labels: it offers the lift a set of candidate spellings, keeps every one the lift ADMITS, lifts
 # them together, and reads the carried set back off the lifted record. A spelling the lift starts
@@ -64,8 +64,8 @@ let
   admitted = builtins.filter (l: answers (liftWith [ l ]).nodes) candidates;
   roots = liftWith admitted;
 
-  # The carried set, read off the lifted record: `P` rides `.parent`, the rest `decls.__edges`.
-  carried = [ "P" ] ++ builtins.attrNames roots.nodes.a.decls.__edges;
+  # The carried set, read off the lifted record: `P` rides `.parent`, the rest `labelledEdges`.
+  carried = [ "P" ] ++ builtins.attrNames roots.nodes.a.labelledEdges;
   letterOf =
     c:
     {
@@ -78,7 +78,7 @@ let
     let
       n = roots.nodes.${id};
     in
-    if c == "P" then lib.optional (n.parent != null) n.parent else lib.unique n.decls.__edges.${c};
+    if c == "P" then lib.optional (n.parent != null) n.parent else lib.unique n.labelledEdges.${c};
 
   ev =
     S.eval
@@ -89,10 +89,10 @@ let
         {
           children = _: _: { };
           marks = _: _: [ ];
-          imports = _: id: roots.nodes.${id}.decls.__edges.I;
+          imports = _: id: roots.nodes.${id}.labelledEdges.I;
         }
         // lib.listToAttrs (
-          map (c: lib.nameValuePair "edges-${c}" (_: id: roots.nodes.${id}.decls.__edges.${c})) (
+          map (c: lib.nameValuePair "edges-${c}" (_: id: roots.nodes.${id}.labelledEdges.${c})) (
             lib.subtractLists [ "P" "I" ] carried
           )
         )

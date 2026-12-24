@@ -76,9 +76,11 @@ let
     inherit prelude calculus;
     key = scopeKey;
   };
-  # The mark attribute's name and the endpoint projection's predicate are the calculus's and the
-  # evaluator's own reads, which import `structural.nix` themselves; they leave before the merge.
+  # The mark attribute's name, the endpoint projection's predicate and the edge index's record field
+  # are the calculus's, the evaluator's and the constructor's own reads, which import
+  # `structural.nix` themselves; they leave before the merge.
   structural = builtins.removeAttrs (import ./structural.nix { inherit prelude; }) [
+    "edgesField"
     "markAttribute"
     "projected"
   ];

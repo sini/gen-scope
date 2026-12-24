@@ -10,7 +10,7 @@ let
     self: id:
     let
       node = self.node id;
-      local = builtins.removeAttrs node.decls [ "__edges" ];
+      local = node.decls;
       rFields = lib.foldl' (
         acc: rid:
         genScope.shadow {

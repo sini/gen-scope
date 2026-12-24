@@ -48,7 +48,7 @@ let
   };
   attributes = {
     children = _: id: if id == "root" then { inherit (roots.nodes) a; } else { };
-    imports = self: id: (self.node id).decls.__edges.I or [ ];
+    imports = self: id: (self.node id).labelledEdges.I or [ ];
     # The boundary-mark floor the calculus reads (`resolve`'s G3 row); `[ ]` states none.
     marks = _: _: [ ];
   };

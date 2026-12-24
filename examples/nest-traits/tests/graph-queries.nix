@@ -71,8 +71,8 @@
       # { nodes, edges, nodeData, parent } rather than a scope-engine node map.
       # `fromRegistry` adapts a scope-engine node map (id -> { decls, id, parent,
       # type }) into that accessor. `edges` reads import edges (I-label) that
-      # gen-scope stores under decls.__edges.I; `parent` reads the P-edge target.
-      importEdgesOf = _id: entry: entry.decls.__edges.I or [ ];
+      # gen-scope publishes the import targets as the record's `labelledEdges.I`; `parent` reads the P-edge target.
+      importEdgesOf = _id: entry: entry.labelledEdges.I or [ ];
       parentOf = _id: entry: entry.parent;
       domGraph = genGraph.fromRegistry {
         parent = parentOf;

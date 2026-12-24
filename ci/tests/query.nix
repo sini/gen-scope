@@ -94,7 +94,7 @@ let
       }
       {
         children = self: id: lib.filterAttrs (_: n: n.parent == id) roots.nodes;
-        imports = self: id: (self.node id).decls.__edges.I or [ ];
+        imports = self: id: (self.node id).labelledEdges.I or [ ];
         marks = _: _: [ ];
         resolved = query genScope.neron.wf (node: node.decls.val or null);
       }
@@ -107,7 +107,7 @@ let
       }
       {
         children = self: id: lib.filterAttrs (_: n: n.parent == id) roots.nodes;
-        imports = self: id: (self.node id).decls.__edges.I or [ ];
+        imports = self: id: (self.node id).labelledEdges.I or [ ];
         marks = _: _: [ ];
         resolved = query transitiveWf (node: node.decls.val or null);
       }
@@ -120,7 +120,7 @@ let
       }
       {
         children = self: id: lib.filterAttrs (_: n: n.parent == id) roots.nodes;
-        imports = self: id: (self.node id).decls.__edges.I or [ ];
+        imports = self: id: (self.node id).labelledEdges.I or [ ];
         marks = _: _: [ ];
         all-vals = queryAll (node: node.decls.val or null);
       }
@@ -153,7 +153,7 @@ let
 
   ambResult = genScope.eval { } {
     children = self: id: { };
-    imports = self: id: (self.node id).decls.__edges.I or [ ];
+    imports = self: id: (self.node id).labelledEdges.I or [ ];
     marks = _: _: [ ];
     is-ambiguous = ambiguous (node: node.decls.val or null);
   } ambRoots;
@@ -192,7 +192,7 @@ let
 
   revResult = genScope.eval { } {
     children = self: id: { };
-    imports = self: id: (self.node id).decls.__edges.I or [ ];
+    imports = self: id: (self.node id).labelledEdges.I or [ ];
     marks = _: _: [ ];
     needed-by = queryReverse { } (node: node.decls.tag or null);
     needed-by-trans = queryReverse {

@@ -163,8 +163,8 @@ let
       baseAttrs = {
         children = _self: id: lib.filterAttrs (_: n: n.parent == id) roots.nodes;
         imports = _self: _id: [ ];
-        "edges-R" = _self: id: (_self.node id).decls.__edges.R or [ ];
-        "edges-E" = _self: id: (_self.node id).decls.__edges.E or [ ];
+        "edges-R" = _self: id: (_self.node id).labelledEdges.R or [ ];
+        "edges-E" = _self: id: (_self.node id).labelledEdges.E or [ ];
         # The boundary-mark floor every resolution reads; `[ ]` states none.
         marks = _: _: [ ];
       };

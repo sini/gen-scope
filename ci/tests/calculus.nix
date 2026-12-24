@@ -1211,7 +1211,7 @@ in
                     };
                   }
                 ];
-              }).nodes.a.decls.__edges
+              }).nodes.a.labelledEdges
           )
           [
             "imports"

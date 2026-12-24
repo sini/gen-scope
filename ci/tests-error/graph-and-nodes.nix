@@ -53,7 +53,7 @@ in
       };
     };
     test-a-reserved-I-names-the-label-and-the-argument-that-owns-it = {
-      expr = (collide [ "I" ]).nodes.a.decls.__edges.I;
+      expr = (collide [ "I" ]).nodes.a.labelledEdges.I;
       expectedError = {
         type = "ThrownError";
         msg = exactly (reservedLabelRefusal ''["I"]'' importing);
@@ -75,7 +75,7 @@ in
     # The calculus's non-letters: a label no alphabet may list is refused at the lift, not carried
     # to be walked by nothing.
     test-a-reserved-underscore-names-the-label-and-why-no-letter-walks-it = {
-      expr = (collide [ "_" ]).nodes.a.decls.__edges;
+      expr = (collide [ "_" ]).nodes.a.labelledEdges;
       expectedError = {
         type = "ThrownError";
         msg = exactly (
@@ -84,7 +84,7 @@ in
       };
     };
     test-a-reserved-dollar-names-the-label-and-why-no-letter-walks-it = {
-      expr = (collide [ "$" ]).nodes.a.decls.__edges;
+      expr = (collide [ "$" ]).nodes.a.labelledEdges;
       expectedError = {
         type = "ThrownError";
         msg = exactly (

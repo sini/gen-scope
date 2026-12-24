@@ -281,14 +281,14 @@
           );
           # -> [ "dept:pl" "dept:systems" ]
 
-          # Import edges stored in decls.__edges.I
-          pl-imports = nodes.nodes."dept:pl".decls.__edges.I or [ ]; # [ "faculty:math" ]
+          # Import edges, on the record's published `labelledEdges` field
+          pl-imports = nodes.nodes."dept:pl".labelledEdges.I or [ ]; # [ "faculty:math" ]
 
           # Types tag nodes for typed queries
           lab-type = nodes.nodes."lab:types".kind; # "lab"
 
           # Node fields
-          pl-decls = builtins.removeAttrs nodes.nodes."dept:pl".decls [ "__edges" ]; # { focus = "scope graphs"; }
+          pl-decls = nodes.nodes."dept:pl".decls; # { focus = "scope graphs"; }
           pl-id = nodes.nodes."dept:pl".id; # "dept:pl"
         };
 
@@ -398,7 +398,7 @@
           };
           result = genScope.eval { } {
             children = _self: id: lib.filterAttrs (_: n: n.parent == id) nodes.nodes;
-            imports = _self: id: (_self.node id).decls.__edges.I or [ ];
+            imports = _self: id: (_self.node id).labelledEdges.I or [ ];
             # The boundary-mark floor `resolve` reads at every edge source; `[ ]` states none.
             marks = _self: _id: [ ];
           } nodes;
@@ -475,7 +475,7 @@
           };
           result = genScope.eval { } {
             children = _self: id: lib.filterAttrs (_: n: n.parent == id) nodes.nodes;
-            imports = _self: id: (_self.node id).decls.__edges.I or [ ];
+            imports = _self: id: (_self.node id).labelledEdges.I or [ ];
             # The boundary-mark floor `resolve` reads at every edge source; `[ ]` states none.
             marks = _self: _id: [ ];
           } nodes;
@@ -536,7 +536,7 @@
           };
           result = genScope.eval { } {
             children = _self: id: lib.filterAttrs (_: n: n.parent == id) nodes.nodes;
-            imports = _self: id: (_self.node id).decls.__edges.I or [ ];
+            imports = _self: id: (_self.node id).labelledEdges.I or [ ];
             # The boundary-mark floor `resolve` reads at every edge source; `[ ]` states none.
             marks = _self: _id: [ ];
           } nodes;
@@ -610,7 +610,7 @@
           };
           result = genScope.eval { } {
             children = _self: id: lib.filterAttrs (_: n: n.parent == id) nodes.nodes;
-            imports = _self: id: (_self.node id).decls.__edges.I or [ ];
+            imports = _self: id: (_self.node id).labelledEdges.I or [ ];
             # The boundary-mark floor `resolve` reads at every edge source; `[ ]` states none.
             marks = _self: _id: [ ];
           } nodes;
@@ -883,7 +883,7 @@
           };
           result = genScope.eval { } {
             children = _self: id: lib.filterAttrs (_: n: n.parent == id) nodes.nodes;
-            imports = _self: id: (_self.node id).decls.__edges.I or [ ];
+            imports = _self: id: (_self.node id).labelledEdges.I or [ ];
             marks = _self: _id: [ ];
             available-fns = genScope.collectImports (self: importId: (self.node importId).decls.exports or [ ]);
           } nodes;
@@ -989,8 +989,8 @@
             children = _self: id: lib.filterAttrs (_: n: n.parent == id) nodes.nodes;
             imports = _self: _id: [ ];
             marks = _self: _id: [ ];
-            "edges-R" = _self: id: (_self.node id).decls.__edges.R or [ ];
-            "edges-E" = _self: id: (_self.node id).decls.__edges.E or [ ];
+            "edges-R" = _self: id: (_self.node id).labelledEdges.R or [ ];
+            "edges-E" = _self: id: (_self.node id).labelledEdges.E or [ ];
           } nodes;
         in
         {
@@ -1000,13 +1000,13 @@
 
           # collectByLabel: gather data from custom-labeled edges
           inherited-methods = genScope.collectByLabel "E" (
-            self: id: builtins.attrNames (builtins.removeAttrs (self.node id).decls [ "__edges" ])
+            self: id: builtins.attrNames (self.node id).decls
           ) result "classB";
           # -> [ "method-foo" ]
 
-          # Edge data from decls.__edges (every declared label is present,
+          # Edge data from the record's `labelledEdges` (every declared label is present,
           # empty for labels this node has no edges on)
-          all-edges = (result.node "extRecord").decls.__edges;
+          all-edges = (result.node "extRecord").labelledEdges;
           # -> { R = [ "baseRecord" ]; E = [ ]; }
         };
 
@@ -1084,7 +1084,7 @@
           # Intentionally cyclic: a.ping reads b.ping, b.ping reads a.ping
           result = genScope.evalDebug { } {
             children = _self: _id: { };
-            imports = _self: id: (_self.node id).decls.__edges.I or [ ];
+            imports = _self: id: (_self.node id).labelledEdges.I or [ ];
             ping =
               self: id:
               let

@@ -71,7 +71,7 @@ let
           }
           {
             children = _self: i: lib.filterAttrs (_: n: n.parent == i) roots.nodes;
-            imports = self: i: (self.node i).decls.__edges.I or [ ];
+            imports = self: i: (self.node i).labelledEdges.I or [ ];
             marks = _: _: [ ];
           }
           roots;
