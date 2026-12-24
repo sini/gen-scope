@@ -49,6 +49,7 @@ let
     (genScope.mkKind { } "plain")
     (genScope.mkKind { nta.x = grow; } "host")
     (genScope.mkKind {
+      nta.x = grow;
       nta.y = grow;
       ntaOnDemand = [ "y" ];
     } "lazy")
@@ -122,6 +123,13 @@ let
     {
       r.defs = [ { s = 1; } ];
       o.defs = [ { s = 1; } ];
+      other.defs = [
+        {
+          s = {
+            s = 1;
+          };
+        }
+      ];
       q.defs = [ 1 ];
       p.defs = [ 1 ];
       "p@c".defs = [ 5 ];
@@ -134,6 +142,7 @@ let
   kindById = {
     r = "host";
     o = "lazy";
+    other = "lazy";
     q = "sp";
     p = "plain";
     "p@c" = "plain";
@@ -163,6 +172,7 @@ let
         }
         // (if variant == "c6" || variant == "all" then { ${hChild} = [ "h" ]; } else { })
         // (if variant == "hr" || variant == "all" then { hr = [ hrChild ]; } else { })
+        // (if builtins.isAttrs variant then variant else { })
         // (if variant == "ae" then { r2 = [ "z" ]; } else { })
       )
     );
@@ -186,9 +196,96 @@ let
     in
     genGraph.cycles (a // { edges = a.dependencies; });
   onDemand = nta "o" "y";
+  nested = nta other "y";
+  sibling = nta "other" "x";
+  other = nta "other" "y";
+  edges = rel: (foldAt rel { }).accessor;
+
 in
 {
   flake.tests.growth-unit-relation = {
+    test-on-demand-source-and-nested-seed-are-real = {
+      expr =
+        let
+          a = edges { };
+        in
+        [
+          (builtins.elem other a.nodes)
+          (builtins.elem sibling a.nodes)
+          (builtins.elem nested a.nodes)
+          (a.dependencies other)
+          (a.dependencies nested)
+          ((cold { }).eval.get nested "defs")
+        ];
+      expected = [
+        false
+        true
+        false
+        [ "other" ]
+        [ other ]
+        [ 1 ]
+      ];
+    };
+    test-on-demand-source-keeps-an-external-target-once = {
+      expr = deps {
+        ${other} = [
+          onDemand
+          onDemand
+        ];
+      } other;
+      expected = [
+        "other"
+        onDemand
+      ];
+    };
+    test-on-demand-source-reaches-its-hosts-external-read = {
+      expr = deps {
+        ${other} = [ "other" ];
+        other = [ "q" ];
+      } other;
+      expected = [
+        "other"
+        "q"
+      ];
+    };
+    test-on-demand-source-reaches-a-listed-siblings-external-read = {
+      expr = deps {
+        ${other} = [ sibling ];
+        ${sibling} = [ "q" ];
+      } other;
+      expected = [
+        "other"
+        "q"
+      ];
+    };
+    test-nested-source-keeps-the-immediate-host = {
+      expr = deps { ${nested} = [ onDemand ]; } nested;
+      expected = [
+        other
+        onDemand
+      ];
+    };
+    test-unlisted-target-stays-external-even-inside-the-unit = {
+      expr =
+        let
+          d = deps { ${other} = [ nested ]; };
+        in
+        [
+          (d other)
+          (d nested)
+        ];
+      expected = [
+        [
+          "other"
+          nested
+        ]
+        [ other ]
+      ];
+    };
+    test-listed-reader-retains-an-on-demand-target = {
+      expr = deps { q = [ other ]; } "q";
+      expected = [ other ];
+    };
     # A grown child depends on its host; the host does not depend on it.
     test-an-nta-child-depends-on-its-host = {
       expr = deps "all" (nta "r" "x");

@@ -120,8 +120,9 @@ builtins.mapAttrs (import ./door.nix { inherit prelude; }).chained {
       # of the host — so the reuse relation takes the host together with everything grown below it as
       # ONE unit, keyed by the registered node at its top. Inside a unit, reads cross in both directions
       # (a child's seed reads its host; a host reads its child through `getNta`), so the node
-      # coarsening of those reads is cyclic though the attribute instances are not. Inside a unit the
-      # relation points only up, toward the top, so it is acyclic wherever the quotient over units is.
+      # coarsening of those reads is cyclic though the attribute instances are not. For listed targets the
+      # relation points up within a unit. An unlisted target stays external, so a host declaring its
+      # on-demand child and that child's upward edge can form a cycle even within one unit.
       # The quotient itself can be cyclic where the attribute instances are not: a host that reads a
       # node which reads the host's own grown child. No node-level relation is both sound and acyclic
       # there, because an edit at either registered end moves the other, so the relation carries the
@@ -143,7 +144,15 @@ builtins.mapAttrs (import ./door.nix { inherit prelude; }).chained {
           value = if roots ? ${id} then id else rooted.${keyOf (parentOf id)};
         }) nodeIds
       );
-      same = a: b: (rooted.${keyOf b} or b) == rooted.${keyOf a};
+      # A valid on-demand source can be absent from the index. Only follow the source's hosts:
+      # a declared target may not exist yet.
+      same =
+        a:
+        let
+          sourceRoot = id: rooted.${keyOf id} or (sourceRoot (parentOf id));
+          top = sourceRoot a;
+        in
+        b: (rooted.${keyOf b} or b) == top;
       # What a member's value can read inside its unit: the members it declares, and the host whose
       # evaluation stamped its record. The host's undeclared structural edge to a grown child is not
       # one of them: an armed reader hands the host the record its own evaluation built.
@@ -155,15 +164,20 @@ builtins.mapAttrs (import ./door.nix { inherit prelude; }).chained {
       # inbound edges. A node's own host chain is not followed from the node itself: the host edge
       # already carries it.
       reached =
-        id:
+        local: declared:
         map (e: e.key) (
           builtins.genericClosure {
-            startSet = map (t: { key = t; }) (builtins.filter (same id) (declaredRelation id));
+            startSet = map (t: { key = t; }) (builtins.filter local declared);
             operator = e: map (t: { key = t; }) (inbound e.key);
           }
         );
       # The edges a member's reach takes out of its unit.
-      outer = id: builtins.filter (t: !(same id t)) (ev.structuralEdges id ++ declaredRelation id);
+      outer =
+        id:
+        let
+          local = same id;
+        in
+        builtins.filter (t: !(local t)) (ev.structuralEdges id ++ declaredRelation id);
       accessor = {
         nodes = nodeIds;
         # ── THE UNION THE STALENESS CONE IS TAKEN OVER, AND THE ONE PLACE IT IS NORMALIZED ──
@@ -227,11 +241,14 @@ builtins.mapAttrs (import ./door.nix { inherit prelude; }).chained {
           if declared == [ ] then
             up ++ registered
           else
+            let
+              local = same id;
+            in
             prelude.unique (
               up
               ++ registered
-              ++ builtins.filter (t: !(same id t)) declared
-              ++ prelude.concatMap outer (reached id)
+              ++ builtins.filter (t: !(local t)) declared
+              ++ prelude.concatMap outer (reached local declared)
             );
         parent = id: parseParent id;
         nodeData = id: (ev.node id).decls or { };
@@ -239,8 +256,8 @@ builtins.mapAttrs (import ./door.nix { inherit prelude; }).chained {
         # `trace.<id>` selection on a MISSING id is the interpreter's own `attribute missing`
         # abort — uncatchable by `tryEval`, naming neither the id nor the relation — and attribute
         # selection is not interceptable, so the refusal cannot live on the sealed attrset itself.
-        # It lives here instead, beside `dependencies`, whose missing-id read already refuses the
-        # same way: every operation returns a value or a NAMED refusal (ADR-0025 item 1). Present
+        # The trace covers listed ids only. `dependencies` also serves valid on-demand sources
+        # and leaves an invalid source to the evaluator's named refusal (ADR-0025 item 1). Present
         # ids answer the sealed `trace` entry unchanged — one derivation site — and
         # `trace.<id> or default` remains the caller-side opt-out (ordinary selection).
         #

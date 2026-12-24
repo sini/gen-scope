@@ -661,13 +661,19 @@ in
           };
         };
         parseParent = _: null;
-        # The empty relation, contracted. It needs no node references and therefore no membership
-        # authority, which is why this one is built inline rather than through
-        # `tests/_fixtures/declared.nix`.
-        declaredDependencies = genGraph.mkDeclaredEdges { };
+        declaredDependencies = genGraph.mkDeclaredEdges {
+          ghost = [ (genGraph.mkNodeRef (id: id == "top") "top") ];
+        };
       };
     in
     {
+      test-a-declared-read-does-not-admit-a-ghost-source = {
+        expr = builtins.deepSeq (sealCtx.accessor.dependencies "ghost") true;
+        expectedError = {
+          type = "ThrownError";
+          msg = exactly "gen-scope: node 'ghost' not reachable from roots";
+        };
+      };
       test-the-seals-trace-lookup-on-a-missing-id-refuses-by-name = {
         expr = sealCtx.accessor.trace "ghost";
         expectedError = {
