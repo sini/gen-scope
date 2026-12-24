@@ -211,6 +211,7 @@ in
       "lib/graph.nix"
       "lib/interface.nix"
       "lib/least-model.nix"
+      "lib/marks.nix"
       "lib/merge-surface.nix"
       "lib/mint.nix"
       "lib/modules.nix"
