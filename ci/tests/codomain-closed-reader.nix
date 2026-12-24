@@ -558,6 +558,65 @@ let
 in
 {
   flake.tests."codomain-closed-reader" = {
+    # Testing for a retained walk on this reader would force its _walkFrom refusal.
+    test-armed-body-resolves-a-declared-edge = {
+      expr =
+        let
+          s = genScope;
+          part = s.mkKind { } "part";
+          host = s.mkKind {
+            below = [ "part" ];
+            spawns.parts = {
+              produced = "part";
+              builder = _: _: { c.decls.v = 1; };
+            };
+          } "host";
+          scope = s.mkRoots {
+            parentGraph = s.graph.nodes [
+              "r"
+              "q"
+            ];
+            kindById = {
+              r = "host";
+              q = "host";
+            };
+            kinds = s.mkKinds [
+              part
+              host
+            ];
+            decls.q.v = 5;
+          };
+          declaredDependencies = genGraph.mkDeclaredEdges {
+            r = [ (genGraph.mkNodeRef (id: scope.nodes ? ${id}) "q") ];
+            q = [ ];
+          };
+          ev =
+            s.eval
+              {
+                inherit declaredDependencies;
+                parseParent = _: "r";
+              }
+              {
+                children = _: _: { };
+                marks = _: _: [ ];
+                edges-x = _: id: if id == "r" then [ "q" ] else [ ];
+                walked =
+                  self: id:
+                  map (a: a.value)
+                    (s.resolve {
+                      wf = s.wellFormed {
+                        alphabet = [ "x" ];
+                        expression = "x";
+                      };
+                      dataFilter = n: n.decls.v;
+                    } self id).answers;
+              }
+              scope;
+        in
+        ev.get "r" "walked";
+      expected = [ 5 ];
+    };
+
     # N1: the planted field is absent from an armed body's reader, under any relation
     test-N1-planted-field-is-absent-armed = {
       expr = [
