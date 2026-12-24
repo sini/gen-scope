@@ -16,6 +16,7 @@
 # deliberately mis-seeded copy of `lib/`.
 {
   arm,
+  retainedSrc,
   genPreludeSrc,
   genGraphSrc,
   genAlgebraSrc,
@@ -971,7 +972,9 @@ let
       builtins.length (builtins.attrNames r.resources.item)
     );
 in
-if arm == "lrp2" then
+if builtins.substring 0 6 arm == "visit-" then
+  (import retainedSrc shipped).${builtins.substring 6 (builtins.stringLength arm) arm}
+else if arm == "lrp2" then
   lrp2 (builtins.div 1 0)
 else if arm == "lrp2-ctl" then
   # LATEREAD-CTL for cell 2: the same wiring with a total late step — answers 3 at both

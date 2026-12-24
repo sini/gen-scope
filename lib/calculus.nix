@@ -347,7 +347,11 @@ let
       alphabet = o.wf.alphabet;
       st0 = o.wf.term;
       dataFilter = callableAt "resolve" "dataFilter" "a datum or null" o.dataFilter;
-      dataAt = id: dataFilter (self.node id);
+      # Share a lazy acquisition across the visit, including the start mark
+      # check and the datum selected at first nullable reach.
+      retain = if self ? _retainVisit then self._retainVisit self else null;
+      readerAt = id: if retain == null then self else retain id;
+      firstReader = readerAt from;
       bound =
         if o ? bound then
           callableAt "resolve" "bound" "a list of marks { name; admits; }" o.bound
@@ -355,8 +359,8 @@ let
           null;
 
       marksAt =
-        id:
-        marks.marksOf id "`${structural.markAttribute}`" (self.get id structural.markAttribute)
+        rd: id:
+        marks.marksOf id "`${structural.markAttribute}`" (rd.get id structural.markAttribute)
         ++ (if bound == null then [ ] else marks.marksOf id "`bound`" (bound id));
       nameOf =
         id: m:
@@ -380,20 +384,20 @@ let
 
       # The `parent` read is the node record's field; D9's cycle verdict is `parentCheck`'s, below.
       parentOf =
-        id:
+        rd: id:
         let
-          p = (self.node id).parent;
+          p = (rd.node id).parent;
         in
         if p == null then [ ] else [ p ];
 
       targetsAt =
-        id: l:
+        rd: id: l:
         if l == parentLetter then
-          parentOf id
+          parentOf rd id
         else if l == relations.imports then
-          edgeList id l (self.get id relations.imports)
+          edgeList id l (rd.get id relations.imports)
         else
-          edgeList id l (self.get id (structural.edgePrefix + attrKey "resolve" l));
+          edgeList id l (rd.get id (structural.edgePrefix + attrKey "resolve" l));
 
       inbound = direction == "inbound";
       # The converse, per letter, built once per resolution and only for a letter the walk reads:
@@ -416,6 +420,10 @@ let
       # SIBLINGS follow their production order, ROOTS follow `scope.nodeOrder`, the declared vertex
       # order. The answer is neither sorted nor deduplicated: a node on two
       # acyclic reverse paths answers twice, as a diamond does outbound.
+      sources = map (id: {
+        inherit id;
+        rd = readerAt id;
+      }) self.allNodeIds;
       converse = builtins.listToAttrs (
         map (l: {
           name = attrKey "resolve" l;
@@ -425,8 +433,8 @@ let
               map (t: {
                 to = t;
                 src = s;
-              }) (prelude.unique (targetsAt s l))
-            ) self.allNodeIds
+              }) (prelude.unique (targetsAt s.rd s.id l))
+            ) sources
           );
         }) alphabet
       );
@@ -434,10 +442,10 @@ let
 
       # One ⟨node, state⟩ expansion: the live letters in the alphabet's order, the edges within a
       # letter in the attribute's (outbound) or `allNodeIds`' (inbound) order, each admitted or
-      # withheld by the marks at its AUTHORED source. `steps` are `{ to; target; }`: where the walk
-      # goes, and the authored edge's target.
+      # withheld by the marks at its AUTHORED source. `steps` are destination ids. Only an inbound
+      # refusal reports the current id instead, the authored edge's target.
       classify =
-        src: ms: x: steps:
+        id: src: ms: x: steps:
         let
           blockers = if ms == [ ] then [ ] else filter (m: !(marks.admitsLetter src x.l m)) ms;
         in
@@ -446,16 +454,22 @@ let
             {
               label = x.l;
               blocked = false;
-              next = map (s: {
-                key = keyOf s.to x.k;
-                node = s.to;
-                st = x.d;
-                inherit (x) s;
-                x = expand s.to x.s;
-              }) steps;
+              next = map (
+                step:
+                let
+                  rd = readerAt step;
+                in
+                {
+                  key = keyOf step x.k;
+                  node = step;
+                  st = x.d;
+                  inherit rd;
+                  x = expand rd step x.s;
+                }
+              ) steps;
               admitted = map (s: {
                 label = x.l;
-                target = s.to;
+                target = s;
                 st = x.d;
                 inherit (x) k s;
               }) steps;
@@ -470,41 +484,28 @@ let
               withheld = map (s: {
                 from = src;
                 label = x.l;
-                inherit (s) target;
+                target = if inbound then id else s;
                 marks = map (nameOf src) blockers;
               }) steps;
             }
         );
       expand =
-        id: s:
+        rd: id: s:
         let
           live = s.live;
           perLetter = concatMap (
             x:
             if inbound then
-              map (
-                s:
-                classify s (marksAt s) x [
-                  {
-                    to = s;
-                    target = id;
-                  }
-                ]
-              ) (sourcesOf id x.l)
+              map (s: classify id s.id (marksAt s.rd s.id) x [ s.id ]) (sourcesOf id x.l)
             else
               [
-                (classify id here x (
-                  map (t: {
-                    to = t;
-                    target = t;
-                  }) (targetsAt id x.l)
-                ))
+                (classify id id here x (targetsAt rd id x.l))
               ]
           ) live;
           # The `parent` classifications at this node: at most one outbound, one per converse source
           # inbound. The node's parent edge is admitted when any of them is (D9 then walks its chain).
           parentRead = filter (p: p.label == parentLetter) perLetter;
-          here = marksAt id;
+          here = marksAt rd id;
         in
         if live == [ ] then
           {
@@ -580,8 +581,8 @@ let
             key = keyOf from k0;
             node = from;
             st = st0;
-            s = start;
-            x = expand from start;
+            rd = firstReader;
+            x = expand firstReader from start;
           }
         ];
         operator = item: item.x.next;
@@ -600,11 +601,13 @@ let
       go =
         visited: depth: path: ix: via: id: st: k: s:
         let
-          x = expand id s;
+          rd = if depth == 0 then firstReader else readerAt id;
+          x = expand rd id s;
         in
         {
           node = id;
-          d = dataAt id;
+          d = dataFilter (rd.node id);
+          inherit rd;
           inherit
             st
             k
@@ -652,7 +655,7 @@ let
       up = builtins.genericClosure {
         startSet = map (v: {
           key = v.node;
-          parent = (self.node v.node).parent;
+          parent = (v.rd.node v.node).parent;
         }) (filter (v: v.x.readsParent) visits);
         operator =
           x:
@@ -732,17 +735,19 @@ let
       # closure compares strings by their text, and the first occurrence keeps its context.
       reachableAnswers =
         let
-          nodes = map (i: i.key) (
-            builtins.genericClosure {
-              startSet = map (i: { key = i.node; }) (filter (i: regex.nullable i.st) closure);
-              operator = _: [ ];
-            }
-          );
+          nodes = builtins.genericClosure {
+            startSet = map (i: {
+              key = i.node;
+              inherit (i) rd;
+            }) (filter (i: regex.nullable i.st) closure);
+            operator = _: [ ];
+          };
         in
         concatMap (
-          n:
+          i:
           let
-            v = dataAt n;
+            n = i.key;
+            v = dataFilter (i.rd.node n);
           in
           if v == null then
             [ ]
@@ -813,7 +818,7 @@ let
               entries = filter (e: e.parent != null) (
                 map (t: {
                   key = t.node;
-                  parent = (self.node t.node).parent;
+                  parent = (t.rd.node t.node).parent;
                 }) (filter (t: t.x.admitsParent) examined)
               );
               read = builtins.listToAttrs (
@@ -1196,7 +1201,7 @@ let
     # is refused in every direction and mode, whether or not the walk considers any edge (row 19).
     builtins.seq (identifier "resolve" from) (
       builtins.seq dataFilter (
-        builtins.seq (marksAt from) (
+        builtins.seq (marksAt firstReader from) (
           {
             inherit mode;
             withheld = id: withheldChecked (withheld id);

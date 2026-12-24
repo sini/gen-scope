@@ -1244,7 +1244,7 @@ let
       # as its members or a refusal
       product = ev._childSet t.host ntaChannel;
     in
-    if t == null || !(declared ? ${ntaChannel}) || kinds == null then
+    if !(declared ? ${ntaChannel}) || kinds == null || t == null then
       null
     else if product ? ${t.name} then
       t // { inherit product; }
@@ -1506,21 +1506,6 @@ let
           3
       ) runAttributes;
 
-      # The two arms of the binding above, taken once each so the divergence the five collapsed
-      # copies carried has exactly two names instead of five inline spellings.
-      # The child-record readers are read only by a walk or a non-root resolution, so the three are bound
-      # under one name: an evaluation that reaches neither allocates one thunk for them, not three.
-      childRecords.onDemand = ntaOnDemandOf (checked.kinds or null) checked.nodes;
-      childRecords.strict = childRecordsOf {
-        attributes = runAttributes;
-        requireChildrenAttribute = true;
-        inherit (childRecords) onDemand;
-      };
-      childRecords.lenient = childRecordsOf {
-        attributes = runAttributes;
-        requireChildrenAttribute = false;
-        inherit (childRecords) onDemand;
-      };
     in
     let
       # ── THE ROUND-INDEXED ACCESSOR FAMILY ──
@@ -1570,6 +1555,18 @@ let
             # circular rounds, non-root resolution, the child wrapper, the walk) are members of ONE
             # binding, `deferred`: an evaluation that reaches none of them allocates one thunk for them
             # rather than one each, and one that reaches any allocates them once, as before.
+            # Keep the child readers off the root demand path.
+            deferred.childRecords.onDemand = ntaOnDemandOf (checked.kinds or null) checked.nodes;
+            deferred.childRecords.strict = childRecordsOf {
+              attributes = runAttributes;
+              requireChildrenAttribute = true;
+              inherit (deferred.childRecords) onDemand;
+            };
+            deferred.childRecords.lenient = childRecordsOf {
+              attributes = runAttributes;
+              requireChildrenAttribute = false;
+              inherit (deferred.childRecords) onDemand;
+            };
             deferred.resolutionalNamesAll = structural.resolutionalNames (builtins.attrNames runAttributes);
             # A node outside the enumerated set (an on-demand `nta` child) is in no relation this
             # evaluation publishes, so a decision has no facts about it and nothing of it is reusable.
@@ -2520,7 +2517,7 @@ let
 
             # ── THE PARENT CHAIN, GROUNDED BEFORE IT IS DESCENDED ──
             # `parseParent` names an id; nothing obliges that id to resolve. Handed straight to
-            # `childRecords.strict`, an unresolvable one falls through to `genericResolve`, whose
+            # `deferred.childRecords.strict`, an unresolvable one falls through to `genericResolve`, whose
             # walk re-enters `resolveNode` through the very child being looked up and diverges
             # into `stack overflow; max-call-depth exceeded` — an abort `tryEval` cannot catch,
             # naming neither the node nor the parent. The SIBLING failure on the same user error —
@@ -2562,7 +2559,7 @@ let
                   throw "gen-scope: node '${id}' not reachable (parent: ${parentId}) — '${parentId}' does not resolve either: its `parseParent` chain reaches no root. A parent naming a node the scope cannot ground is the same user error as a parent that does not carry the child, and it is refused the same way."
                 else
                   let
-                    all = (childRecords.strict self parentId).nodes;
+                    all = (deferred.childrenAt parentId).nodes;
                   in
                   if all ? ${id} then
                     all.${id}
@@ -2579,7 +2576,7 @@ let
                 walkChildren =
                   parentId:
                   let
-                    all = (childRecords.strict self parentId).nodes;
+                    all = (deferred.childrenAt parentId).nodes;
                   in
                   if all ? ${id} then
                     all.${id}
@@ -2611,6 +2608,44 @@ let
             # the node MAP they become is keyed by the id's text.
             deferred.byKey =
               es: prelude.listToAttrs (map (e: e // { name = identifier "allNodes" e.name; }) es);
+
+            # Marks, imports and edge attributes are structural. All other demands,
+            # including circular declarations, retain their ordinary door and checks.
+            deferred.visit =
+              id:
+              if roots ? ${id} then
+                self
+              else
+                let
+                  n = self.node id;
+                in
+                {
+                  node = _: n;
+                  get =
+                    _: a:
+                    if (attrClass.${a} or 0) != 3 || isCircularDecl runAttributes.${a} then
+                      self.get id a
+                    else
+                      builtins.addErrorContext "evaluating '${a}' on '${id}'" (n._eval.${a} or (self.get id a));
+                };
+            # Selection and spawn use the same parent record in a strict descent.
+            deferred.childrenAt =
+              pid:
+              if round.open || roots ? ${pid} || !(runAttributes ? ${spawnChannel}) then
+                deferred.childRecords.strict self pid
+              else
+                let
+                  n = self.node pid;
+                  rd = self // {
+                    _childSet =
+                      tid: a:
+                      if tid == pid && (attrClass.${a} or 0) == 2 then
+                        builtins.addErrorContext "evaluating '${a}' on '${pid}'" (n._eval.${a} or (self._childSet tid a))
+                      else
+                        self._childSet tid a;
+                  };
+                in
+                deferred.childRecords.strict rd pid;
 
             # The demand both accessors delegate to, kept off the record: a third published demand
             # form would stand outside the two-form contract. `who` names the entry the caller used.
@@ -2644,6 +2679,21 @@ let
           in
           {
             node = id: deferred.resolveNode (identifier "self.node" id);
+
+            # Only the ordinary evaluator can retain a closed child's memo. An overlay
+            # replacing either operation must still see every call through that operation.
+            _retainVisit =
+              supplied:
+              if
+                round.open
+                || !(runAttributes ? ${spawnChannel})
+                || builtins.unsafeGetAttrPos "get" self == null
+                || builtins.unsafeGetAttrPos "get" supplied != builtins.unsafeGetAttrPos "get" self
+                || builtins.unsafeGetAttrPos "node" supplied != builtins.unsafeGetAttrPos "node" self
+              then
+                null
+              else
+                deferred.visit;
 
             # The two demand forms over one demand. Each refuses by name, BEFORE evaluating
             # anything, on the declarations the other one serves.
@@ -2718,7 +2768,7 @@ let
                   id: n:
                   let
                     # `demand`'s co-located arm, on `n`; every other read, a root's included, is `get`'s.
-                    # This reader is handed only to `childRecords.lenient` (which reads `_childSet`) and
+                    # This reader is handed only to `deferred.childRecords.lenient` (which reads `_childSet`) and
                     # `ntaEnumerated` (which `get`s the `nta` channel, the library's own declaration and
                     # never circular), so its `get` needs no quotient test.
                     rd = self // {
@@ -2736,10 +2786,10 @@ let
                           self._childSet tid a;
                       node = tid: if tid == id then n else self.node tid;
                     };
-                    all = childRecords.lenient rd id;
+                    all = deferred.childRecords.lenient rd id;
                     ntaKids =
                       if runAttributes ? ${ntaChannel} then
-                        structural.flattenChildren ntaChannel (ntaEnumerated childRecords.onDemand rd id)
+                        structural.flattenChildren ntaChannel (ntaEnumerated deferred.childRecords.onDemand rd id)
                       else
                         { };
                   in
@@ -2761,8 +2811,8 @@ let
             # they could spell it. The demanding (strict) arm: every caller asks ONE id for its
             # records, so the `children` half is exactly the guarded `get` and the refusal axis
             # does not move.
-            _childRecords = id: (childRecords.strict self id).nodes;
-            _childOrder = id: (childRecords.strict self id).nodeOrder;
+            _childRecords = id: (deferred.childRecords.strict self id).nodes;
+            _childOrder = id: (deferred.childRecords.strict self id).nodeOrder;
 
             # Full tree materialization. Forces all children attributes recursively.
             # O(n) — each node computed once. Use for gen-graph global ops, diagrams.
@@ -2893,7 +2943,10 @@ let
               prelude.genAttrs structuralNamesAll (
                 name:
                 structural.flattenChildren name (
-                  if name == ntaChannel then ntaEnumerated childRecords.onDemand self id else self.get id name
+                  if name == ntaChannel then
+                    ntaEnumerated deferred.childRecords.onDemand self id
+                  else
+                    self.get id name
                 )
               );
 

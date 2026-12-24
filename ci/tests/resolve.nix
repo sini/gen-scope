@@ -89,6 +89,43 @@ let
 in
 {
   flake.tests."resolve" = {
+    test-spawned-visits-retain-their-own-reader =
+      let
+        f = import ../retained-reader.nix genScope;
+      in
+      {
+        expr = {
+          inherit (f)
+            narrow
+            wide
+            direct
+            sibling
+            multi
+            overlay
+            replaced
+            ;
+        };
+        expected = {
+          narrow = [ "r" ];
+          wide = [
+            "r"
+            "d"
+            "other"
+          ];
+          direct = [
+            1
+            2
+          ];
+          sibling = [ 2 ];
+          multi = [
+            1
+            2
+          ];
+          overlay = [ 2 ];
+          replaced = [ 5 ];
+        };
+      };
+
     test-shadow-inner-wins = {
       expr = shadow {
         inner = {

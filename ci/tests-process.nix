@@ -37,6 +37,7 @@
               pkgs.coreutils
               pkgs.gnugrep
               pkgs.gnused
+              pkgs.jq
             ]
           }:$PATH
           export cells=${./tests-process-cells.nix} libSrc=${../lib}
@@ -76,6 +77,7 @@
             rc=0
             val=$(nix-instantiate ''${NIX_SHOW_STATS:+"''${SERIAL_EVAL[@]}"} --eval --strict --readonly-mode ''${3:+"$3"} \
               --argstr arm "$1" \
+              --argstr retainedSrc "${./retained-reader.nix}" \
               --argstr genPreludeSrc "$genPreludeSrc" \
               --argstr genGraphSrc "$genGraphSrc" \
               --argstr genAlgebraSrc "$genAlgebraSrc" \
@@ -193,6 +195,33 @@
             n=$(grep -c 'trace: F1-PROBE' "$TMPDIR/err" || true)
             [ "$n" = "$2" ] || die "$1" "expected $2 F1-PROBE firing(s), saw $n"
           }
+
+          # A positive control distinguishes root-only runs from a missing counter.
+          visitCount() {
+            export NIX_COUNT_CALLS=1
+            statsRun "visit-$1"
+            unset NIX_COUNT_CALLS
+            [ "$val" = "$2" ] || die "$statArm" "expected $2, got $val"
+            hits=$(jq -er '
+              .functions | arrays |
+              [ .[] | select(.name == "resolveNode" and ((.file // "") | endswith("/lib/eval.nix"))) |
+                if (.count | type) == "number" and .count > 0 then .count else error("bad resolver count") end ]
+              | add // 0' "$TMPDIR/stats") || die "$statArm" "missing function counters"
+            echo "$statArm: $hits resolver calls"
+            [ "$hits" -eq "$3" ] || die "$statArm" "expected $3 resolver calls, got $hits"
+          }
+          visitCount single 11 2
+          visitCount narrow '[ "r" ]' 2
+          [ "$(grep -c 'trace: lookup c$' "$TMPDIR/err")" = 1 ] || die visit-narrow "expected one acquisition"
+          visitCount wide '[ "r" "d" "other" ]' 2
+          [ "$(grep -c 'trace: lookup c$' "$TMPDIR/err")" = 1 ] || die visit-wide "expected one acquisition"
+          visitCount parent 11 4
+          visitCount short 11 0
+          topStat nrThunks
+          short=$stat
+          visitCount long 11011 0
+          topStat nrThunks
+          [ $((stat - short)) -le 4000 ] || die visit-long "root reads added $((stat - short)) thunks, limit 4000"
 
           # A27 cell 2 — the D ∖ N measurement: (D3)'s completion reaches the poisoned q and
           # the answer becomes an anonymous uncatchable abort. Built TO FIRE.
@@ -429,8 +458,8 @@
           answers mint-cyclic "$libSrc" 2
 
           # 0/0 is a false pass: the runner must have executed every cell above.
-          [ "$ran" = "76" ] || die runner "expected 76 evaluations, ran $ran"
-          echo "tests-process: 76 cells, every exit read unpiped, every death on its named channel; nta-cyc channel: $(cat "$TMPDIR/channel-nta-cyc")" > $out
+          [ "$ran" = "82" ] || die runner "expected 82 evaluations, ran $ran"
+          echo "tests-process: 82 cells, every exit read unpiped, every death on its named channel; nta-cyc channel: $(cat "$TMPDIR/channel-nta-cyc")" > $out
         ''
         + ''
           cat "$out"

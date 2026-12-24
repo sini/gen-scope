@@ -235,6 +235,21 @@ in
   # `parseParent` supplied — answers in `tests/spawned-visibility.nix`, so the pair varies exactly
   # one formal.
   config.flake.testsError.spawned-visibility-refusals = {
+    test-only-demanding-the-unrelated-record-forces-it = {
+      expr = (import ../retained-reader.nix genScope).bad;
+      expectedError = {
+        type = "ThrownError";
+        msg = exactly "cold: unrelated record";
+      };
+    };
+    test-only-demanding-the-unrelated-builder-forces-it = {
+      expr = (import ../retained-reader.nix genScope).foreign;
+      expectedError = {
+        type = "ThrownError";
+        msg = exactly "cold: unrelated builder";
+      };
+    };
+
     test-debug-composed-read-without-parseParent-refuses-by-name = {
       expr = genScope.childrenIds spawnedVisibility.debugNoParse "winnow";
       expectedError = {
