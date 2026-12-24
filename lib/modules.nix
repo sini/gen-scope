@@ -67,21 +67,13 @@ let
   # The one resolution calculus. It takes gen-graph's published key former applied under THIS
   # library's name, so a refusal it raises reads `gen-scope.<door>` and the key discipline is the
   # one gen-graph states, bound once rather than copied.
-  #
-  # Its one-edge mark reader (`nodeMarks`, `admitsEdge`) reaches the resolver module, whose
-  # "children" and "siblings" gathers read marks through it, and is removed before publication.
-  calculusModule = import ./calculus.nix {
+  calculus = import ./calculus.nix {
     inherit prelude;
     key = scopeKey;
   };
-  calculus = builtins.removeAttrs calculusModule [
-    "admitsEdge"
-    "nodeMarks"
-  ];
   # `inherit'` is read by the calculus, so the resolver module takes it rather than a second walker.
   resolve = import ./resolve.nix {
-    inherit prelude;
-    calculus = calculusModule;
+    inherit prelude calculus;
     key = scopeKey;
   };
   # The mark attribute's name and the endpoint projection's predicate are the calculus's and the

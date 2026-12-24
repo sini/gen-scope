@@ -25,6 +25,13 @@
 let
   door = import ./door.nix { inherit prelude; };
   relations = import ./traversal-names.nix;
+  # The calculus's one reader of a node's marks (`marks.nix`), so the "children" and "siblings"
+  # gathers read an edge exactly as a resolution does. Its `structural` is imported in the call, not
+  # bound here: only a gather pays for it.
+  marks = import ./marks.nix {
+    inherit key;
+    structural = import ./structural.nix { inherit prelude; };
+  };
 
   # A one-hop edge read is the resolution `wf = l` under mode "reachable": the
   # targets of the edges labelled `l` that leave `id`, each once, in the edge list's declared order.
@@ -272,7 +279,7 @@ let
         if p == null then "null" else "'${p}'"
       }; a gather reads the marks of the edge from the child to its parent, and there is none to '${host}'. Select by `.parent`, or gather a raw list by passing a function as `traverse`"
     else
-      calculus.admitsEdge self child "parent";
+      marks.admitsEdge self child "parent";
 
   collectionAttr =
     {
@@ -294,15 +301,15 @@ let
         # `marks` is refused at every node, as `resolve` refuses it. Not a resolution: one per child
         # would walk the chain above it for cycles and read ancestors a declared body never named.
         else if traverse == "children" then
-          builtins.seq (calculus.nodeMarks self id) (builtins.filter (gathers self id) (self._childOrder id))
+          builtins.seq (marks.nodeMarks self id) (builtins.filter (gathers self id) (self._childOrder id))
         # A sibling is read up the asker's own edge and down the sibling's: the asker's marks decide
         # the first, each sibling's the second.
         else if traverse == "siblings" then
           let
             p = (self.node id).parent;
           in
-          builtins.seq (calculus.nodeMarks self id) (
-            if p == null || !(calculus.admitsEdge self id "parent") then
+          builtins.seq (marks.nodeMarks self id) (
+            if p == null || !(marks.admitsEdge self id "parent") then
               [ ]
             else
               builtins.filter (cid: cid != id && gathers self p cid) (self._childOrder p)
