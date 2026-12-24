@@ -74,7 +74,7 @@ gen-scope evaluates **attributes** over a tree of **nodes**. You supply two thin
 
 Evaluation is **demand-driven**: an attribute computes only when `get` reads it, and each result is memoized on a co-located `_eval` cache carried by its own node (see [Core Insight](#core-insight)). Two access tiers matter for cost — **Tier 1** navigation (`node`, `get`) is O(1)/O(depth); **Tier 2** materialization (`allNodes`) forces the full tree at O(n).
 
-The tree is not fixed. **`derived-children` grows the node set on demand** — the HOAG half, declared on the kind it expands from ([HOAG: Dynamic Tree Expansion](#hoag-dynamic-tree-expansion)) — while `children` **selects** among the nodes the scope already carries. Cross-node references travel along **import edges** resolved by the one resolution calculus (`resolve`) and read in reverse by the same calculus over the converse, `direction = "inbound"` (the RAG half). The convergence of mutually-recursive attributes is driven by `circular` (least-fixed-point iteration over a declared carrier, Söderberg & Hedin 2013 §4.1) — the loop primitive consumers such as [gen-resolve](https://github.com/sini/gen-resolve) build their fold on top of.
+The tree is not fixed. **`derived-children` grows the node set on demand** — the HOAG half, declared on the kind it expands from ([HOAG: Dynamic Tree Expansion](#hoag-dynamic-tree-expansion)) — while `children` **selects** among the nodes the scope already carries. Cross-node references travel along **import edges** resolved by the one resolution calculus (`resolve`) and read in reverse by the same calculus over the converse, `direction = "inbound"` (the RAG half). The convergence of mutually-recursive attributes is driven by `circular` (least-fixed-point iteration over a declared carrier, Söderberg & Hedin 2013 §4.1) — the loop primitive consumers build their fold on top of.
 
 ## Gen Ecosystem
 
@@ -92,7 +92,6 @@ The tree is not fixed. **`derived-children` grows the node set on demand** — t
 | [gen-bind](https://github.com/sini/gen-bind)         | Module binding (inject external args into NixOS modules)                                                               |
 | [gen-dispatch](https://github.com/sini/gen-dispatch) | Relational rule dispatch STEP (stratified phases, conflict resolution)                                                 |
 | [gen-memo](https://github.com/sini/gen-memo)         | The incremental plane — decides reuse, never evaluates (change propagation, AFFECTED set)                              |
-| [gen-vars](https://github.com/sini/gen-vars)         | Pure-Nix vars/secrets (den-agnostic)                                                                                   |
 
 ## Usage
 
