@@ -37,6 +37,7 @@
 let
   door = import ./door.nix { inherit prelude; };
   graph = import ./graph.nix;
+  nonSetDecls = import ./non-set-decls.nix;
   # The record field the edge index rides, named once (`structural.nix`).
   inherit (import ./structural.nix { inherit prelude; }) edgesField;
 
@@ -266,22 +267,15 @@ let
       # ── TWO CHANNELS, NOT ONE NAMESPACE ──
       # A node's `decls` is the caller's declaration, returned exactly as written; the edge index
       # `mkRoots` builds from the declared edge graphs is a structural fact of the node and rides its
-      # own published field `labelledEdges` (`structural.edgesField`), beside `parent` (the containment relation's). Injecting the index
-      # into `decls` under a reserved key made the two share a namespace, and a right-biased `//`
-      # replaced a caller's own key of that name without a word.
+      # own published field `labelledEdges` (`structural.edgesField`), beside `parent` (the
+      # containment relation's). Injecting the index into `decls` under a reserved key made the two
+      # share a namespace, and a right-biased `//` replaced a caller's own key of that name without a
+      # word.
       #
       # A `decls` entry that is not an attribute set is refused by name when that node's `decls` is
-      # read, and only then: the test stays demand-local, so an undemanded node's malformed entry
-      # never fires. It repeats the lookup rather than binding it, which keeps the read free of a
-      # thunk; the message is spelled once, here, for both constructors.
-      refuseNonSetDecls =
-        k:
-        let
-          t = builtins.typeOf decls.${k};
-        in
-        throw "gen-scope.mkRoots: node '${k}' is given `decls` that is ${
-          if t == "int" then "an" else "a"
-        } ${t}, not an attribute set. A node's declarations are a set of named values.";
+      # read, and only then: the test is inline in each constructor's read, so an undemanded node's
+      # malformed entry never fires, and the message is `non-set-decls.nix`'s, the one text every
+      # reader of a node's `decls` refuses with.
 
       # A node carries its kind's VALUE (`kindValue`) only in a scope where some
       # registered kind declares one, and that is decided ONCE per scope, by choosing the node
@@ -295,7 +289,11 @@ let
             # Checked above against the registry, so this is a lookup rather than an admission.
             kind = kindById.${k} or null;
             parent = parentIndex.${k} or null;
-            decls = if builtins.isAttrs (decls.${k} or { }) then decls.${k} or { } else refuseNonSetDecls k;
+            decls =
+              if builtins.isAttrs (decls.${k} or { }) then
+                decls.${k} or { }
+              else
+                throw (nonSetDecls "mkRoots" k decls.${k});
             ${edgesField} = prelude.mapAttrs (_label: idx: idx.${k} or [ ]) edgeIndex;
           }
         else
@@ -305,7 +303,11 @@ let
             kindValue =
               if (kindById.${k} or null) == null then null else kinds.kinds.${kindById.${k}}.kindValue;
             parent = parentIndex.${k} or null;
-            decls = if builtins.isAttrs (decls.${k} or { }) then decls.${k} or { } else refuseNonSetDecls k;
+            decls =
+              if builtins.isAttrs (decls.${k} or { }) then
+                decls.${k} or { }
+              else
+                throw (nonSetDecls "mkRoots" k decls.${k});
             ${edgesField} = prelude.mapAttrs (_label: idx: idx.${k} or [ ]) edgeIndex;
           };
 

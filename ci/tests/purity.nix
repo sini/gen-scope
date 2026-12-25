@@ -215,6 +215,7 @@ in
       "lib/merge-surface.nix"
       "lib/mint.nix"
       "lib/modules.nix"
+      "lib/non-set-decls.nix"
       "lib/program.nix"
       "lib/queries.nix"
       "lib/regex.nix"
