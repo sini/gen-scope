@@ -260,6 +260,7 @@ in
   config.flake.testsError.walks-through-resolve =
     let
       F = import ../tests/_fixtures/walks-through-resolve.nix { inherit genScope; };
+      records = import ../tests/_fixtures/records.nix { inherit genScope; };
       refused = expr: msg: {
         expr = builtins.deepSeq expr expr;
         expectedError = {
@@ -424,5 +425,31 @@ in
       test-E4-followEdge-refuses-the-reserved-letter-dollar =
         refused (genScope.followEdge "$" (F.hop { extra."edges-$" = _: _: [ "a" ]; }) "s")
           "gen-scope.wellFormed: alphabet carries the reserved letter '$' — `_` is the any-label wildcard of the path-expression grammar and `$` the extended label marking the end of a path (van Antwerpen 2018 Fig. 1); neither can also name an edge";
+      # `subtypeOf` reads both records through `resolve`. A call in the retired form, two bare names
+      # with no type rule, is refused rather than answered the other way round.
+      test-subtypeOf-refuses-a-call-without-its-rules =
+        refused
+          (genScope.subtypeOf {
+            eq =
+              _: _: _:
+              true;
+          } records.self "point3" "point2")
+          (
+            refusals.missingField "gen-scope.subtypeOf" [
+              "wf"
+              "order"
+              "typeSubtype"
+            ] "wf"
+          );
+      test-subtypeOf-refuses-two-records-by-position =
+        refused (genScope.subtypeOf records.options records.self "point3" "point2")
+          (
+            refusals.recordNotASet "gen-scope.subtypeOf" [
+              "sub"
+              "super"
+            ] "point3"
+          );
+      test-subtypeOf-refuses-a-field-declared-twice = refused (records.subtype "diamond" "x") ''gen-scope.resolve: group "x" has more than one visible declaration, from ["left","right"]. That is an AMBIGUITY in the sense of Neron et al. 2015 (Fig. 3 rule (V); §2.2 Duplicate Declarations) — two declaration occurrences for one read. `single` answers with one declaration or REFUSES; read the group's `answers` to see every one'';
+      test-subtypeOf-refuses-a-type-rule-that-does-not-answer = refused (records.subtype "word" "x") "gen-scope.subtypeOf: `typeSubtype` answered a string for field 'x'; it answers a boolean, or the list of `{ sub; super; }` record pairs that must hold";
     };
 }

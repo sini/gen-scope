@@ -894,7 +894,7 @@
         };
 
       # ===================================================================
-      # 12. FIELD-NAME INCLUSION (`subtypeOf`)
+      # 12. RECORD SUBTYPING (`subtypeOf`, van Antwerpen 2018 §2.3)
       # ===================================================================
 
       structuralSubtyping =
@@ -925,17 +925,28 @@
           result = genScope.eval { } {
             children = _self: id: lib.filterAttrs (_: n: n.parent == id) nodes.nodes;
             imports = _self: _id: [ ];
+            marks = _self: _id: [ ];
           } nodes;
+          subtype =
+            sub: super:
+            genScope.subtypeOf {
+              # `imports` extends a record; none does here
+              wf = genScope.wellFormed {
+                alphabet = [ "imports" ];
+                expression = "imports*";
+              };
+              order = genScope.labelOrder {
+                alphabet = [ "imports" ];
+                layers = [ [ "imports" ] ];
+                endOfPath = -1;
+              };
+              typeSubtype = { sub, super, ... }: sub == super;
+            } result { inherit sub super; };
         in
         {
-          is-subtype = genScope.subtypeOf { } result "point2d" "point3d"; # true
-          not-subtype = genScope.subtypeOf { } result "point3d" "point2d"; # false
-          different = genScope.subtypeOf { } result "color" "point3d"; # false
-          value-eq = genScope.subtypeOf {
-            eq =
-              _k: a: b:
-              a == b;
-          } result "point2d" "point3d"; # true (x and y types match)
+          is-subtype = subtype "point3d" "point2d"; # true
+          not-subtype = subtype "point2d" "point3d"; # false
+          different = subtype "color" "point3d"; # false
         };
 
       # ===================================================================

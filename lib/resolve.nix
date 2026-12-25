@@ -158,7 +158,7 @@ let
   #
   # Delegates the parent walk (and thus the calculus's marks and D9) to `inheritAll`, then folds out
   # duplicates by `eq` (default structural `==`, matching the optional-`eq` idiom of
-  # `circular`/`subtypeOf`). Demand-driven: only the queried node's parent chain is
+  # `circular`). Demand-driven: only the queried node's parent chain is
   # forced. Extract contract is `inheritAll`'s: `node -> [value] | value | null`.
   #
   # A typed inherited-attribute channel for a control fact: a consumer rides a
@@ -400,20 +400,110 @@ let
     label: extract: self: id:
     prelude.concatMap (targetId: extract self targetId) (followEdge label self id);
 
-  # Own-name inclusion: A's names are within B's. Not record subtyping (van Antwerpen §2.3),
-  # whose direction is the reverse.
+  # Record subtyping (van Antwerpen 2018 §2.3, Fig. 4, <:-Rec): `sub` is a subtype of `super` when
+  # every field visible in `super` resolves in `sub` to a field whose type is a subtype. `wf` and
+  # `order` say which edges carry fields and which declaration wins; both records are read through
+  # them. Whether one TYPE is a subtype of another is the object language's judgement, so the caller
+  # states it: `typeSubtype` answers a boolean, or the list of record pairs it reduces to, a
+  # contravariant position naming its pair the other way round. The records compared are the pairs
+  # reached from the first, each once, so a record that refers to itself is compared under the
+  # assumption that it holds (the greatest relation). That is an extension: the paper states no rule
+  # for recursive records.
   subtypeOf =
-    {
-      eq ?
-        _k: _a: _b:
-        true,
-    }:
-    self: idA: idB:
+    o: self:
     let
-      declsA = (self.node idA).decls;
-      declsB = (self.node idB).decls;
+      fieldsOf = n: (o.fields or (d: d)) (removeAttrs n.decls [ "__edges" ]);
+      # One record of a comparison. The field set of each scope it reaches is built once, not once per
+      # field, so the cost stays linear in the record's width, and only where a field is looked for.
+      record =
+        id:
+        let
+          fieldSets = builtins.listToAttrs (
+            map
+              (a: {
+                name = key.identifier "subtypeOf" a.node;
+                value = fieldsOf a.value;
+              })
+              (calculus.resolve {
+                inherit (o) wf;
+                dataFilter = n: n;
+              } self id).answers
+          );
+        in
+        {
+          names = builtins.attrNames (builtins.zipAttrsWith (_: _: null) (builtins.attrValues fieldSets));
+          # The one visible declaration, or null; two that tie are refused by `single`, naming both.
+          field =
+            x:
+            (calculus.resolve {
+              inherit (o) wf order;
+              mode = "visible";
+              group = x;
+              dataFilter =
+                n:
+                let
+                  fields = fieldSets.${key.identifier "subtypeOf" n.id};
+                in
+                if fields ? ${x} then { type = fields.${x}; } else null;
+            } self id).single
+              x;
+        };
+      obligations =
+        { sub, super }:
+        x:
+        let
+          wanted = super.field x;
+          offered = sub.field x;
+          verdict = o.typeSubtype {
+            field = x;
+            sub = offered.type;
+            super = wanted.type;
+          };
+        in
+        if builtins.seq wanted offered == null then
+          false
+        else if verdict == true then
+          [ ]
+        else if verdict == false || builtins.isList verdict then
+          verdict
+        else
+          throw "gen-scope.subtypeOf: `typeSubtype` answered a ${builtins.typeOf verdict} for field '${x}'; it answers a boolean, or the list of `{ sub; super; }` record pairs that must hold";
+      compare = recordPair (
+        { sub, super, ... }:
+        let
+          wanted = record super;
+          answers = map (obligations {
+            sub = record sub;
+            super = wanted;
+          }) wanted.names;
+          holds = !(builtins.elem false answers);
+        in
+        {
+          key = builtins.toJSON [
+            (key.identifier "subtypeOf" sub)
+            (key.identifier "subtypeOf" super)
+          ];
+          holds = builtins.seq (self.node sub) holds;
+          next = if holds then builtins.concatLists answers else [ ];
+        }
+      );
     in
-    builtins.all (k: declsB ? ${k} && eq k declsA.${k} declsB.${k}) (builtins.attrNames declsA);
+    recordPair (
+      pair:
+      builtins.all (i: i.holds) (
+        builtins.genericClosure {
+          startSet = [ (compare pair) ];
+          operator = i: map compare i.next;
+        }
+      )
+    );
+  recordPair = prelude.door {
+    name = "gen-scope.subtypeOf";
+    required = [
+      "sub"
+      "super"
+    ];
+  };
 in
 {
   inherit
@@ -435,7 +525,17 @@ in
     "extract"
   ] collectionAttr;
   collect = door.options "collect" [ ] collect;
-  subtypeOf = door.options "subtypeOf" [ ] subtypeOf;
+  # `subtypeOf { wf; order; typeSubtype; fields ?; } self { sub; super; }`: the two records are of one
+  # sort and their order is the whole meaning, so each is named (R7 (b)).
+  subtypeOf = prelude.door {
+    name = "gen-scope.subtypeOf";
+    required = [
+      "wf"
+      "order"
+      "typeSubtype"
+    ];
+    optional = [ "fields" ];
+  } subtypeOf;
   # `shadow { inner; outer; }` (R7 (b)): two declaration sets of one sort, and which shadows which is
   # the whole meaning, so each is named (Neron §5 Def. 1's own terms) rather than remembered by
   # position. The positional core stays the library's own.

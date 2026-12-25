@@ -146,7 +146,6 @@ in
       "pos"
     ];
     resolveClaims.optional = [ "ctx" ];
-    subtypeOf.optional = [ "eq" ];
   };
 
   # The options doors whose next step is not a record: positional operands (or nothing) follow.
@@ -163,7 +162,6 @@ in
     "mkKind"
     "mkRule"
     "resolveClaims"
-    "subtypeOf"
   ];
 
   records = {

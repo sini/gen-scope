@@ -435,12 +435,30 @@ in
             host = "r";
             name = "sub";
             group = "g";
-            key = "k";
+            key = "a";
           };
+          nest = fx.nestWith genScope.eval {
+            imports = _: _: [ ];
+            marks = _: _: [ ];
+          };
+          subtype =
+            sub: super:
+            genScope.subtypeOf {
+              wf = genScope.wellFormed {
+                alphabet = [ "imports" ];
+                expression = "imports*";
+              };
+              order = genScope.labelOrder {
+                alphabet = [ "imports" ];
+                layers = [ [ "imports" ] ];
+                endOfPath = -1;
+              };
+              typeSubtype = { sub, super, ... }: sub == super;
+            } nest { inherit sub super; };
         in
         [
-          (genScope.subtypeOf { } fx.threeLevels c c)
-          (genScope.subtypeOf { } fx.threeLevels "r" c)
+          (subtype c c)
+          (subtype c "r")
         ];
       expected = [
         true

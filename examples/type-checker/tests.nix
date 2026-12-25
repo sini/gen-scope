@@ -4,17 +4,42 @@
   lib,
   result,
 }:
+let
+  # The nearest declaration is the field, a record extension before a superclass.
+  subtype =
+    sub: super:
+    genScope.subtypeOf {
+      wf = genScope.wellFormed {
+        alphabet = [
+          "R"
+          "E"
+        ];
+        expression = "(R | E)*";
+      };
+      order = genScope.labelOrder {
+        alphabet = [
+          "R"
+          "E"
+        ];
+        layers = [
+          [ "R" ]
+          [ "E" ]
+        ];
+        endOfPath = -1;
+      };
+      typeSubtype = { sub, super, ... }: sub == super;
+    } result { inherit sub super; };
+in
 {
-  # --- Field-name inclusion (subtypeOf; not record subtyping) ----
+  # --- Record subtyping (van Antwerpen 2018 §2.3, Fig. 4 <:-Rec) ----
 
-  point2d-names-within-point3d = genScope.subtypeOf { } result "Point2D" "Point3D";
-  point3d-names-not-within-point2d = genScope.subtypeOf { } result "Point3D" "Point2D";
-  color-names-not-within-point3d = genScope.subtypeOf { } result "Color" "Point3D";
-  point2d-names-within-point3d-value-eq = genScope.subtypeOf {
-    eq =
-      _k: a: b:
-      a == b;
-  } result "Point2D" "Point3D";
+  point3d-subtype-of-point2d = subtype "Point3D" "Point2D"; # true
+  point2d-not-subtype-of-point3d = subtype "Point2D" "Point3D"; # false
+  color-not-subtype-of-point2d = subtype "Color" "Point2D"; # false
+  # `x` and `y` come through the R edge
+  named-point-subtype-of-point2d = subtype "NamedPoint" "Point2D"; # true
+  # ... and through the E edge
+  circle-subtype-of-shape = subtype "Circle" "Shape"; # true
 
   # --- Record extension via R edges (van Antwerpen 2018 Fig. 4) --
 

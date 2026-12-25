@@ -3,6 +3,7 @@
 # custom edge labels, scoped relations, subtypeOf, ambiguity detection.
 { lib, genScope, ... }:
 let
+  records = import ./_fixtures/records.nix { inherit genScope; };
   # Helper: build the scope record from the constructor
   mkRoots = args: genScope.mkRoots args;
 
@@ -1062,113 +1063,170 @@ in
     };
   };
 
-  # === subtypeOf (van Antwerpen 2018 §2.3) ===
+  # === subtypeOf (van Antwerpen 2018 §2.3, Fig. 4 <:-Rec) ===
 
   flake.tests.subtype = {
-    # A's decls are a subset of B's — A's names are within B's
-    test-subtype-subset = {
-      expr =
-        let
-          roots = mkRoots {
-            decls = {
-              partial = {
-                x = 1;
-                y = 2;
-              };
-              full = {
-                x = 1;
-                y = 2;
-                z = 3;
-              };
-            };
-          };
-          attributes = {
-            imports = _self: _id: [ ];
-            children = _self: _id: { };
-          };
-          result = genScope.eval { } attributes roots;
-        in
-        genScope.subtypeOf { } result "partial" "full";
-      expected = true;
+    # A record with more fields stands in for one with fewer, never the reverse.
+    test-the-subtype-has-every-field-of-the-supertype = {
+      expr = {
+        wider = records.subtype "point3" "point2";
+        narrower = records.subtype "point2" "point3";
+        anyStandsInForEmpty = records.subtype "point2" "empty";
+        emptyStandsInForNone = records.subtype "empty" "x";
+      };
+      expected = {
+        wider = true;
+        narrower = false;
+        anyStandsInForEmpty = true;
+        emptyStandsInForNone = false;
+      };
     };
-
-    # A has a field B doesn't — A's names are not within B's
-    test-not-subtype-extra-field = {
-      expr =
-        let
-          roots = mkRoots {
-            decls = {
-              extra = {
-                x = 1;
-                y = 2;
-                z = 3;
-              };
-              base = {
-                x = 1;
-                y = 2;
-              };
-            };
-          };
-          attributes = {
-            imports = _self: _id: [ ];
-            children = _self: _id: { };
-          };
-          result = genScope.eval { } attributes roots;
-        in
-        genScope.subtypeOf { } result "extra" "base";
-      expected = false;
+    # A field an extension brings counts on either side, and the nearest declaration is the field.
+    test-a-field-counts-where-it-is-visible = {
+      expr = {
+        extensionOffers = records.subtype "named" "point2";
+        extensionEqualsFlat = records.subtype "named" "namedFlat";
+        extensionIsRequired = records.subtype "point2" "named";
+        flatEqualsExtension = records.subtype "namedFlat" "named";
+        hiddenTypeDoesNotCount = records.subtype "renamed" "x";
+        hiddenTwoLevelsUp = records.subtype "renamedDeep" "x";
+        besideTheHidingField = records.subtype "renamedDeep" "renamed";
+        aMarkWithholdsTheField = records.subtype "walled" "x";
+      };
+      expected = {
+        extensionOffers = true;
+        extensionEqualsFlat = true;
+        extensionIsRequired = false;
+        flatEqualsExtension = true;
+        hiddenTypeDoesNotCount = false;
+        hiddenTwoLevelsUp = false;
+        besideTheHidingField = true;
+        aMarkWithholdsTheField = false;
+      };
     };
-
-    # Custom equality check
-    test-subtype-custom-eq = {
-      expr =
-        let
-          roots = mkRoots {
-            decls = {
-              a = {
-                x = 1;
-              };
-              b = {
-                x = 2;
-              };
-            };
-          };
-          attributes = {
-            imports = _self: _id: [ ];
-            children = _self: _id: { };
-          };
-          result = genScope.eval { } attributes roots;
-          # eq ignores values — only checks field existence
-        in
-        genScope.subtypeOf {
-          eq =
-            _k: _a: _b:
-            true;
-        } result "a" "b";
-      expected = true;
+    # `int` is a subtype of `num`; a record type is compared as a record.
+    test-field-types-are-compared-by-the-callers-rule = {
+      expr = {
+        depth = records.subtype "x" "xNum";
+        depthReversed = records.subtype "xNum" "x";
+        recordField = records.subtype "holds3" "holds2";
+        recordFieldReversed = records.subtype "holds2" "holds3";
+      };
+      expected = {
+        depth = true;
+        depthReversed = false;
+        recordField = true;
+        recordFieldReversed = false;
+      };
     };
-
-    # Empty decls: its names are within every node's
-    test-empty-subtypes-all = {
+    # A function that accepts more and returns more stands in for one that does neither.
+    test-a-contravariant-position-reverses-its-pair = {
+      expr = {
+        acceptsMoreReturnsMore = records.subtype "from2to3" "from3to2";
+        acceptsLessReturnsLess = records.subtype "from3to2" "from2to3";
+      };
+      expected = {
+        acceptsMoreReturnsMore = true;
+        acceptsLessReturnsLess = false;
+      };
+    };
+    test-a-record-that-reaches-itself-is-compared-once = {
+      expr = {
+        itself = records.subtype "list" "list";
+        elementwise = records.subtype "list" "listNum";
+        elementwiseReversed = records.subtype "listNum" "list";
+        unrolled = records.subtype "even" "list";
+        rolled = records.subtype "list" "odd";
+      };
+      expected = {
+        itself = true;
+        elementwise = true;
+        elementwiseReversed = false;
+        unrolled = true;
+        rolled = true;
+      };
+    };
+    test-the-relation-is-reflexive-and-transitive = {
       expr =
         let
-          roots = mkRoots {
-            decls = {
-              empty = { };
-              full = {
-                x = 1;
-                y = 2;
-              };
-            };
-          };
-          attributes = {
-            imports = _self: _id: [ ];
-            children = _self: _id: { };
-          };
-          result = genScope.eval { } attributes roots;
+          ids = [
+            "point2"
+            "point3"
+            "empty"
+            "x"
+            "xNum"
+            "named"
+            "namedFlat"
+            "renamed"
+            "renamedDeep"
+            "holds2"
+            "holds3"
+            "from2to3"
+            "from3to2"
+            "list"
+            "listNum"
+            "even"
+          ];
+          holds = lib.genAttrs ids (a: lib.genAttrs ids (b: records.subtype a b));
         in
-        genScope.subtypeOf { } result "empty" "full";
-      expected = true;
+        {
+          reflexive = builtins.all (a: holds.${a}.${a}) ids;
+          transitive = builtins.all (
+            a:
+            builtins.all (b: !holds.${a}.${b} || builtins.all (c: !holds.${b}.${c} || holds.${a}.${c}) ids) ids
+          ) ids;
+          # neither the empty relation nor the full one
+          some = lib.any (a: lib.any (b: a != b && holds.${a}.${b}) ids) ids;
+          notAll = lib.any (a: lib.any (b: !holds.${a}.${b}) ids) ids;
+        };
+      expected = {
+        reflexive = true;
+        transitive = true;
+        some = true;
+        notAll = true;
+      };
+    };
+    # Neither the type of a field the supertype lacks, nor the fields of a record that is hidden.
+    test-only-the-fields-asked-for-are-read = {
+      expr = {
+        unaskedType = records.subtype "lazy" "x";
+        hiddenRecord =
+          genScope.subtypeOf
+            (
+              records.options
+              // {
+                fields = decls: if decls ? broken then throw "a hidden record's fields" else decls;
+              }
+            )
+            records.self
+            {
+              sub = "over";
+              super = "x";
+            };
+      };
+      expected = {
+        unaskedType = true;
+        hiddenRecord = true;
+      };
+    };
+    test-fields-says-which-declarations-are-fields = {
+      expr =
+        map
+          (
+            o:
+            genScope.subtypeOf (records.options // o) records.self {
+              sub = "x";
+              super = "titled";
+            }
+          )
+          [
+            { }
+            { fields = decls: removeAttrs decls [ "title" ]; }
+          ];
+      expected = [
+        false
+        true
+      ];
     };
   };
 

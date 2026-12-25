@@ -227,20 +227,6 @@ let
             }
           ) ev "a").answers;
       };
-    subtypeOf =
-      let
-        f = o: S.subtypeOf o;
-        e = {
-          eq =
-            _: _: _:
-            false;
-        };
-      in
-      {
-        on = f e ev "b" "c";
-        off = f { } ev "b" "c";
-        full = S.subtypeOf e ev "b" "c";
-      };
   };
   # The options doors with no G3 row, each with its reason; G4 alone stands for them.
   #   evalDebug      its one option, `parseParent`, answers a node the scope does not register, and
