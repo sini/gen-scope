@@ -1,4 +1,9 @@
-{ lib, genScope, ... }:
+{
+  lib,
+  genScope,
+  genGraph,
+  ...
+}:
 let
   # A FLAT kind vocabulary: names, and no order between them, so no kind expands into another.
   # These fixtures declare types and never spawn, which is exactly what an empty `below` says.
@@ -104,6 +109,15 @@ let
     };
     kindById = { };
   };
+
+  # ── G5 FIXTURES (den-hoag-pn626): legitimate `decls`, read under both node constructors ──
+  # The non-set refusal admits every attribute set and is demand-local, so none of these readings
+  # changes: each cell reads the same value under `mkRoots`' plain constructor and the one carrying
+  # `kindValue`.
+  nonSet = import ./_fixtures/non-set-decls.nix { inherit genScope genGraph; };
+  inherit (nonSet) both dig R;
+  edge = from: to: genScope.graph.edge { inherit from to; };
+  same = v: both (_: v);
 in
 {
   flake.tests."build-nodes" = {
@@ -450,6 +464,182 @@ in
         shaft1Parent = "shaft1";
         shaft2Parent = "shaft2";
       };
+    };
+
+    # ── G5 (den-hoag-pn626): no false positive, and no read forced earlier than before ──
+    test-G5-an-empty-decls-entry-is-admitted = {
+      expr = both (c: dig (R c { decls.n = { }; }).nodes.n.decls);
+      expected = same { };
+    };
+    test-G5-a-nested-decls-entry-is-admitted = {
+      expr = both (c: dig (R c { decls.n.a.b.c = 1; }).nodes.n.decls.a.b.c);
+      expected = same 1;
+    };
+    test-G5-a-decls-entry-holding-a-function-is-admitted = {
+      expr = both (c: dig ((R c { decls.n.f = x: x + 1; }).nodes.n.decls.f 1));
+      expected = same 2;
+    };
+    test-G5-a-functor-set-entry-is-admitted = {
+      expr = both (
+        c:
+        dig
+          (R c {
+            decls.n = {
+              __functor = _self: x: x;
+              v = 2;
+            };
+          }).nodes.n.decls.v
+      );
+      expected = same 2;
+    };
+    test-G5-a-derivation-shaped-entry-is-admitted = {
+      expr = both (
+        c:
+        dig
+          (R c {
+            decls.n = {
+              type = "derivation";
+              name = "x";
+            };
+          }).nodes.n.decls.name
+      );
+      expected = same "x";
+    };
+    test-G5-an-absent-entry-reads-as-empty = {
+      expr = both (
+        c:
+        dig
+          (R c {
+            parentGraph = edge "n" "root";
+            decls.n.k = 1;
+          }).nodes.root.decls
+      );
+      expected = same { };
+    };
+    test-G5-an-empty-decls-formal-is-admitted = {
+      expr = both (
+        c:
+        dig
+          (R c {
+            parentGraph = edge "n" "root";
+            decls = { };
+          }).nodeOrder
+      );
+      expected = same [
+        "n"
+        "root"
+      ];
+    };
+    test-G5-an-absent-decls-formal-is-admitted = {
+      expr = both (c: dig (R c { parentGraph = edge "n" "root"; }).nodeOrder);
+      expected = same [
+        "n"
+        "root"
+      ];
+    };
+    test-G5-decls-beside-declared-edges-are-admitted = {
+      expr = both (
+        c:
+        dig
+          (R c {
+            edgeGraphs = [
+              {
+                label = "uses";
+                graph = edge "n" "m";
+              }
+            ];
+            decls.n.k = 1;
+          }).nodes.n.decls
+      );
+      expected = same { k = 1; };
+    };
+    # A bad entry takes down only the read of that entry.
+    test-G5-a-bad-entry-leaves-the-vertex-order = {
+      expr = both (
+        c:
+        dig
+          (R c {
+            decls = {
+              n = 5;
+              m.k = 1;
+            };
+          }).nodeOrder
+      );
+      expected = same [
+        "m"
+        "n"
+      ];
+    };
+    test-G5-a-bad-entry-leaves-a-sibling-entry = {
+      expr = both (
+        c:
+        dig
+          (R c {
+            decls = {
+              n = 5;
+              m.k = 1;
+            };
+          }).nodes.m.decls.k
+      );
+      expected = same 1;
+    };
+    test-G5-a-bad-entry-leaves-its-own-parent = {
+      expr = both (
+        c:
+        dig
+          (R c {
+            parentGraph = edge "n" "root";
+            decls.n = 5;
+          }).nodes.n.parent
+      );
+      expected = same "root";
+    };
+    test-G5-a-bad-entry-leaves-its-record-keys = {
+      expr = both (c: dig (builtins.attrNames (R c { decls.n = 5; }).nodes.n));
+      expected = {
+        plain = [
+          "decls"
+          "id"
+          "kind"
+          "labelledEdges"
+          "parent"
+        ];
+        kv = [
+          "decls"
+          "id"
+          "kind"
+          "kindValue"
+          "labelledEdges"
+          "parent"
+        ];
+      };
+    };
+    # A throwing entry is the caller's mandatory-option idiom: it fires when read, and only then.
+    test-G5-a-throwing-entry-nobody-reads-is-never-forced = {
+      expr = both (
+        c:
+        dig
+          (R c {
+            decls = {
+              n = throw "unset-n";
+              m.k = 1;
+            };
+          }).nodes.m.decls.k
+      );
+      expected = same 1;
+    };
+    test-G5-a-throwing-entry-throws-when-read = {
+      expr = both (c: dig (R c { decls.n = throw "unset-n"; }).nodes.n.decls);
+      expected = same "REFUSED";
+    };
+    # The instrument's own controls: a good read answers, and a plain throw reads `REFUSED`.
+    test-G5-control-a-good-entry-answers = {
+      expr = both (c: dig (R c { decls.n.k = 7; }).nodes.n.decls.k);
+      expected = same 7;
+    };
+    test-G5-control-a-plain-throw-reads-refused = {
+      expr = dig (throw "control");
+      expected = "REFUSED";
     };
   };
 }

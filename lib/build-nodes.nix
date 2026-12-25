@@ -202,7 +202,14 @@ let
       # `attrNames` order and the leading segments preserve.
       declaredSequence =
         prelude.concatMap (c: c.graph.nodes) contributions
-        ++ builtins.attrNames decls
+        # The formal's own test sits in this operand, where the constructor first forces `decls`:
+        # a key-set read of the record (`? nodes`, `attrNames`) forces no part of it.
+        ++ (
+          if builtins.isAttrs decls then
+            builtins.attrNames decls
+          else
+            throw (nonSetDecls "mkRoots" null decls)
+        )
         ++ builtins.attrNames kindById;
 
       # First-occurrence dedup, INDEX-BASED: one `listToAttrs` recording first positions, one pass
@@ -294,6 +301,7 @@ let
                 decls.${k} or { }
               else
                 throw (nonSetDecls "mkRoots" k decls.${k});
+            # Store edge declarations for consumers to build computed attributes from
             ${edgesField} = prelude.mapAttrs (_label: idx: idx.${k} or [ ]) edgeIndex;
           }
         else

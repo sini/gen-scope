@@ -24,6 +24,7 @@
 }:
 let
   door = import ./door.nix { inherit prelude; };
+  nonSetDecls = import ./non-set-decls.nix;
   relations = import ./traversal-names.nix;
   # The calculus's one reader of a node's marks (`marks.nix`), so the "children" and "siblings"
   # gathers read an edge exactly as a resolution does. Its `structural` is imported in the call, not
@@ -412,7 +413,15 @@ let
   subtypeOf =
     o: self:
     let
-      fieldsOf = n: (o.fields or (d: d)) n.decls;
+      # A scope's declarations, interpreted: an absent `decls` field answers `{ }`, as the spawn handle
+      # and the fold's `nodeData` serve it, and a `decls` that is not an attribute set is refused by
+      # name (`non-set-decls.nix`), for the scope it was reached at and only when its fields are read.
+      fieldsOf =
+        id: n:
+        let
+          d = n.decls or { };
+        in
+        if builtins.isAttrs d then (o.fields or (x: x)) d else throw (nonSetDecls "subtypeOf" id d);
       # One record of a comparison. The field set of each scope it reaches is built once, not once per
       # field, so the cost stays linear in the record's width, and only where a field is looked for.
       record =
@@ -420,10 +429,16 @@ let
         let
           fieldSets = builtins.listToAttrs (
             map
-              (a: {
-                name = key.identifier "subtypeOf" a.node;
-                value = fieldsOf a.value;
-              })
+              (
+                a:
+                let
+                  k = key.identifier "subtypeOf" a.node;
+                in
+                {
+                  name = k;
+                  value = fieldsOf k a.value;
+                }
+              )
               (calculus.resolve {
                 inherit (o) wf;
                 dataFilter = n: n;

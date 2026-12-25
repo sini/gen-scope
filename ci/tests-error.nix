@@ -61,5 +61,6 @@
     ./tests-error/calculus-and-resolution.nix
     ./tests-error/codomain-and-contracts.nix
     ./tests-error/edges-channel.nix
+    ./tests-error/non-set-decls.nix
   ];
 }

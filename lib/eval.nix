@@ -25,6 +25,7 @@
 }:
 let
   door = import ./door.nix { inherit prelude; };
+  nonSetDecls = import ./non-set-decls.nix;
   structural = import ./structural.nix { inherit prelude; };
   inherit (structural) edgesField;
   interface = import ./interface.nix { inherit prelude; };
@@ -543,7 +544,13 @@ let
       {
         id = n.id or id;
         parent = n.parent or null;
-        decls = n.decls or { };
+        # A served record's `decls` is the builder's to interpret, so the handle refuses one that is
+        # not an attribute set by name (`non-set-decls.nix`); an absent field serves `{ }`.
+        decls =
+          if builtins.isAttrs (n.decls or { }) then
+            n.decls or { }
+          else
+            throw (nonSetDecls "spawnHandle.node" id n.decls);
         kind = n.kind or null;
         # The host's edge index, the same evidence a builder read through `decls` before the index
         # left it: dropping the field would answer `{ }` for every host, without a word.
