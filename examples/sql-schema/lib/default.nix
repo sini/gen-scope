@@ -188,7 +188,7 @@ let
     )
 
     # --- Fixpoint convergence demo ---
-    # Pass 1: web servers get enrichment flag
+    # structural: web servers get enrichment flag
     (genDispatch.mkProduction
       {
         identity = "nginx-enrichment";
@@ -205,7 +205,7 @@ let
       )
     )
 
-    # Pass 2: fires only after enrichment adds has-nginx to context
+    # config: fires only after enrichment adds has-nginx to context
     (genDispatch.mkProduction
       {
         identity = "nginx-monitoring";

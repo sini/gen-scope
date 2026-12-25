@@ -1,7 +1,7 @@
 # Rule-based NixOS configuration engine — post loop⊥step split.
 # gen-dispatch owns the dispatch STEP (a pure function of (rules, context) over ordered
-# groups); the convergence LOOP is gen-scope.circular's Kleene ascent; group ORDERING is
-# gen-graph.phaseOrder. Rules use gen-select selectors as conditions.
+# groups) and closes each group with the LOOP it is handed, gen-scope.circular's Kleene ascent;
+# group ORDERING is gen-graph.phaseOrder. Rules use gen-select selectors as conditions.
 #
 # Two groups:
 #   structural — enrich actions feed back into context (the loop converges)
@@ -61,13 +61,10 @@ let
       ;
   };
 
-  # Dispatch rules for a server: gen-scope.circular drives repeated gen-dispatch.dispatch
-  # passes to convergence (Kleene ascent), then return the merged NixOS config. gen-dispatch
-  # is a pure STEP, so the loop threads the plain domain state (the accessor context): each
-  # pass is one one-shot dispatch whose output context is the next iterate, the enrich
-  # feedback widens context until the server's data row reaches a fixpoint, and the NixOS
-  # actions are read off the CONVERGED context by one post-convergence dispatch — a function
-  # of the fixpoint, not the iteration path (recompute-at-fixpoint = confluence).
+  # Dispatch rules for a server, then return the merged NixOS config. gen-dispatch owns no loop:
+  # `iterate` hands it gen-scope.circular, which takes each group to its fixpoint before the next one
+  # opens. The accessor context is the iterate, and enrich feedback widens it until the server's data
+  # row stops changing, so the config group reads the finished row.
   # ── THE CONVERGENCE CARRIER ──
   # THEORY. The ascent is well defined only over a carrier with a bottom, an order and a bounded
   # height (Söderberg & Hedin 2013 §4.1). This is a QUOTIENT carrier: the order is read off the
@@ -81,8 +78,8 @@ let
   # The height is the number of keys the rule set can contribute. That is a fact about the RULES,
   # not about this function, so it arrives as the caller's declaration: each strict ascent adds at
   # least one key, so the declared key list bounds the chain by its own length.
-  mkConvergenceCarrier = serverName: serverData: enrichKeys: {
-    bottom = mkServerContext serverData;
+  mkConvergenceCarrier = serverName: enrichKeys: from: {
+    bottom = from;
     leq =
       a: b:
       let
@@ -109,7 +106,6 @@ let
           else
             server.environment or "unknown";
       };
-      dispatchOpts = { inherit extract combine; };
       cfg = {
         inherit
           rules
@@ -122,33 +118,36 @@ let
       # The declaration is reached THROUGH THE EVALUATOR: `circular` returns a kind-tagged
       # record the demand path reads, so the loop runs where the carrier is readable rather than
       # inside an applied closure. `eval { } attributes scope`: the grammar first, the scope last.
-      converged =
-        (genScope.eval { }
-          {
-            children = _self: _id: { };
-            imports = _self: _id: [ ];
-            converged-context =
-              genScope.circular { carrier = mkConvergenceCarrier serverName serverData enrichKeys; }
-                (
-                  _self: _id: ctx:
-                  (dispatch dispatchOpts (cfg // { context = ctx; })).context
-                );
-          }
-          (
-            genScope.mkRoots {
-              parentGraph = genScope.graph.node serverName;
-              importGraph = genScope.graph.empty;
-              decls.${serverName} = { };
-              kindById = { };
-            }
-          )
-        ).getRepresentative
-          serverName
-          "converged-context";
       # A quotient carrier converges on a CLASS REPRESENTATIVE, so the evaluator serves it through
       # the named demand, tagged; the raw `get` refuses it by name.
+      toFixpoint =
+        step: from:
+        (
+          (genScope.eval { }
+            {
+              children = _self: _id: { };
+              imports = _self: _id: [ ];
+              converged-context = genScope.circular {
+                carrier = mkConvergenceCarrier serverName enrichKeys from;
+              } (_self: _id: step);
+            }
+            (
+              genScope.mkRoots {
+                parentGraph = genScope.graph.node serverName;
+                importGraph = genScope.graph.empty;
+                decls.${serverName} = { };
+                kindById = { };
+              }
+            )
+          ).getRepresentative
+            serverName
+            "converged-context"
+        ).representative;
       nixosActions =
-        (dispatch dispatchOpts (cfg // { context = converged.representative; })).actions.config or [ ];
+        (dispatch {
+          inherit extract combine;
+          iterate = toFixpoint;
+        } (cfg // { context = mkServerContext serverData; })).actions.config or [ ];
     in
     lib.foldl' lib.recursiveUpdate { } (map (a: builtins.removeAttrs a [ "__action" ]) nixosActions);
 
