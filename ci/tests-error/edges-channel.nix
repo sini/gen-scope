@@ -44,7 +44,7 @@ in
       expr = (S.mkRoots { decls.n = 5; }).nodes.n.decls;
       expectedError = {
         type = "ThrownError";
-        msg = exactly "gen-scope.mkRoots: node 'n' is given `decls` that is an int, not an attribute set. A node's declarations are a set of named values.";
+        msg = exactly "gen-scope.mkRoots: `decls` gives node 'n' an int, not an attribute set. A node's declarations are an attribute set of named fields: `decls` maps each node id to one. Put the value under a field name.";
       };
     };
   };
