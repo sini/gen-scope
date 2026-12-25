@@ -24,6 +24,7 @@
 }:
 let
   door = import ./door.nix { inherit prelude; };
+  nonSetDecls = import ./non-set-decls.nix;
   relations = import ./traversal-names.nix;
   # The calculus's one reader of a node's marks (`marks.nix`), so the "children" and "siblings"
   # gathers read an edge exactly as a resolution does. Its `structural` is imported in the call, not
@@ -409,11 +410,21 @@ let
         true,
     }:
     self: idA: idB:
+    # An absent `decls` field answers `{ }`, as the spawn handle and the fold's `nodeData` serve it;
+    # a `decls` that is not an attribute set is refused by name (`non-set-decls.nix`). B is demanded
+    # only when A names a key, so B's test stays inside its own binding.
     let
-      declsA = (self.node idA).decls;
-      declsB = (self.node idB).decls;
+      declsA = (self.node idA).decls or { };
+      declsB =
+        let
+          d = (self.node idB).decls or { };
+        in
+        if builtins.isAttrs d then d else throw (nonSetDecls "subtypeOf" idB d);
     in
-    builtins.all (k: declsB ? ${k} && eq k declsA.${k} declsB.${k}) (builtins.attrNames declsA);
+    if !builtins.isAttrs declsA then
+      throw (nonSetDecls "subtypeOf" idA declsA)
+    else
+      builtins.all (k: declsB ? ${k} && eq k declsA.${k} declsB.${k}) (builtins.attrNames declsA);
 in
 {
   inherit
