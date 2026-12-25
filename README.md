@@ -62,11 +62,11 @@ And it carries a fourth concern, **the demand cascade**, which resolves a multis
 
 ## Overview
 
-gen-scope evaluates **attributes** over a tree of **nodes**. You supply two things: a set of root nodes (minimal descriptors `{ id, kind, parent, decls }`) and a set of attribute definitions — each a function `self: id: value` that computes one attribute of one node, free to read other attributes through the `self` accessor. `eval` returns an **accessor record** whose fields destructure the evaluated tree:
+gen-scope evaluates **attributes** over a tree of **nodes**. You supply two things: a set of root nodes (minimal descriptors `{ id, kind, parent, decls, labelledEdges }`) and a set of attribute definitions — each a function `self: id: value` that computes one attribute of one node, free to read other attributes through the `self` accessor. `eval` returns an **accessor record** whose fields destructure the evaluated tree:
 
 | Accessor                                                          | Reads                | Returns                                                                                                 |
 | ----------------------------------------------------------------- | -------------------- | ------------------------------------------------------------------------------------------------------- |
-| `result.node id`                                                  | structural data      | the node descriptor `{ id, kind, parent, decls }`                                                       |
+| `result.node id`                                                  | structural data      | the node descriptor `{ id, kind, parent, decls, labelledEdges }`                                        |
 | `result.get id attrName`                                          | a computed attribute | the demand-driven, memoized attribute value                                                             |
 | `result.getNta …`                                                 | —                    | Bound to no node: refuses by name. A body's reader carries the bound form — see below the table         |
 | `result.getHostAt …`                                              | —                    | Bound to no node: refuses by name. An `nta` child's reader carries the bound form — see below the table |
@@ -123,7 +123,7 @@ Nix attrset VALUES are lazy but KEYS are eager. Function application is never me
 
 | Term             | Definition                                                                                                          |
 | ---------------- | ------------------------------------------------------------------------------------------------------------------- |
-| Nodes            | Minimal descriptors: `{ id, kind, parent, decls }`                                                                  |
+| Nodes            | Minimal descriptors: `{ id, kind, parent, decls, labelledEdges }`                                                   |
 | Roots            | Entry-point nodes (from `mkRoots` or hand-written)                                                                  |
 | Children         | The nodes the `children` attribute SELECTS from the scope's own node set — a selection, never a mint                |
 | Derived Children | Nodes GROWN by `derived-children`, declared as a `spawns` entry on the host kind (builder reads `self.node` only)   |
@@ -420,7 +420,7 @@ mkRoots {
 }
 ```
 
-Returns `{ nodes; nodeOrder; kinds; }` — the node descriptors `{ id, kind, parent, decls }`, the declared vertex order, and the registry the kinds were validated against. Every evaluator entry takes that **whole record** as `scope`; `buildNodes` is a tombstone that refuses the old name, because a bare node map and this record are near-indistinguishable to a caller and catastrophically different to an enumerating read.
+Returns `{ nodes; nodeOrder; kinds; }` — the node descriptors `{ id, kind, parent, decls, labelledEdges }` (`decls` exactly as the caller wrote it, `labelledEdges` the node's edge index, every declared label present), the declared vertex order, and the registry the kinds were validated against. Every evaluator entry takes that **whole record** as `scope`; `buildNodes` is a tombstone that refuses the old name, because a bare node map and this record are near-indistinguishable to a caller and catastrophically different to an enumerating read.
 
 **Node kinds register, and both directions of the absence are refused.** `kind` used to be `kindById.${id} or null` and nothing else: a per-id free-form string with no registry behind it, so any spelling was a kind and the kind set grew as freely as the node set. A well-founded order over kinds cannot live on a set like that — an order needs a domain. So declaring `kindById` **with no `kinds` registry** is refused by name, and so is a spelling the registry does not carry. A caller declaring no types at all is unaffected and pays nothing: there is no kind to be unregistered, and the order over an empty vocabulary is trivially well founded. What such a caller cannot do is expand, because an expansion descends a rank and a node with no kind has none.
 
