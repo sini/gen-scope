@@ -1362,6 +1362,8 @@ let
     _: _: _: _:
     throw "gen-scope.nta: `getNta` reads the reading node's own `nta` children, so it is answered only on a body's reader in an evaluation whose kinds declare an NTA. Outside a body, read a child by its identifier with `get`.";
 
+  cursorUnbound = name: (import ./indexed.nix).byName (ntaUnbound name);
+
   # `getHostAt`'s refusal on a reader that is not an `nta` child's with no round open: the
   # evaluation's own record, a root's or a `children` child's reader, a child's body applied while a
   # circular round is open (it runs on the base reader), every reader of an evaluation that runs no
@@ -2837,7 +2839,7 @@ let
 
             # A body's reader binds this to its node (`applyAttr`); unbound, it refuses by name.
             getNta = ntaUnbound;
-            ntaCursor = name: (import ./indexed.nix).byName (ntaUnbound name);
+            ntaCursor = cursorUnbound;
             # An `nta` child's reader binds this to its host (`evalAttr`); every other reader
             # inherits the refusal from here.
             getHostAt = hostAtUnbound;
@@ -3330,7 +3332,7 @@ let
         {
           inherit getTraced;
           getNta = ntaUnbound;
-          ntaCursor = name: (import ./indexed.nix).byName (ntaUnbound name);
+          ntaCursor = cursorUnbound;
           getHostAt = hostAtUnbound;
 
           # The read path this accessor was reached along, as a value.
