@@ -6,16 +6,16 @@ This is the SQL counterpart of the [nest-traits](../nest-traits/) CSS selector d
 
 ## Libraries
 
-| Library                                              | Role in this demo                                                                                                                                                              |
-| ---------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| [gen-algebra](https://github.com/sini/gen-algebra)   | Identity hashing, validators, ref types for schema internals                                                                                                                   |
-| [gen-schema](https://github.com/sini/gen-schema)     | 21 kinds with parent topology, FK refs, refinement contracts, row-polymorphic validators                                                                                       |
-| [gen-scope](https://github.com/sini/gen-scope)       | `mkRoots` for kind/instance graph construction; `circular` Kleene-ascent convergence loop for rule dispatch                                                                    |
-| [gen-graph](https://github.com/sini/gen-graph)       | Reachability, cycle detection, migration ordering, impact analysis, ACL transitive walks; `phaseOrder` for dispatch group ordering                                             |
-| [gen-select](https://github.com/sini/gen-select)     | WHERE clause compilation: SQL AST nodes become compositional selectors (`and`, `when`, `star`)                                                                                 |
-| [gen-dispatch](https://github.com/sini/gen-dispatch) | Rule dispatch STEP (rule evaluation only): `mkProduction` with selector conditions, grouped actions; a pure `dispatch` the convergence loop iterates by threading domain state |
-| [gen-bind](https://github.com/sini/gen-bind)         | NixOS module wrapping with contracts, provenance, and signature introspection                                                                                                  |
-| nixpkgs `lib`                                        | `evalModules` for schema evaluation, general utilities                                                                                                                         |
+| Library                                              | Role in this demo                                                                                                                                                        |
+| ---------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| [gen-algebra](https://github.com/sini/gen-algebra)   | Identity hashing, validators, ref types for schema internals                                                                                                             |
+| [gen-schema](https://github.com/sini/gen-schema)     | 21 kinds with parent topology, FK refs, refinement contracts, row-polymorphic validators                                                                                 |
+| [gen-scope](https://github.com/sini/gen-scope)       | `mkRoots` for kind/instance graph construction; `circular` Kleene-ascent convergence loop for rule dispatch                                                              |
+| [gen-graph](https://github.com/sini/gen-graph)       | Reachability, cycle detection, migration ordering, impact analysis, ACL transitive walks; `phaseOrder` for dispatch group ordering                                       |
+| [gen-select](https://github.com/sini/gen-select)     | WHERE clause compilation: SQL AST nodes become compositional selectors (`and`, `when`, `star`)                                                                           |
+| [gen-dispatch](https://github.com/sini/gen-dispatch) | Rule dispatch STEP (rule evaluation only): `mkProduction` with selector conditions, grouped actions; a pure `dispatch` that closes each group with the loop it is handed |
+| [gen-bind](https://github.com/sini/gen-bind)         | NixOS module wrapping with contracts, provenance, and signature introspection                                                                                            |
+| nixpkgs `lib`                                        | `evalModules` for schema evaluation, general utilities                                                                                                                   |
 
 ## Architecture
 
@@ -35,7 +35,7 @@ gen-schema: evalModules validates refs, refinements, row validators
   |       |       `sel.and`, `sel.when`, `sel.star` compose predicates
   |       |       `sel.matches` evaluates against row context
   |       |
-  |       +--> gen-dispatch: mkProduction + one-shot dispatch, gen-scope.circular loop, gen-graph.phaseOrder
+  |       +--> gen-dispatch: mkProduction + dispatch, each group closed by gen-scope.circular, gen-graph.phaseOrder
   |               condition = gen-select selector
   |               produce = grouped action list (enrich | nixos)
   |               convergence loop: enrich actions feed back into context
@@ -133,15 +133,15 @@ genDispatch.mkProduction { identity = "web-nginx"; group = "config"; }
 
 ### Convergence Loop
 
-Pass 1 enriches web servers with `has-nginx = true`. Pass 2 fires only on enriched context, adding nginx monitoring. `gen-dispatch.dispatch` is a pure step, so `gen-scope.circular` iterates it by threading the plain domain state (the accessor context): each pass is one one-shot dispatch whose output context is the next iterate, converging by Kleene ascent when the server's data row stabilizes. The carrier is a quotient (its order reads only the data row), so the evaluator serves the converged context through `getRepresentative`, tagged as a class representative, and the NixOS actions are read off its `.representative` by one post-convergence dispatch — a function of the fixpoint, not the iteration path (recompute-at-fixpoint = confluence).
+The `structural` group enriches web servers with `has-nginx = true`. The `config` group's monitoring rule fires only on the enriched context. `gen-dispatch.dispatch` owns no loop, so it is handed one: its `iterate` option takes `gen-scope.circular`, which repeats each group until the server's data row stops changing, before the next group opens. The carrier is a quotient (its order reads only the data row), so the evaluator serves the converged context through `getRepresentative`, tagged as a class representative, and the iterator returns its `.representative`.
 
 ```nix
-# Pass 1: enrichment
+# structural: enrichment
 genDispatch.mkProduction { identity = "nginx-enrichment"; group = "structural"; }
   (sel.when (...web tagged...))
   (_: _: [ (fx.enrich { key = "has-nginx"; value = true; }) ])
 
-# Pass 2: fires after enrichment
+# config: fires after enrichment
 genDispatch.mkProduction { identity = "nginx-monitoring"; group = "config"; }
   (sel.when (_id: ctx: (ctx.data _id).has-nginx or false))
   (_: _: [ (fx.nixos { services.prometheus.exporters.nginx.enable = true; }) ])

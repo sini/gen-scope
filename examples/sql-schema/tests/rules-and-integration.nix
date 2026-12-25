@@ -86,9 +86,8 @@
       };
     };
 
-  # Convergence oracle: the loop⊥step split converges to a fixpoint via Kleene ascent —
-  # gen-scope.circular drives repeated gen-dispatch.dispatch passes (web servers enriched
-  # with has-nginx, then the nginx-monitoring rule fires on the enriched context).
+  # Convergence oracle: gen-dispatch closes each group through gen-scope.circular (web servers
+  # are enriched with has-nginx, then the nginx-monitoring rule fires on the enriched context).
   convergence =
     let
       configs = sql.hostConfigs;
