@@ -39,6 +39,9 @@
 # declared relation are three configuration operands with no order among them a caller could read
 # off the call. The record is guarded against the options step, so `settings` given on it is refused
 # by name rather than dropped.
+let
+  nonSetDecls = import ./non-set-decls.nix;
+in
 builtins.mapAttrs (import ./door.nix { inherit prelude; }).chained {
   foldEquations =
     {
@@ -251,7 +254,14 @@ builtins.mapAttrs (import ./door.nix { inherit prelude; }).chained {
               ++ prelude.concatMap outer (reached local declared)
             );
         parent = id: parseParent id;
-        nodeData = id: (ev.node id).decls or { };
+        # A node's declarations, interpreted: an absent field answers `{ }`, and a `decls` that is
+        # not an attribute set is refused by name rather than served (`non-set-decls.nix`).
+        nodeData =
+          id:
+          let
+            d = (ev.node id).decls or { };
+          in
+          if builtins.isAttrs d then d else throw (nonSetDecls "nodeData" id d);
         # ── THE GUARDED TRACE LOOKUP ──
         # `trace.<id>` selection on a MISSING id is the interpreter's own `attribute missing`
         # abort — uncatchable by `tryEval`, naming neither the id nor the relation — and attribute
