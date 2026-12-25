@@ -374,8 +374,8 @@
           [ "$val" = "800" ] || die child-cost-400 "expected value 800, got '$val'"
           [ $((stat - t100)) -le $((36 * 300)) ] || die child-cost-400 "the nta channel costs $((stat - t100)) thunks over 300 children, above 36 per child"
           # The same channel when each child reads through its own record's `getNta`: the per-child
-          # accessor `child-cost` never forces. The marginal is pinned EXACTLY at 52 thunks per
-          # child, measured on upstream Nix, Determinate and Lix alike. 52 is also the reading
+          # accessor `child-cost` never forces. The marginal is pinned EXACTLY at 50 thunks per
+          # child, measured on upstream Nix, Determinate and Lix alike. 52 was the reading
           # before candidate groups existed; a per-child accessor record on the read path reads 54. Any binding
           # added to or removed from the per-child path moves it; each value is the hand-derived 2n.
           statOf nta-read-cost-100 nrThunks
@@ -383,7 +383,7 @@
           r100=$stat
           statOf nta-read-cost-400 nrThunks
           [ "$val" = "800" ] || die nta-read-cost-400 "expected value 800, got '$val'"
-          [ $((stat - r100)) -eq $((52 * 300)) ] || die nta-read-cost-400 "a child's own getNta read costs $((stat - r100)) thunks over 300 children, not exactly 52 per child"
+          [ $((stat - r100)) -eq $((50 * 300)) ] || die nta-read-cost-400 "a child's own getNta read costs $((stat - r100)) thunks over 300 children, not exactly 50 per child"
           # The spawn channel's walk cost per child, the same difference over an
           # `allNodeIds` walk with one read per node: at most 139, measured 139 on upstream Nix,
           # Determinate and Lix alike, where 4b3870f read 146 (the order's record built for every

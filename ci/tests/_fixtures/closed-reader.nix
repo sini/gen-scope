@@ -34,6 +34,7 @@ let
     "getNta"
     "getRepresentative"
     "node"
+    "ntaCursor"
   ];
   marker = [ "reader" ];
   tombs = [

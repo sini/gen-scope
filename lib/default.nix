@@ -48,6 +48,7 @@ in
     evalDebug
     evalWarm
     mintNtaId
+    ntaCursor
     mkCandidates
     seamAcquisitionDefect
     ;

@@ -54,6 +54,7 @@
     ./tests-error/graph-and-nodes.nix
     ./tests-error/eval-and-registry.nix
     ./tests-error/nta.nix
+    ./tests-error/nta-cursor.nix
     ./tests-error/spawn-and-nta-modes.nix
     ./tests-error/circular.nix
     ./tests-error/quotient-in-place.nix
