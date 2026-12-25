@@ -363,6 +363,48 @@ in
       };
     };
 
+    # A caller's `fields` hook is handed the same `decls`, so it sees a caller key spelled `__edges`. The hook
+    # here turns that key's presence into a field: a record without it is no subtype of one with it.
+    test-P5-a-fields-hook-receives-the-callers-edges-key = {
+      expr =
+        let
+          r = S.mkRoots {
+            parentGraph = S.graph.nodes [
+              "with"
+              "without"
+            ];
+            decls = {
+              "with" = {
+                k = "int";
+                __edges = "caller data";
+              };
+              without.k = "int";
+            };
+          };
+          ev = S.eval { } {
+            children = _: _: { };
+            imports = _: _: [ ];
+            edges-R = _: _: [ ];
+            marks = _: _: [ ];
+          } r;
+          options = p5Options // {
+            fields = d: {
+              inherit (d) k;
+              hasEdgesKey = if d ? __edges then "yes" else "no";
+            };
+          };
+          sub = sub: super: S.subtypeOf options ev { inherit sub super; };
+        in
+        {
+          withoutUnderWith = sub "without" "with";
+          withUnderWith = sub "with" "with";
+        };
+      expected = {
+        withoutUnderWith = false;
+        withUnderWith = true;
+      };
+    };
+
     # ── G7: a non-set declaration is refused, catchably, where it is read ──
     test-G7-a-non-set-decls-read-is-refused-catchably = {
       expr = (builtins.tryEval nonSet.nodes.n.decls).success;
