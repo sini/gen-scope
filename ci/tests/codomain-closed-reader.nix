@@ -1,7 +1,7 @@
 # THE CLOSED BODY READER — R§2.4 under the arm-(b) construction.
 #
 # An armed body's reader is a closed record: the guarded demand forms (`node`, `get`,
-# `getRepresentative`, `getNta`, `getHostAt`, `_childOrder`), the one enumeration `allNodeIds`, the
+# `getRepresentative`, `getNta`, `ntaCursor`, `getHostAt`, `_childOrder`), the one enumeration `allNodeIds`, the
 # armed-reader marker `reader` (the constant `true`; never on an unarmed reader), and a named refusal at each field the substrate accessor carried before it closed. A field the substrate
 # gains later is ABSENT from it. The records a body receives are the records as authored: no wrapper
 # field (the co-located `_eval` cache, or any other a wrap site adds) reaches a body through a kept name.
@@ -50,7 +50,7 @@ let
   };
   pick = names: t: prelude.genAttrs names (n: t.${n});
   readable = t: builtins.mapAttrs (_: v: v.readable) t;
-  # the reader's names as the closed record carries them: the seven kept and the marker readable, the
+  # the reader's names as the closed record carries them: the eight kept and the marker readable, the
   # fifteen tombstoned present and refusing at WHNF
   closedNames =
     prelude.genAttrs (cr.kept ++ cr.marker) (_: {
@@ -947,9 +947,9 @@ in
       ];
     };
     # ── THE ROUTE CELLS ──
-    # C1: the seven kept names and the marker are present and readable, beside the fifteen tombstones,
+    # C1: the eight kept names and the marker are present and readable, beside the fifteen tombstones,
     # at every entry a body is handed a reader by: the ordinary application, an `nta` child's reader,
-    # and both circular ascents' step readers (23 present, 8 readable, as `1000 × present + readable`)
+    # and both circular ascents' step readers (24 present, 9 readable, as `1000 × present + readable`)
     test-C1-the-closed-key-set-at-every-entry = {
       expr = [
         cr.names.armed
@@ -964,10 +964,10 @@ in
         closedNames
         closedNames
         closedNames
-        23008
-        23008
-        23008
-        23008
+        24009
+        24009
+        24009
+        24009
       ];
     };
     # C2: each tombstone refuses CATCHABLY, and the evaluation continues
@@ -976,7 +976,7 @@ in
       expected = map (_: false) cr.tombs;
     };
     # C3: the validator's capability mode: a message naming `self.<n>` for the fifteen, null for the
-    # seven kept names and for a name the reader never carried
+    # eight kept names and for a name the reader never carried
     test-C3-the-validator-names-each-tombstoned-capability = {
       expr = map (n: mentions n (validator n)) cr.tombs;
       expected = map (_: true) cr.tombs;

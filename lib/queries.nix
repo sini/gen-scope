@@ -63,7 +63,17 @@ let
     let
       t = decodeNta id;
       p = builtins.tryEval (self._childSet t.host ntaChannel);
-      g = ((if p.success then p.value else { }).${t.name} or { }).${t.group} or { };
+      fam = (if p.success then p.value else { }).${t.name} or { };
+      g =
+        if (import ./indexed.nix).is fam then
+          (
+            let
+              g = (import ./indexed.nix).at fam t.group;
+            in
+            if g == null then { } else g
+          )
+        else
+          fam.${t.group} or { };
     in
     if
       t != null

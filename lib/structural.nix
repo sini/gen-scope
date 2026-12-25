@@ -122,7 +122,9 @@ let
       depth = childDepth name;
       go =
         d: v:
-        if d == 1 && (v._type or null) == ntaCandidatesMarker then
+        if (import ./indexed.nix).is v then
+          go d ((import ./indexed.nix).all v)
+        else if d == 1 && (v._type or null) == ntaCandidatesMarker then
           (
             if v.incomplete != null then
               throw "gen-scope.nta: an enumeration of ${name} reached a candidate group whose children are not all representable: ${v.incomplete}"

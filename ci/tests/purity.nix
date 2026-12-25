@@ -163,7 +163,7 @@ let
   ];
 
   # The live counterpart to `forbidden`: the name this library reaches for where a tether would
-  # reach for nixpkgs. Every gen-scope source but two carries it, and both exclusions are files
+  # reach for nixpkgs. Four library files lack it. The index and decoder use builtins, and the other two are files
   # that depend on nothing and so name no prelude — `lib/graph.nix` is the algebraic graph core
   # (Mokhov, 2017), written in builtins alone, and `lib/traversal-names.nix` is the traversal
   # vocabulary, a bare attribute set of names taking no argument at all. Those exclusions are what
@@ -209,6 +209,7 @@ in
       "lib/fold-equations.nix"
       "lib/folds.nix"
       "lib/graph.nix"
+      "lib/indexed.nix"
       "lib/interface.nix"
       "lib/least-model.nix"
       "lib/marks.nix"
@@ -221,6 +222,7 @@ in
       "lib/require-declared-dependencies.nix"
       "lib/require-scope.nix"
       "lib/resolve.nix"
+      "lib/safe-route.nix"
       "lib/stratify.nix"
       "lib/string-argument.nix"
       "lib/structural.nix"
@@ -270,9 +272,9 @@ in
   };
 
   # Named because the subject-pinning pair is a COMPOSITION: this cell is the residual content floor
-  # for the labels the live list cannot reach — lib/graph.nix and lib/traversal-names.nix — whose
-  # text no other cell here pins. Both depend on nothing and so name no prelude: the first is the
-  # algebraic graph core (Mokhov, 2017), written in builtins alone, the second the traversal
+  # for the labels the live list cannot reach — graph, indexed, safe-route and traversal-names — whose
+  # text no other cell here pins. None names the prelude. The first is the
+  # algebraic graph core (Mokhov, 2017), written in builtins alone, the last the traversal
   # vocabulary, a bare attribute set of names. Their exclusion is exactly what makes the live list a
   # proper subset of the manifest and so what gives that list its teeth, and it is the same
   # exclusion that leaves those files' text unpinned. The cell is here because the composition
@@ -361,15 +363,21 @@ in
     expected = [ "<in-string-hash>:1" ];
   };
 
-  # The declared surface: the files the line-local predicate cannot conclude about. An indented
-  # `''…''` block carries string content across line boundaries, where a per-line quote count
-  # cannot follow it, so those files are written down rather than trusted in silence. No scanned
-  # file contains such a block today, and the empty expectation is what makes this a live
-  # declaration instead of a footnote — the first file to grow one arrives as a red and gets a
-  # reading, exactly as a new library file arrives as a red on the manifest.
+  # Pin both single-line separators. Any further indented string in the decoder must be read.
   flake.tests.purity.test-strip-premise-multiline-strings = {
-    expr = map (src: src.name) (lib.filter (src: genPrelude.hasInfix "''" src.text) rawSources);
-    expected = [ ];
+    expr = lib.concatMap (
+      src:
+      if src.name == "lib/safe-route.nix" then
+        map (line: src.name + ": " + line) (
+          lib.filter (genPrelude.hasInfix "''") (lib.splitString "\n" src.text)
+        )
+      else
+        lib.optional (genPrelude.hasInfix "''" src.text) src.name
+    ) rawSources;
+    expected = [
+      "lib/safe-route.nix:       parts = b.split ''\",\"'' (mask body);"
+      "lib/safe-route.nix:     if b.concatStringsSep ''\",\"'' (map (b.replaceStrings raw codes) steps) != body then null else steps"
+    ];
   };
 
   # The walk descends, and carries its prefix while doing so. lib/ is flat today, so the library
