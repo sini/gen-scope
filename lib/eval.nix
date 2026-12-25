@@ -1383,7 +1383,7 @@ let
           attributes;
     in
     if attributes ? ${selectionChannel} && isCircularDecl attributes.${selectionChannel} then
-      throw "gen-scope.${entry}: `${selectionChannel}` is declared circular, and a child-bearing attribute cannot be. The ground is bootstrap, not growth: a shared round's universe is derived from the materialized node set, the materialization walk reads the child-bearing attributes, and a circular one there would need a round whose bound needs the walk — measured as an uncatchable infinite recursion with this refusal removed. Every other structural attribute may be circular; this one selects the node set the universe is derived from."
+      throw "gen-scope.${entry}: `${selectionChannel}` is declared circular, and a child-bearing attribute cannot be. The ground is bootstrap, not growth: where the listing of the graph can grow, a shared round's universe is derived from the materialized node set, the materialization walk reads the child-bearing attributes, and a circular one there would need a round whose bound needs the walk — measured as an uncatchable infinite recursion with this refusal removed. Every other structural attribute may be circular; this one selects the node set the universe is derived from."
     else if attributes ? ${spawnChannel} then
       throw "gen-scope.${entry}: `attributes` declares `${spawnChannel}` directly. A node expansion is declared on the KIND it expands FROM — `mkKind { spawns.<label> = { produced = \"<kind>\"; builder = self: id: …; }; }` — so that the produced kind is a registered name below its host's own and the descent is settled before anything fires. Written as a bare attribute the produced kind is whatever the body returns, which is a choice made at firing time and one nothing can check. Move the builder onto its host kind's `spawns`."
     else if attributes ? ${ntaChannel} then
@@ -2016,7 +2016,36 @@ let
             # bound is Σ hᵢ + 1 — the height of the product order, a REFUSAL THRESHOLD and never a
             # stopping rule. universe ⊇ M at every level, so the budget is sound without knowing the
             # membership: a larger budget delays a refusal and can never cause one.
+            #
+            # A NODE SET WHOSE LISTING CANNOT GROW IS READ, NOT LISTED. Listing it runs every
+            # `children` body, so a body reading a circular attribute re-entered its own listing and
+            # the round aborted `infinite recursion encountered` on a program with no cycle. Where no
+            # registered kind declares `spawns` or an enumerated `nta` family, every listed node is
+            # registered: each registered node is a root of the walk, and `children` selects among
+            # them (`selectAmong`). So the registered ids ARE the evaluated node set, the universe
+            # and the bound over it are unchanged, and no body runs to form them. A hand-built scope
+            # whose `nodeOrder` does not name each of its nodes exactly once, and a graph that can
+            # grow the listing, take the listing. The ids are `nodeOrder`'s, which keep their string context.
+            # Bound above the lambda, so it is decided once per accessor and only by one that
+            # opens a round.
             deferred.openRound =
+              let
+                kinds = checked.kinds or null;
+                grows =
+                  k:
+                  !({ } == k.spawns or { })
+                  || !(builtins.all (n: builtins.elem n (k.ntaOnDemand or [ ])) (builtins.attrNames (k.nta or { })));
+                roundNodeIds =
+                  if
+                    (kinds == null || !(builtins.any grows (builtins.attrValues kinds.kinds)))
+                    &&
+                      builtins.sort builtins.lessThan (map (identifier "allNodeIds") checked.nodeOrder)
+                      == builtins.attrNames checked.nodes
+                  then
+                    checked.nodeOrder
+                  else
+                    self.allNodeIds;
+              in
               nodeId: decl: key:
               let
                 eligibleNames = builtins.filter (an: memberEligible runAttributes.${an}) (
@@ -2034,7 +2063,7 @@ let
                     # other would be a claim about half the seam.
                     step = bindStepReader declaredRelation runAttributes.${an}.step;
                   }) eligibleNames
-                ) self.allNodeIds;
+                ) roundNodeIds;
               in
               if !(builtins.any (i: i.key == key) universe) then
                 throw "gen-scope: circular instance '${key}' is not in the round's universe — its node is outside the evaluated node set the universe is derived from"

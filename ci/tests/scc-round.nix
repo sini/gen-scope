@@ -19,6 +19,7 @@ let
   corpus = import ./_fixtures/scc-corpus.nix { inherit genScope; };
   forceGate = import ./_fixtures/scc-force-gate.nix { inherit genScope; };
   firstTransition = import ./_fixtures/first-transition.nix { inherit genScope; };
+  knownNodeSet = import ./_fixtures/known-node-set.nix { inherit genScope; };
   inherit (corpus) results;
 
   # Carrier vocabulary for the oracle-row cells below (the corpus keeps its own copy private).
@@ -305,6 +306,159 @@ in
     test-a-height-lie-wholly-inside-the-unobserved-prefix-is-answered = {
       expr = firstTransition.p1lie;
       expected = 5;
+    };
+
+    # ── A ROUND OVER A NODE SET WHOSE LISTING CANNOT GROW READS IT, IT DOES NOT LIST IT ──
+    # A `children` body may then read a circular attribute; listing there re-entered the body and
+    # aborted uncatchably. The graphs beside it, whose listing grows, keep the listing.
+    test-a-children-body-reads-a-circular-attribute = {
+      expr = {
+        inherit (knownNodeSet) witness constantRead onDemandOnly;
+      };
+      expected = {
+        witness = {
+          closure = [
+            "x"
+            "y"
+          ];
+          children = [
+            "x"
+            "y"
+          ];
+          unrelated = [ ];
+          nodes = [
+            "top"
+            "x"
+            "y"
+            "z"
+          ];
+        };
+        constantRead = {
+          c = [ "on" ];
+          ids = [ "h" ];
+        };
+        onDemandOnly = [ "on" ];
+      };
+    };
+    test-a-growing-listing-keeps-its-grown-nodes-in-the-round = {
+      expr = {
+        inherit (knownNodeSet) spawnedChild listedFamily listedBesideOnDemand;
+      };
+      expected = {
+        spawnedChild = [
+          "h"
+          "h-l"
+        ];
+        listedFamily = 2;
+        listedBesideOnDemand = 2;
+      };
+    };
+    test-a-node-order-that-omits-a-node-takes-the-listing = {
+      expr = knownNodeSet.omittedFromOrder;
+      expected = [
+        "top"
+        "x"
+      ];
+    };
+    test-the-node-order-is-the-listing = {
+      expr = knownNodeSet.orderIsTheListing;
+      expected = true;
+    };
+    # A round no longer runs the `children` bodies it does not read, so a body that refuses, a missing
+    # `children` and two nodes that select each other fail where they are read or listed.
+    test-a-round-does-not-run-the-children-bodies-it-does-not-read = {
+      expr = {
+        inherit (knownNodeSet) unregisteredSelection noChildren mutualSelection;
+      };
+      expected = {
+        unregisteredSelection = {
+          round = [ "a" ];
+          read = "REFUSED";
+          listed = "REFUSED";
+        };
+        noChildren = {
+          round = [ "a" ];
+          listed = "REFUSED";
+        };
+        mutualSelection = [ "a" ];
+      };
+    };
+    test-a-step-receives-the-id-with-its-store-context = {
+      expr = {
+        inherit (knownNodeSet) storeContext selectedStoreContext;
+      };
+      expected = {
+        storeContext = [
+          "context"
+          "context"
+        ];
+        selectedStoreContext = [
+          "context"
+          "context"
+        ];
+      };
+    };
+    test-the-bound-counts-the-whole-node-set = {
+      expr = knownNodeSet.chainTop;
+      expected = true;
+    };
+    test-a-step-that-rises-for-ever-is-refused = {
+      expr = (builtins.tryEval knownNodeSet.risingForever).success;
+      expected = false;
+    };
+    # `children` read by a step is an ordinary attribute of the round.
+    test-a-step-reads-children = {
+      expr = {
+        inherit (knownNodeSet) plainChildren quotientRead besideAnOnDemandChild;
+      };
+      expected = {
+        plainChildren = [ "x" ];
+        quotientRead = [ "x" ];
+        besideAnOnDemandChild = [ "x" ];
+      };
+    };
+    test-a-step-and-a-children-body-that-read-each-other-converge = {
+      expr = {
+        inherit (knownNodeSet) mutualRead mutualReadReversed acyclicReadThroughChildren;
+      };
+      expected = {
+        mutualRead = [
+          "x"
+          "y"
+        ];
+        # the nodes declared, and the selection demanded, the other way round
+        mutualReadReversed = [
+          "x"
+          "y"
+        ];
+        acyclicReadThroughChildren = [ "x" ];
+      };
+    };
+    # `y` is selected exactly while `c` lacks it, and the step keeps what it has seen: the fixed point is
+    # the step's, not the selector's, through either channel.
+    test-an-accumulating-step-answers-for-itself-not-for-its-selector = {
+      expr = knownNodeSet.accumulatedSelection;
+      expected = {
+        children = {
+          c = [ "y" ];
+          selected = [ ];
+        };
+        imports = {
+          c = [ "y" ];
+          selected = [ ];
+        };
+      };
+    };
+    # The selection is constant; a circular value sits in the child's record: read directly, through an
+    # ordinary attribute, and in its `decls`. A field no step reads stays unforced.
+    test-a-step-reads-a-circular-value-in-a-child-record = {
+      expr = knownNodeSet.valueInAChildRecord;
+      expected = {
+        direct = true;
+        throughAnOrdinaryAttribute = true;
+        inDecls = true;
+        unread = true;
+      };
     };
   };
 }

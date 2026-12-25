@@ -19,6 +19,7 @@ let
   sccCorpus = import ../tests/_fixtures/scc-corpus.nix { inherit genScope; };
   sccForceGate = import ../tests/_fixtures/scc-force-gate.nix { inherit genScope; };
   firstTransition = import ../tests/_fixtures/first-transition.nix { inherit genScope; };
+  knownNodeSet = import ../tests/_fixtures/known-node-set.nix { inherit genScope; };
 in
 {
   # ── THE SHARED ROUND'S REFUSALS — the corpus's refusing fixtures, each by its own text
@@ -432,7 +433,7 @@ in
         } "a";
         expectedError = {
           type = "ThrownError";
-          msg = exactly "gen-scope.eval: `children` is declared circular, and a child-bearing attribute cannot be. The ground is bootstrap, not growth: a shared round's universe is derived from the materialized node set, the materialization walk reads the child-bearing attributes, and a circular one there would need a round whose bound needs the walk — measured as an uncatchable infinite recursion with this refusal removed. Every other structural attribute may be circular; this one selects the node set the universe is derived from.";
+          msg = exactly "gen-scope.eval: `children` is declared circular, and a child-bearing attribute cannot be. The ground is bootstrap, not growth: where the listing of the graph can grow, a shared round's universe is derived from the materialized node set, the materialization walk reads the child-bearing attributes, and a circular one there would need a round whose bound needs the walk — measured as an uncatchable infinite recursion with this refusal removed. Every other structural attribute may be circular; this one selects the node set the universe is derived from.";
         };
       };
 
@@ -501,6 +502,34 @@ in
         expectedError = {
           type = "ThrownError";
           msg = exactly "gen-scope: the `_eval` cache for 'plain' on 'c' is not readable inside an open circular round — a round's memo lives on the round's own accessor, and a value cached here would be an approximation wearing a final value's clothes. Read through `self.get`, which serves the round's current level.";
+        };
+      };
+
+      # `top` selects `y` exactly when `c` does not hold it: no selection solves the pair, and the round
+      # that reads it is refused rather than answered from an unfinished value.
+      test-a-selection-with-no-solution-is-refused = {
+        expr = knownNodeSet.unsolvableSelection;
+        expectedError = {
+          type = "ThrownError";
+          msg = exactly "gen-scope: circular attribute on 'top' took a step its declared order does not ascend, at iteration 1 — the step is not monotone on the declared carrier, so the iteration is not a Kleene ascent and no least fixed point is being computed";
+        };
+      };
+
+      # Two registered nodes of height one, one unrelated to the step: the bound is three, also where a
+      # hand-built `nodeOrder` names one of them twice.
+      test-the-bound-over-a-read-node-set-counts-every-node = {
+        expr = knownNodeSet.flippingPair;
+        expectedError = {
+          type = "ThrownError";
+          msg = exactly "gen-scope: a shared circular round is still moving at its derived bound: instance 'a.c' takes a step across levels 2 and 3 that its declared order cannot separate from movement, against the composed bound 3 (the sum of the declared heights over the round's universe, plus one). The bound is a theorem over the declared carriers, so what this refutes is a declaration — a carrier said `quotient = false` of an order too coarse to settle the states it serves. Declare a finer carrier.";
+        };
+      };
+
+      test-a-repeated-id-does-not-move-the-bound = {
+        expr = knownNodeSet.flippingWithARepeatedId;
+        expectedError = {
+          type = "ThrownError";
+          msg = exactly "gen-scope: a shared circular round is still moving at its derived bound: instance 'a.c' takes a step across levels 2 and 3 that its declared order cannot separate from movement, against the composed bound 3 (the sum of the declared heights over the round's universe, plus one). The bound is a theorem over the declared carriers, so what this refutes is a declaration — a carrier said `quotient = false` of an order too coarse to settle the states it serves. Declare a finer carrier.";
         };
       };
     };
