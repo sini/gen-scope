@@ -1,7 +1,7 @@
 # THE QUOTIENT TEST READ IN PLACE — the guard on its copies.
 #
 # `lib/eval.nix` writes the quotient test at each site that reads it, so an evaluation allocates no
-# per-attribute set for it (THE QUOTIENT TEST, under `walkEntries`). Ten copies of one predicate
+# per-attribute set for it (THE QUOTIENT TEST, under `walkEntries`). Eight copies of one predicate
 # agree only while someone keeps them in step, and these cells are what keeps them in step:
 #
 #   THE PIN. Every copy is found by its one spelling (`_fixtures/quotient-in-place.nix`), and every
@@ -14,20 +14,18 @@
 #
 #    site  where                                   carried by
 #     0    `evalAttr`'s host table (`hostVals`)     a message: `tests-error/quotient-in-place.nix`
-#     1    a candidate child's `getHostAt` miss     a message: `tests-error/quotient-in-place.nix`
-#     2    a candidate child's own `get`            `candidateChildOwnGet`
-#     3    an `nta` child's `getHostAt` miss        a message: `tests-error/quotient-in-place.nix`
-#     4    an `nta` child's own `get`               `childOwnGet`, `walkOwnGet`
-#     5    `getNtaAt`'s co-located arm              `getNtaQuotient`
-#     6    `getNtaAt`'s refusal                     `getNtaQuotient`
-#     7    the accessor's `get`                     every raw read that reaches it
-#     8    the accessor's `getRepresentative`       `rootGetRepresentative`
-#     9    `evalDebug`'s `isQuotientAttr`           `debugGetQuotient`, `debugGetRepresentative`
+#     1    both child kinds' `getHostAt` miss       a message on each branch
+#     2    both child kinds' own `get`             `candidateChildOwnGet`, `childOwnGet`, `walkOwnGet`
+#     3    `getNtaAt`'s co-located arm              `getNtaQuotient`
+#     4    `getNtaAt`'s refusal                     `getNtaQuotient`
+#     5    the accessor's `get`                     every raw read that reaches it
+#     6    the accessor's `getRepresentative`       `rootGetRepresentative`
+#     7    `evalDebug`'s `isQuotientAttr`           `debugGetQuotient`, `debugGetRepresentative`
 #
-#   THE READERS WITH NO COPY. A child's two `getNta` reads and the walk's reader `get` read only the
+#   THE READERS WITH NO COPY. A child's `getNta` and `ntaCursor` reads and the walk's reader `get` read only the
 #   `nta` channel, the library's own declaration, which is never circular, so they carry no quotient
-#   test: a copy there is one no witness could move. The cells below pin each premise: the two
-#   `getNta` reads name `ntaChannel` itself; the walk's reader, planted with an assertion that its
+#   test: a copy there is one no witness could move. The cells below pin each premise: both
+#   reads name `ntaChannel` itself; the walk's reader, planted with an assertion that its
 #   own node is asked only for `ntaChannel`, moves no witness, while the opposite assertion moves the
 #   walk (the control that the plant is reached); and a hand-written circular channel is refused
 #   (its text: `tests-error/nta.nix`, `test-a-hand-written-nta-children-is-refused`).
@@ -65,9 +63,9 @@ in
 {
   flake.tests."quotient-in-place" = {
     # ── THE PIN ──
-    test-the-spelling-is-read-at-ten-sites = {
+    test-the-spelling-is-read-at-eight-sites = {
       expr = fx.sites;
-      expected = 10;
+      expected = 8;
     };
     test-each-site-reads-one-name = {
       expr = fx.namesAgree;
@@ -76,8 +74,6 @@ in
     test-the-names-each-site-reads = {
       expr = fx.siteNames;
       expected = [
-        "a"
-        "a"
         "a"
         "a"
         "a"
@@ -132,31 +128,47 @@ in
 
     # ── THE SITES ──
     test-site-0-hostVals-moves-no-tryEval-witness = site 0 [ ];
-    test-site-1-candidate-getHostAt-moves-no-tryEval-witness = site 1 [ ];
-    test-site-2-candidate-own-get = site 2 [ "candidateChildOwnGet" ];
-    test-site-3-child-getHostAt-moves-no-tryEval-witness = site 3 [ ];
-    test-site-4-child-own-get = site 4 [
+    test-site-1-shared-getHostAt-moves-no-tryEval-witness = site 1 [ ];
+    test-site-2-shared-own-get = site 2 [
+      "candidateChildOwnGet"
       "childOwnGet"
       "walkOwnGet"
     ];
-    test-site-5-getNtaAt-co-located-arm = site 5 [ "getNtaQuotient" ];
-    test-site-6-getNtaAt-refusal = site 6 [ "getNtaQuotient" ];
-    test-site-7-accessor-get = site 7 [
+    test-site-2-candidate-only = {
+      expr = fx.changes (fx.branchPlant 2 true);
+      expected = [ "candidateChildOwnGet" ];
+    };
+    test-site-2-plain-only = {
+      expr = fx.changes (fx.branchPlant 2 false);
+      expected = [
+        "childOwnGet"
+        "walkOwnGet"
+      ];
+    };
+    test-site-3-getNtaAt-co-located-arm = site 3 [ "getNtaQuotient" ];
+    test-site-4-getNtaAt-refusal = site 4 [ "getNtaQuotient" ];
+    test-site-5-accessor-get = site 5 [
       "candidateChildOwnGet"
       "childOwnGet"
       "rootGetQuotient"
       "walkOwnGet"
     ];
-    test-site-8-accessor-getRepresentative = site 8 [ "rootGetRepresentative" ];
-    test-site-9-evalDebug-isQuotientAttr = site 9 [
+    test-site-6-accessor-getRepresentative = site 6 [ "rootGetRepresentative" ];
+    test-site-7-evalDebug-isQuotientAttr = site 7 [
       "debugGetQuotient"
       "debugGetRepresentative"
     ];
 
     # ── THE READERS WITH NO COPY ──
-    test-a-childs-two-getNta-reads-test-only-the-channel = {
-      expr = fx.channelReads;
-      expected = 2;
+    test-both-child-operations-test-only-the-channel = {
+      expr = map fx.channelReads [
+        "getNta = deferred[.]getNtaAt"
+        "ntaCursor = deferred[.]cursorAt"
+      ];
+      expected = [
+        1
+        1
+      ];
     };
     test-the-walk-reader-anchor-is-one-site = {
       expr = fx.walkAnchored;

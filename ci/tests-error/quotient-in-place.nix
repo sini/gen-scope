@@ -1,10 +1,9 @@
 # THE QUOTIENT TEST READ IN PLACE — the sites whose behaviour is a message.
 #
-# `getHostAt` on a quotient attribute refuses whatever its three sites answer, so `tryEval` cannot
+# `getHostAt` on a quotient attribute refuses whatever its two sites answer, so `tryEval` cannot
 # tell a plant from the stock tree there; which refusal fires is the sites' whole effect. Each plant
 # misspells one site's `quotient` in a copy of `lib/eval.nix` (`../tests/_fixtures/quotient-in-place.nix`;
-# the site table and the other seven sites are `../tests/quotient-in-place.nix`). Each site is read
-# on both child-record branches, so a cell also says which branch the site does NOT reach.
+# the site table and the other six sites are `../tests/quotient-in-place.nix`). A branch-only plant must leave the other child kind unchanged.
 {
   genScope,
   genGraph,
@@ -63,19 +62,26 @@ in
     test-site-0-candidate-child-reaches-the-hosts-get = at (fx.planted 0) "candidate" // {
       expectedError = err rawGet;
     };
-    # Site 1, the candidate branch's miss: the miss is diagnosed as an absent entry.
-    test-site-1-candidate-child-misdiagnoses-the-miss = at (fx.planted 1) "candidate" // {
+    # Site 1 is shared. The unrestricted plant moves both messages.
+    test-site-1-shared-candidate = at (fx.planted 1) "candidate" // {
       expectedError = err (noEntry "candidate");
     };
-    test-site-1-does-not-reach-the-plain-branch = at (fx.planted 1) "plain" // {
-      expectedError = err (quotient "plain");
-    };
-    # Site 3, the plain branch's miss.
-    test-site-3-plain-child-misdiagnoses-the-miss = at (fx.planted 3) "plain" // {
+    test-site-1-shared-plain = at (fx.planted 1) "plain" // {
       expectedError = err (noEntry "plain");
     };
-    test-site-3-does-not-reach-the-candidate-branch = at (fx.planted 3) "candidate" // {
-      expectedError = err (quotient "candidate");
+    test-site-1-candidate-child-misdiagnoses-the-miss = at (fx.branchPlant 1 true) "candidate" // {
+      expectedError = err (noEntry "candidate");
     };
+    test-site-1-candidate-only-does-not-reach-the-plain-branch = at (fx.branchPlant 1 true) "plain" // {
+      expectedError = err (quotient "plain");
+    };
+    test-site-1-plain-only-plain-child-misdiagnoses-the-miss = at (fx.branchPlant 1 false) "plain" // {
+      expectedError = err (noEntry "plain");
+    };
+    test-site-1-plain-only-does-not-reach-the-candidate-branch =
+      at (fx.branchPlant 1 false) "candidate"
+      // {
+        expectedError = err (quotient "candidate");
+      };
   };
 }

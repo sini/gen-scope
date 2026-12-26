@@ -1187,103 +1187,118 @@ let
         else
           null;
     in
-    declared: ev: id:
-    let
-      # The host is resolved ONCE and its kind and `kind` field are read off that one record: a reader
-      # that resolves by identifier pays a resolution per call, and two per level compound into
-      # 2^depth down a nested chain.
-      hostNode = ev.node id;
-      # With no registered id in the minted image, `nodes ? id` is false for a minted id: answer
-      # kindOfNode's unregistered arm without the membership test, which interns `id` as a symbol,
-      # and a nested host's id grows with its depth.
-      host =
-        if registered == null && builtins.substring 0 4 id == ntaIdPrefix then
-          (if (hostNode.kind or null) == null then null else hostNode.${kindField})
-        else
-          kindOfNode kinds nodes id hostNode;
-      hostKind = hostNode.kind or null;
-      # The host attributes a seed may address, each demanded once per host: every element of every
-      # child's seed reads one, and a demand per element re-ran `get`'s checks per child.
-      hostAttr = builtins.mapAttrs (a: _: ev.get id a) declared;
-      productOf =
-        name: builder:
-        let
-          raw = builder ev id;
-          groupOf =
-            group: members:
-            # a candidate group (`mkCandidates`): its members are built as a closed group's children are
-            if (members._type or null) == structural.ntaCandidatesMarker then
-              members // { members = groupOf group members.members; }
-            else if !builtins.isAttrs members then
-              throw "${at hostKind id name}: the builder's group '${group}' is a ${builtins.typeOf members} rather than an attribute set of seeds keyed by child key"
-            # Checked on the group's own KEYS, eager the moment the group is forced: a minted id that
-            # is a registered node's is one `resolveNode` answers from its roots-first arm, so a check
-            # inside the lazy per-record thunk would never fire for exactly the case it exists for. The
-            # colliding keys are listed only once one is found, so the healthy path binds nothing.
-            else if
-              registered != null
-              && builtins.any (key: registered ? ${mintNtaId id name group key}) (builtins.attrNames members)
-            then
-              let
-                colliding = builtins.filter (key: registered ? ${mintNtaId id name group key}) (
-                  builtins.attrNames members
-                );
-              in
-              throw "${at hostKind id name}: group '${group}' key '${builtins.head colliding}' mints the identifier '${
-                mintNtaId id name group (builtins.head colliding)
-              }', which is already a registered node's. A registered id is answered from the scope's roots, so this child would be discarded silently. Register the node under another id."
-            # The child's containment label is its NTA name, the key it is produced under here. It is
-            # not stamped: the query `containedAs` reads it from this product, where `node` finds the
-            # child, so an `nta` tree pays nothing per child for it.
-            # The host kind's value (`kindValue`) is stamped only when that kind declares
-            # one, and the child constructor is chosen here, once per group, never tested per child: an
-            # `nta` kind nests (gen-merge's module tree), so a per-child charge compounds per tree.
-            # Each constructor spells `mintNtaId`'s body in place, with the host bound to `id`, rather
-            # than calling it: the call is a per-child charge. The spelling is character-identical in
-            # both, and a cell per constructor holds it to `mintNtaId`'s image.
-            else if host.kindValue == null then
-              builtins.mapAttrs (key: seed: {
-                id = "${ntaIdPrefix}${toString (builtins.stringLength id)}:${id}${toString (builtins.stringLength name)}:${name}${toString (builtins.stringLength group)}:${group}${toString (builtins.stringLength key)}:${key}";
-                parent = id;
-                kind = hostKind;
-                ${kindField} = host;
-                decls.seed =
-                  if
-                    builtins.isList raw
-                    && builtins.isString (builtins.elemAt raw 1)
-                    && builtins.isFunction (builtins.elemAt raw 2)
-                  then
-                    seedOf hostAttr hostKind id name group key ((builtins.elemAt raw 2) key seed)
-                  else
-                    seedOf hostAttr hostKind id name group key seed;
-              }) members
-            else
-              builtins.mapAttrs (key: seed: {
-                id = "${ntaIdPrefix}${toString (builtins.stringLength id)}:${id}${toString (builtins.stringLength name)}:${name}${toString (builtins.stringLength group)}:${group}${toString (builtins.stringLength key)}:${key}";
-                parent = id;
-                kind = hostKind;
-                ${kindField} = host;
-                inherit (host) kindValue;
-                decls.seed =
-                  if
-                    builtins.isList raw
-                    && builtins.isString (builtins.elemAt raw 1)
-                    && builtins.isFunction (builtins.elemAt raw 2)
-                  then
-                    seedOf hostAttr hostKind id name group key ((builtins.elemAt raw 2) key seed)
-                  else
-                    seedOf hostAttr hostKind id name group key seed;
-              }) members;
+    # A closed evaluation decorates each family at the same dispatch that
+    # validates it. Debug and open rounds consume the original product.
+    declared: ev: id: wrap:
+    (
+      hostNode@{
+        kind ? null,
+        ...
+      }:
+      let
+        # The host is resolved ONCE and its kind and `kind` field are read off that one record: a reader
+        # that resolves by identifier pays a resolution per call, and two per level compound into
+        # 2^depth down a nested chain.
 
-        in
-        if builtins.isAttrs raw then
-          builtins.mapAttrs groupOf raw
-        else if !(import ./indexed.nix).is raw then
-          throw "${at hostKind id name}: the builder returned a ${builtins.typeOf raw} rather than an attribute set of groups { <group> = { <key> = <seed>; }; }"
-        else
-          (import ./indexed.nix).prepare hostAttr name groupOf raw;
-    in
-    if host == null then { } else builtins.mapAttrs productOf host.nta;
+        # With no registered id in the minted image, `nodes ? id` is false for a minted id: answer
+        # kindOfNode's unregistered arm without the membership test, which interns `id` as a symbol,
+        # and a nested host's id grows with its depth.
+        host =
+          if registered == null && builtins.substring 0 4 id == ntaIdPrefix then
+            (if (hostNode.kind or null) == null then null else hostNode.${kindField})
+          else
+            kindOfNode kinds nodes id hostNode;
+
+        # The host attributes a seed may address, each demanded once per host: every element of every
+        # child's seed reads one, and a demand per element re-ran `get`'s checks per child.
+        hostAttr = builtins.mapAttrs (a: _: ev.get id a) declared;
+        productOf =
+          name: builder:
+          let
+            raw = builder ev id;
+            groupOf =
+              group: members:
+              # a candidate group (`mkCandidates`): its members are built as a closed group's children are
+              if (members._type or null) == structural.ntaCandidatesMarker then
+                members // { members = groupOf group members.members; }
+              else if !builtins.isAttrs members then
+                throw "${at kind id name}: the builder's group '${group}' is a ${builtins.typeOf members} rather than an attribute set of seeds keyed by child key"
+              # Checked on the group's own KEYS, eager the moment the group is forced: a minted id that
+              # is a registered node's is one `resolveNode` answers from its roots-first arm, so a check
+              # inside the lazy per-record thunk would never fire for exactly the case it exists for. The
+              # colliding keys are listed only once one is found, so the healthy path binds nothing.
+              else if
+                registered != null
+                && builtins.any (key: registered ? ${mintNtaId id name group key}) (builtins.attrNames members)
+              then
+                let
+                  colliding = builtins.filter (key: registered ? ${mintNtaId id name group key}) (
+                    builtins.attrNames members
+                  );
+                in
+                throw "${at kind id name}: group '${group}' key '${builtins.head colliding}' mints the identifier '${
+                  mintNtaId id name group (builtins.head colliding)
+                }', which is already a registered node's. A registered id is answered from the scope's roots, so this child would be discarded silently. Register the node under another id."
+              # The child's containment label is its NTA name, the key it is produced under here. It is
+              # not stamped: the query `containedAs` reads it from this product, where `node` finds the
+              # child, so an `nta` tree pays nothing per child for it.
+              # The host kind's value (`kindValue`) is stamped only when that kind declares
+              # one, and the child constructor is chosen here, once per group, never tested per child: an
+              # `nta` kind nests (gen-merge's module tree), so a per-child charge compounds per tree.
+              # Each constructor spells `mintNtaId`'s body in place, with the host bound to `id`, rather
+              # than calling it: the call is a per-child charge. The spelling is character-identical in
+              # both, and a cell per constructor holds it to `mintNtaId`'s image.
+              else if host.kindValue == null then
+                builtins.mapAttrs (key: seed: {
+                  id = "${ntaIdPrefix}${toString (builtins.stringLength id)}:${id}${toString (builtins.stringLength name)}:${name}${toString (builtins.stringLength group)}:${group}${toString (builtins.stringLength key)}:${key}";
+                  parent = id;
+                  inherit kind;
+                  ${kindField} = host;
+                  decls.seed =
+                    if
+                      builtins.isList raw
+                      && builtins.isString (builtins.elemAt raw 1)
+                      && builtins.isFunction (builtins.elemAt raw 2)
+                    then
+                      seedOf hostAttr kind id name group key ((builtins.elemAt raw 2) key seed)
+                    else
+                      seedOf hostAttr kind id name group key seed;
+                }) members
+              else
+                builtins.mapAttrs (key: seed: {
+                  id = "${ntaIdPrefix}${toString (builtins.stringLength id)}:${id}${toString (builtins.stringLength name)}:${name}${toString (builtins.stringLength group)}:${group}${toString (builtins.stringLength key)}:${key}";
+                  parent = id;
+                  inherit kind;
+                  ${kindField} = host;
+                  inherit (host) kindValue;
+                  decls.seed =
+                    if
+                      builtins.isList raw
+                      && builtins.isString (builtins.elemAt raw 1)
+                      && builtins.isFunction (builtins.elemAt raw 2)
+                    then
+                      seedOf hostAttr kind id name group key ((builtins.elemAt raw 2) key seed)
+                    else
+                      seedOf hostAttr kind id name group key seed;
+                }) members;
+
+          in
+          if builtins.isAttrs raw then
+            if wrap == null then
+              builtins.mapAttrs groupOf raw
+            else
+              builtins.mapAttrs (wrap name null) (builtins.mapAttrs groupOf raw)
+          else if !(import ./indexed.nix).is raw then
+            throw "${at kind id name}: the builder returned a ${builtins.typeOf raw} rather than an attribute set of groups { <group> = { <key> = <seed>; }; }"
+          else
+            let
+              fam = (import ./indexed.nix).prepare hostAttr name groupOf raw;
+            in
+            if wrap == null then fam else wrap name fam;
+      in
+      if host == null then { } else builtins.mapAttrs productOf host.nta
+    )
+      (ev.node id);
 
   # The `nta` arm both evaluators' `node` take BEFORE any `parseParent` arm: the decoded host's
   # memoized product, one group's key set forced and nothing else. `null` when the id is not an
@@ -1420,7 +1435,11 @@ let
       spawn = spawnFrom kinds checked.nodes;
       # The `nta` channel runs only where some registered kind declares an NTA: a registry that
       # declares none has no `nta` child to carry, and its attribute set stays what it was.
-      nta = ntaFrom kinds checked.nodes run;
+      nta =
+        if entry == "eval" then
+          ntaFrom kinds checked.nodes run
+        else
+          ev: id: ntaFrom kinds checked.nodes run ev id null;
       run =
         attributes
         // (
@@ -1710,9 +1729,6 @@ let
             evalAttr =
               acc: nodeId: attrName: fn:
               if attrClass.${attrName} != 0 then
-                let
-                  raw = applyAttr acc nodeId attrName fn;
-                in
                 if attrClass.${attrName} == 1 && !round.open then
                   let
                     # The host's attributes, each read once per host through the host's own accessor
@@ -1731,16 +1747,35 @@ let
                       else
                         (if acc != null then acc else self).get nodeId a
                     ) runAttributes;
+                    # Class 1 is the registry-owned function. Only an unarmed child
+                    # already has the exact reader that applyAttr would pass.
                   in
-                  builtins.mapAttrs (
-                    name: fam:
-                    let
-                      wrap =
-                        group: g:
-                        if (g._type or null) == structural.ntaCandidatesMarker then
-                          g
-                          // {
-                            members = builtins.mapAttrs (
+                  (
+                    if declaredRelation != null then
+                      applyAttr acc nodeId attrName fn
+                    else if acc != null then
+                      fn acc nodeId
+                    else
+                      fn (
+                        self
+                        // {
+                          getNta = deferred.getNtaAt (self._childSet nodeId ntaChannel) nodeId;
+                          ntaCursor = deferred.cursorAt (self._childSet nodeId ntaChannel) nodeId;
+                        }
+                      ) nodeId
+                  )
+                    (
+                      name: fam:
+                      let
+                        groupOf =
+                          group: g:
+                          (
+                            if (g._type or null) == structural.ntaCandidatesMarker then
+                              f: members: members // { members = builtins.mapAttrs f members.members; }
+                            else
+                              builtins.mapAttrs
+                          )
+                            (
                               key:
                               childNode@{ id, ... }:
                               let
@@ -1791,92 +1826,45 @@ let
                                   // (if declaredRelation == null then { } else { raw = childNode; });
                               in
                               wrapped
-                            ) g.members;
-                          }
-                        else
-                          builtins.mapAttrs (
-                            key:
-                            childNode@{ id, ... }:
-                            let
-                              own = self // {
-                                # The host's equation at this child's coordinates (Söderberg & Hedin 2013
-                                # §2.3, §4.1): one selection, diagnosed only when it misses.
-                                getHostAt =
-                                  a:
-                                  if group ? positions && a == (builtins.elemAt fam 2).field && group.positions ? ${key} then
-                                    group.positions.${key}
-                                  else
-                                    hostVals.${a}.${name}.${group.name or group}.${key}
-                                      or ((import ./indexed.nix).hostSel hostVals a name (group.name or group) key (
-                                        hostAtMiss runAttributes (
-                                          a:
-                                          (runAttributes.${a}.kind or null) == "circular"
-                                          && (runAttributes.${a}.carrier.quotient or null) == true
-                                        ) nodeId name (group.name or group) key a
-                                      ));
-                                # The `nta` channel is the library's own declaration, never circular, so it needs no
-                                # quotient test.
-                                getNta = deferred.getNtaAt (
-                                  if runAttributes ? ${ntaChannel} then wrapped._eval.${ntaChannel} else self._childSet id ntaChannel
-                                ) id;
-                                ntaCursor = deferred.cursorAt (
-                                  if runAttributes ? ${ntaChannel} then wrapped._eval.${ntaChannel} else self._childSet id ntaChannel
-                                ) id;
-                                node = tid: if tid == id then wrapped else self.node tid;
-                                get =
-                                  tid: a:
-                                  if
-                                    tid == id
-                                    && runAttributes ? ${a}
-                                    && !(
-                                      (runAttributes.${a}.kind or null) == "circular"
-                                      && (runAttributes.${a}.carrier.quotient or null) == true
-                                    )
-                                  then
-                                    if attrClass.${a} == 2 then wrapped._eval.${a}.nodes else wrapped._eval.${a}
-                                  else
-                                    self.get tid a;
-                              };
-                              wrapped =
-                                childNode
-                                // {
-                                  _eval = builtins.mapAttrs (evalAttr own id) runAttributes;
-                                }
-                                // (if declaredRelation == null then { } else { raw = childNode; });
-                            in
-                            wrapped
-                          ) g;
-                    in
-                    if builtins.isAttrs fam then
-                      builtins.mapAttrs wrap fam
-                    else if builtins.elemAt fam 2 ? base then
-                      (import ./indexed.nix).zip (
-                        groupName: g: key: a:
-                        if
-                          (attrClass.${a} or null) == 0
-                          && (runAttributes.${a}.kind or null) != "circular"
-                          && (g._type or null) != structural.ntaCandidatesMarker
-                          && g ? ${key}
-                        then
-                          g.${key}._eval.${a}
-                        else
-                          deferred.getNtaAt hostVals.${ntaChannel} nodeId name groupName key a
-                      ) wrap fam
-                    else
-                      (import ./indexed.nix).map wrap fam
-                  ) raw
-                else if attrClass.${attrName} != 3 then
-                  (
-                    if structural.childDepth attrName == 1 then
-                      if raw.nodeOrder == [ ] then
-                        raw
+                            )
+                            g;
+                      in
+                      if fam == null then
+                        groupOf
+                      else if builtins.elemAt fam 2 ? base then
+                        (import ./indexed.nix).zip (
+                          groupName: g: key: a:
+                          if
+                            (attrClass.${a} or null) == 0
+                            && (runAttributes.${a}.kind or null) != "circular"
+                            && (g._type or null) != structural.ntaCandidatesMarker
+                            && g ? ${key}
+                          then
+                            g.${key}._eval.${a}
+                          else
+                            deferred.getNtaAt hostVals.${ntaChannel} nodeId name groupName key a
+                        ) groupOf fam
                       else
-                        raw // { nodes = builtins.mapAttrs (_: deferred.wrapChild) raw.nodes; }
-                    else
-                      mapAtDepth (structural.childDepth attrName) deferred.wrapChild raw
-                  )
+                        (import ./indexed.nix).map groupOf fam
+                    )
                 else
-                  raw
+                  let
+                    raw = applyAttr acc nodeId attrName fn;
+                  in
+                  if attrClass.${attrName} == 1 then
+                    raw null
+                  else if attrClass.${attrName} != 3 then
+                    (
+                      if structural.childDepth attrName == 1 then
+                        if raw.nodeOrder == [ ] then
+                          raw
+                        else
+                          raw // { nodes = builtins.mapAttrs (_: deferred.wrapChild) raw.nodes; }
+                      else
+                        mapAtDepth (structural.childDepth attrName) deferred.wrapChild raw
+                    )
+                  else
+                    raw
               else if !round.open && decision.isClean nodeId && builtins.elem attrName (servedAt nodeId) then
                 deferred.servePrior nodeId attrName
               else
@@ -1953,7 +1941,7 @@ let
                 else
                   evalAttr null child.id attrName runAttributes.${attrName};
 
-            # The ONE site at which a member of `runAttributes` is applied, and the total
+            # The application site for caller declarations, and the total
             # classification over declaration shapes: a function is an ordinary attribute, a
             # kind-tagged record is a circular declaration, and anything else is refused by name —
             # without the third arm a malformed declaration reaches Nix as "attempt to call something

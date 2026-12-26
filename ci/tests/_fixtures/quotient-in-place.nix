@@ -196,12 +196,14 @@ let
   };
 
   # ── THE READERS OF THE `nta` CHANNEL ALONE, which carry no copy ──
-  # A child's two `getNta` reads name `ntaChannel` itself: their test is the channel's presence.
-  channelReads = builtins.length (
-    builtins.filter builtins.isList (
-      builtins.split "getNta = deferred[.]getNtaAt [(]\n[[:space:]]+if runAttributes [?] [$][{]ntaChannel[}] then" source
-    )
-  );
+  # The shared child reader checks the presence of the channel for each operation.
+  channelReads =
+    binding:
+    builtins.length (
+      builtins.filter builtins.isList (
+        builtins.split "${binding} [(]\n[[:space:]]+if runAttributes [?] [$][{]ntaChannel[}] then" source
+      )
+    );
   # The walk's reader: its `get`, planted with an assertion on the name it is asked for at its own node.
   walkAnchor = "get =\n                        tid: a:\n                        if tid == id && !round.open && n ? _eval && runAttributes ? \${a} then";
   walkAnchored = builtins.length (builtins.split walkAnchorRegex source) == 3;
@@ -235,11 +237,26 @@ let
   stock = instantiate (plantedText (-1));
   planted = k: instantiate (plantedText k);
   stockBattery = battery stock;
-  # The witnesses whose answer the plant at site `k` changes.
-  flips =
-    k:
+  # Restrict the misspelling to one group kind while the other sees the stock key.
+  branchPlant =
+    k: candidate:
+    assert k == 1 || k == 2;
+    instantiate (
+      builtins.replaceStrings
+        [ "quotientMisspelt" ]
+        [
+          "\${if (g._type or null) ${
+            if candidate then "==" else "!="
+          } structural.ntaCandidatesMarker then \"quotientMisspelt\" else \"quotient\"}"
+        ]
+        (plantedText k)
+    );
+  # Compare the complete battery so a plant crossing branches also fails.
+
+  changes =
+    m:
     let
-      b = battery (planted k);
+      b = battery m;
     in
     builtins.filter (n: b.${n} != stockBattery.${n}) (builtins.attrNames b);
 in
@@ -251,7 +268,8 @@ in
     stock
     planted
     stockBattery
-    flips
+    branchPlant
+    changes
     extra
     q
     hostAt
@@ -262,6 +280,7 @@ in
     walkReached
     handWrittenCircularChannel
     ;
+  flips = k: changes (planted k);
   sites = builtins.length matches;
   # Each site's two reads select one name.
   namesAgree = builtins.all (m: builtins.elemAt m 1 == builtins.elemAt m 2) matches;
