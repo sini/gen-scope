@@ -1054,27 +1054,32 @@ let
   # answers a record carrying `null`.
   walkAddress =
     address: v: steps:
-    let
-      len = builtins.length steps;
-      go =
-        x: i:
-        if i == len then
+    builtins.foldl'
+      (
+        r: k:
+        if r == null then
+          null
+        else if builtins.isString k then
+          if builtins.isAttrs r.value && r.value ? ${k} then
+            {
+              inherit address;
+              value = r.value.${k};
+            }
+          else
+            null
+        else if builtins.isList r.value && k < builtins.length r.value then
           {
             inherit address;
-            value = x;
+            value = builtins.elemAt r.value k;
           }
         else
-          let
-            k = builtins.elemAt steps i;
-          in
-          if builtins.isString k then
-            if builtins.isAttrs x && x ? ${k} then go x.${k} (i + 1) else null
-          else if builtins.isList x && k < builtins.length x then
-            go (builtins.elemAt x k) (i + 1)
-          else
-            null;
-    in
-    go v 0;
+          null
+      )
+      {
+        inherit address;
+        value = v;
+      }
+      steps;
 
   # ★ WHAT A HOST PAYS, AND WHAT IT DOES NOT. A host owes its product: its record, its kind, the
   # table its seeds read, and the two closures that build the product over its coordinates
@@ -1242,16 +1247,15 @@ let
                 parent = id;
                 kind = hostKind;
                 ${kindField} = host;
-                decls.seed = seedOf hostAttr hostKind id name group key (
+                decls.seed =
                   if
                     builtins.isList raw
                     && builtins.isString (builtins.elemAt raw 1)
                     && builtins.isFunction (builtins.elemAt raw 2)
                   then
-                    (builtins.elemAt raw 2) key seed
+                    seedOf hostAttr hostKind id name group key ((builtins.elemAt raw 2) key seed)
                   else
-                    seed
-                );
+                    seedOf hostAttr hostKind id name group key seed;
               }) members
             else
               builtins.mapAttrs (key: seed: {
@@ -1260,16 +1264,15 @@ let
                 kind = hostKind;
                 ${kindField} = host;
                 inherit (host) kindValue;
-                decls.seed = seedOf hostAttr hostKind id name group key (
+                decls.seed =
                   if
                     builtins.isList raw
                     && builtins.isString (builtins.elemAt raw 1)
                     && builtins.isFunction (builtins.elemAt raw 2)
                   then
-                    (builtins.elemAt raw 2) key seed
+                    seedOf hostAttr hostKind id name group key ((builtins.elemAt raw 2) key seed)
                   else
-                    seed
-                );
+                    seedOf hostAttr hostKind id name group key seed;
               }) members;
 
         in
