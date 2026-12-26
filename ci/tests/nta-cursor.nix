@@ -4,6 +4,38 @@ let
   read = import ./_fixtures/cursor.nix genScope "a";
 in
 {
+  flake.tests.nta.test-non-record-roots-have-no-nta-product = {
+    expr =
+      let
+        kinds = genScope.mkKinds [ (genScope.mkKind { nta.sub = _: _: { g.x = [ ]; }; } "holder") ];
+        names =
+          node:
+          builtins.attrNames (
+            (genScope.eval { } { children = _: _: { }; } {
+              inherit kinds;
+              nodes.r = node;
+              nodeOrder = [ "r" ];
+            }).get
+              "r"
+              "nta-children"
+          );
+      in
+      map names [
+        null
+        7
+        { }
+        {
+          kind = "holder";
+          id = "r";
+        }
+      ];
+    expected = [
+      [ ]
+      [ ]
+      [ ]
+      [ "sub" ]
+    ];
+  };
   flake.tests.nta.test-three-steps-preserve-the-minted-child = {
     expr = read.byStep;
     expected = read.byName;

@@ -1190,115 +1190,121 @@ let
     # A closed evaluation decorates each family at the same dispatch that
     # validates it. Debug and open rounds consume the original product.
     declared: ev: id: wrap:
-    (
-      hostNode@{
-        kind ? null,
-        ...
-      }:
-      let
-        # The host is resolved ONCE and its kind and `kind` field are read off that one record: a reader
-        # that resolves by identifier pays a resolution per call, and two per level compound into
-        # 2^depth down a nested chain.
+    let
+      node = ev.node id;
+    in
+    if !(node ? kind) then
+      { }
+    else
+      (
+        hostNode@{
+          kind ? null,
+          ...
+        }:
+        let
+          # The host is resolved ONCE and its kind and `kind` field are read off that one record: a reader
+          # that resolves by identifier pays a resolution per call, and two per level compound into
+          # 2^depth down a nested chain.
 
-        # With no registered id in the minted image, `nodes ? id` is false for a minted id: answer
-        # kindOfNode's unregistered arm without the membership test, which interns `id` as a symbol,
-        # and a nested host's id grows with its depth.
-        host =
-          if registered == null && builtins.substring 0 4 id == ntaIdPrefix then
-            (if (hostNode.kind or null) == null then null else hostNode.${kindField})
-          else
-            kindOfNode kinds nodes id hostNode;
-
-        # The host attributes a seed may address, each demanded once per host: every element of every
-        # child's seed reads one, and a demand per element re-ran `get`'s checks per child.
-        hostAttr = builtins.mapAttrs (a: _: ev.get id a) declared;
-        productOf =
-          name: builder:
-          let
-            raw = builder ev id;
-            groupOf =
-              group: members:
-              # a candidate group (`mkCandidates`): its members are built as a closed group's children are
-              if (members._type or null) == structural.ntaCandidatesMarker then
-                members // { members = groupOf group members.members; }
-              else if !builtins.isAttrs members then
-                throw "${at kind id name}: the builder's group '${group}' is a ${builtins.typeOf members} rather than an attribute set of seeds keyed by child key"
-              # Checked on the group's own KEYS, eager the moment the group is forced: a minted id that
-              # is a registered node's is one `resolveNode` answers from its roots-first arm, so a check
-              # inside the lazy per-record thunk would never fire for exactly the case it exists for. The
-              # colliding keys are listed only once one is found, so the healthy path binds nothing.
-              else if
-                registered != null
-                && builtins.any (key: registered ? ${mintNtaId id name group key}) (builtins.attrNames members)
-              then
-                let
-                  colliding = builtins.filter (key: registered ? ${mintNtaId id name group key}) (
-                    builtins.attrNames members
-                  );
-                in
-                throw "${at kind id name}: group '${group}' key '${builtins.head colliding}' mints the identifier '${
-                  mintNtaId id name group (builtins.head colliding)
-                }', which is already a registered node's. A registered id is answered from the scope's roots, so this child would be discarded silently. Register the node under another id."
-              # The child's containment label is its NTA name, the key it is produced under here. It is
-              # not stamped: the query `containedAs` reads it from this product, where `node` finds the
-              # child, so an `nta` tree pays nothing per child for it.
-              # The host kind's value (`kindValue`) is stamped only when that kind declares
-              # one, and the child constructor is chosen here, once per group, never tested per child: an
-              # `nta` kind nests (gen-merge's module tree), so a per-child charge compounds per tree.
-              # Each constructor spells `mintNtaId`'s body in place, with the host bound to `id`, rather
-              # than calling it: the call is a per-child charge. The spelling is character-identical in
-              # both, and a cell per constructor holds it to `mintNtaId`'s image.
-              else if host.kindValue == null then
-                builtins.mapAttrs (key: seed: {
-                  id = "${ntaIdPrefix}${toString (builtins.stringLength id)}:${id}${toString (builtins.stringLength name)}:${name}${toString (builtins.stringLength group)}:${group}${toString (builtins.stringLength key)}:${key}";
-                  parent = id;
-                  inherit kind;
-                  ${kindField} = host;
-                  decls.seed =
-                    if
-                      builtins.isList raw
-                      && builtins.isString (builtins.elemAt raw 1)
-                      && builtins.isFunction (builtins.elemAt raw 2)
-                    then
-                      seedOf hostAttr kind id name group key ((builtins.elemAt raw 2) key seed)
-                    else
-                      seedOf hostAttr kind id name group key seed;
-                }) members
-              else
-                builtins.mapAttrs (key: seed: {
-                  id = "${ntaIdPrefix}${toString (builtins.stringLength id)}:${id}${toString (builtins.stringLength name)}:${name}${toString (builtins.stringLength group)}:${group}${toString (builtins.stringLength key)}:${key}";
-                  parent = id;
-                  inherit kind;
-                  ${kindField} = host;
-                  inherit (host) kindValue;
-                  decls.seed =
-                    if
-                      builtins.isList raw
-                      && builtins.isString (builtins.elemAt raw 1)
-                      && builtins.isFunction (builtins.elemAt raw 2)
-                    then
-                      seedOf hostAttr kind id name group key ((builtins.elemAt raw 2) key seed)
-                    else
-                      seedOf hostAttr kind id name group key seed;
-                }) members;
-
-          in
-          if builtins.isAttrs raw then
-            if wrap == null then
-              builtins.mapAttrs groupOf raw
+          # With no registered id in the minted image, `nodes ? id` is false for a minted id: answer
+          # kindOfNode's unregistered arm without the membership test, which interns `id` as a symbol,
+          # and a nested host's id grows with its depth.
+          host =
+            if registered == null && builtins.substring 0 4 id == ntaIdPrefix then
+              (if (hostNode.kind or null) == null then null else hostNode.${kindField})
             else
-              builtins.mapAttrs (wrap name null) (builtins.mapAttrs groupOf raw)
-          else if !(import ./indexed.nix).is raw then
-            throw "${at kind id name}: the builder returned a ${builtins.typeOf raw} rather than an attribute set of groups { <group> = { <key> = <seed>; }; }"
-          else
+              kindOfNode kinds nodes id hostNode;
+
+          # The host attributes a seed may address, each demanded once per host: every element of every
+          # child's seed reads one, and a demand per element re-ran `get`'s checks per child.
+          hostAttr = builtins.mapAttrs (a: _: ev.get id a) declared;
+          productOf =
+            name: builder:
             let
-              fam = (import ./indexed.nix).prepare hostAttr name groupOf raw;
+              raw = builder ev id;
+              groupOf =
+                group: members:
+                # a candidate group (`mkCandidates`): its members are built as a closed group's children are
+                if (members._type or null) == structural.ntaCandidatesMarker then
+                  members // { members = groupOf group members.members; }
+                else if !builtins.isAttrs members then
+                  throw "${at kind id name}: the builder's group '${group}' is a ${builtins.typeOf members} rather than an attribute set of seeds keyed by child key"
+                # Checked on the group's own KEYS, eager the moment the group is forced: a minted id that
+                # is a registered node's is one `resolveNode` answers from its roots-first arm, so a check
+                # inside the lazy per-record thunk would never fire for exactly the case it exists for. The
+                # colliding keys are listed only once one is found, so the healthy path binds nothing.
+                else if
+                  registered != null
+                  && builtins.any (key: registered ? ${mintNtaId id name group key}) (builtins.attrNames members)
+                then
+                  let
+                    colliding = builtins.filter (key: registered ? ${mintNtaId id name group key}) (
+                      builtins.attrNames members
+                    );
+                  in
+                  throw "${at kind id name}: group '${group}' key '${builtins.head colliding}' mints the identifier '${
+                    mintNtaId id name group (builtins.head colliding)
+                  }', which is already a registered node's. A registered id is answered from the scope's roots, so this child would be discarded silently. Register the node under another id."
+                # The child's containment label is its NTA name, the key it is produced under here. It is
+                # not stamped: the query `containedAs` reads it from this product, where `node` finds the
+                # child, so an `nta` tree pays nothing per child for it.
+                # The host kind's value (`kindValue`) is stamped only when that kind declares
+                # one, and the child constructor is chosen here, once per group, never tested per child: an
+                # `nta` kind nests (gen-merge's module tree), so a per-child charge compounds per tree.
+                # Each constructor spells `mintNtaId`'s body in place, with the host bound to `id`, rather
+                # than calling it: the call is a per-child charge. The spelling is character-identical in
+                # both, and a cell per constructor holds it to `mintNtaId`'s image.
+                else if host.kindValue == null then
+                  builtins.mapAttrs (key: seed: {
+                    id = "${ntaIdPrefix}${toString (builtins.stringLength id)}:${id}${toString (builtins.stringLength name)}:${name}${toString (builtins.stringLength group)}:${group}${toString (builtins.stringLength key)}:${key}";
+                    parent = id;
+                    inherit kind;
+                    ${kindField} = host;
+                    decls.seed =
+                      if
+                        builtins.isList raw
+                        && builtins.isString (builtins.elemAt raw 1)
+                        && builtins.isFunction (builtins.elemAt raw 2)
+                      then
+                        seedOf hostAttr kind id name group key ((builtins.elemAt raw 2) key seed)
+                      else
+                        seedOf hostAttr kind id name group key seed;
+                  }) members
+                else
+                  builtins.mapAttrs (key: seed: {
+                    id = "${ntaIdPrefix}${toString (builtins.stringLength id)}:${id}${toString (builtins.stringLength name)}:${name}${toString (builtins.stringLength group)}:${group}${toString (builtins.stringLength key)}:${key}";
+                    parent = id;
+                    inherit kind;
+                    ${kindField} = host;
+                    inherit (host) kindValue;
+                    decls.seed =
+                      if
+                        builtins.isList raw
+                        && builtins.isString (builtins.elemAt raw 1)
+                        && builtins.isFunction (builtins.elemAt raw 2)
+                      then
+                        seedOf hostAttr kind id name group key ((builtins.elemAt raw 2) key seed)
+                      else
+                        seedOf hostAttr kind id name group key seed;
+                  }) members;
+
             in
-            if wrap == null then fam else wrap name fam;
-      in
-      if host == null then { } else builtins.mapAttrs productOf host.nta
-    )
-      (ev.node id);
+            if builtins.isAttrs raw then
+              if wrap == null then
+                builtins.mapAttrs groupOf raw
+              else
+                builtins.mapAttrs (wrap name null) (builtins.mapAttrs groupOf raw)
+            else if !(import ./indexed.nix).is raw then
+              throw "${at kind id name}: the builder returned a ${builtins.typeOf raw} rather than an attribute set of groups { <group> = { <key> = <seed>; }; }"
+            else
+              let
+                fam = (import ./indexed.nix).prepare hostAttr name groupOf raw;
+              in
+              if wrap == null then fam else wrap name fam;
+        in
+        if host == null then { } else builtins.mapAttrs productOf host.nta
+      )
+        node;
 
   # The `nta` arm both evaluators' `node` take BEFORE any `parseParent` arm: the decoded host's
   # memoized product, one group's key set forced and nothing else. `null` when the id is not an
