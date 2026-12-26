@@ -444,7 +444,7 @@ in
     # One more for `whyModel`, which the engine publishes beside `leastModel`.
     test-the-comparand-is-the-library-without-this-module = {
       expr = builtins.length incumbentNames;
-      expected = 78;
+      expected = 79;
     };
     # One: the fold's entry, and nothing else. This cell is the module's inventory, and an export it
     # does not list is an export nothing measured.

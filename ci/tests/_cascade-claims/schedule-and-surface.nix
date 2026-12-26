@@ -345,7 +345,7 @@ in
     # One more for `whyModel`, which the engine publishes beside `leastModel`.
     test-the-comparand-is-the-library-without-this-module = {
       expr = builtins.length incumbentNames;
-      expected = 75;
+      expected = 76;
     };
     # Four doors. The doors are the registration and run entries and nothing else — the consumer
     # accessors that used to sit beside them reconstructed a list the run already computed, and the
