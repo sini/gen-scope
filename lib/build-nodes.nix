@@ -289,8 +289,16 @@ let
       # constructor here rather than testing per node: a scope with no kinds, or kinds carrying no
       # value, keeps the record it always had and pays nothing per node. It takes the id as written,
       # which the record keeps, and that id's key, which every table above is indexed by.
+      hasValue =
+        kinds != null && (prelude.any (kd: kd.kindValue != null) (prelude.attrValues kinds.kinds));
+      # P is stored as parent. Only an index with no other labels can be shared:
+      # a declared label with no outgoing edges here must still map to [].
+      # Keep the empty record outside the constructor and write the root label
+      # in place, so labelled roots need neither a map thunk nor a second record.
+      emptyLabels = hasValue && edgeIndex == { };
+      emptyIndex = { };
       nodeOf =
-        if kinds == null || !(prelude.any (kd: kd.kindValue != null) (prelude.attrValues kinds.kinds)) then
+        if !hasValue then
           id: k: {
             inherit id;
             # Checked above against the registry, so this is a lookup rather than an admission.
@@ -303,6 +311,21 @@ let
                 throw (nonSetDecls "mkRoots" k decls.${k});
             # Store edge declarations for consumers to build computed attributes from
             ${edgesField} = prelude.mapAttrs (_label: idx: idx.${k} or [ ]) edgeIndex;
+          }
+        else if emptyLabels then
+          id: k: {
+            inherit id;
+            ${if containedAs ? ${k} then "_containedAs" else null} = containedAs.${k};
+            kind = kindById.${k} or null;
+            kindValue =
+              if (kindById.${k} or null) == null then null else kinds.kinds.${kindById.${k}}.kindValue;
+            parent = parentIndex.${k} or null;
+            decls =
+              if builtins.isAttrs (decls.${k} or { }) then
+                decls.${k} or { }
+              else
+                throw (nonSetDecls "mkRoots" k decls.${k});
+            ${edgesField} = emptyIndex;
           }
         else
           id: k: {
@@ -361,7 +384,12 @@ let
             {
               name = k;
               value =
-                if containedAs ? ${k} then nodeOf id k // { _containedAs = containedAs.${k}; } else nodeOf id k;
+                if emptyLabels then
+                  nodeOf id k
+                else if containedAs ? ${k} then
+                  nodeOf id k // { _containedAs = containedAs.${k}; }
+                else
+                  nodeOf id k;
             }
           ) nodeOrder
         );
