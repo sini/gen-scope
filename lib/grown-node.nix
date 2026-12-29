@@ -20,26 +20,41 @@ rec {
       nodes,
       # The channel of a host the parent chain reaches.
       channelOf,
+      # An `nta` identifier's coordinates, or null, and whether its host's product holds a child there.
+      decodeNta,
+      ntaHolds,
     }:
     let
-      spawnedBy =
-        seen: parent: childId:
-        parent != null
-        && !(builtins.elem parent seen)
-        && (nodes ? ${parent} || spawnedBy ([ parent ] ++ seen) (parseParent parent) parent)
-        && (
-          let
-            channel = channelOf parent;
-          in
-          (channel.raw or channel).nodes ? ${childId}
-        );
+      spawned =
+        host: childId:
+        let
+          channel = channelOf host;
+        in
+        (channel.raw or channel).nodes ? ${childId};
+      # Tested, never looked up: a parent that is not there is the lookup's refusal.
+      present =
+        seen: id:
+        nodes ? ${id}
+        ||
+          !(builtins.elem id seen)
+          && (
+            let
+              at = decodeNta id;
+              up = parseParent id;
+            in
+            if at != null then
+              present ([ id ] ++ seen) at.host && ntaHolds at
+            else
+              up != null && present ([ id ] ++ seen) up && spawned up id
+          );
+      clashes = parent: childId: parent != null && present [ childId ] parent && spawned parent childId;
     in
     host: raw:
     let
       sole = builtins.all (
         childId:
         parseParent childId == host
-        || !(spawnedBy [ childId ] (parseParent childId) childId)
+        || !(clashes (parseParent childId) childId)
         || refuse childId host (parseParent childId)
       ) raw.nodeOrder;
     in
@@ -64,9 +79,9 @@ rec {
       genericResolve,
       # `self.node` without the question of a second host, for the reads that hold the host and compare.
       resolveNode,
-      # Whether an id is one the `nta` channel mints.
-      minted,
       channelOf,
+      decodeNta,
+      ntaHolds,
     }:
     let
       # ── THE PARENT CHAIN, GROUNDED BEFORE IT IS DESCENDED ──
@@ -119,7 +134,7 @@ rec {
               t.nodes.${id} or (builtins.foldl' find null (builtins.attrValues t.below));
           found = builtins.foldl' find null (builtins.attrValues trees);
         in
-        if nodes ? ${id} || minted id then
+        if nodes ? ${id} || decodeNta id != null then
           self.node id
         else if found != null then
           found
@@ -167,6 +182,14 @@ rec {
         inherit (self) node;
         record = resolveNode;
       };
-      checked = checked { inherit parseParent nodes channelOf; };
+      checked = checked {
+        inherit
+          parseParent
+          nodes
+          channelOf
+          decodeNta
+          ntaHolds
+          ;
+      };
     };
 }

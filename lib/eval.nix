@@ -1402,6 +1402,15 @@ let
     else
       (selected).${key};
 
+  # Whether a host's product holds a child at the coordinates, refusing nothing (`ntaMember` refuses).
+  productHolds =
+    product: t:
+    let
+      group = (import ./indexed.nix).at product.${t.name} t.group;
+      members = if (group._type or null) == structural.ntaCandidatesMarker then group.members else group;
+    in
+    product ? ${t.name} && group != null && members ? ${t.key};
+
   # `f` over the values of a child-bearing attribute at its depth. `mapAttrs` is lazy in values,
   # so an `nta` group's key set is still forced alone.
   mapAtDepth =
@@ -2751,12 +2760,13 @@ let
               nodes = roots;
               inherit (deferred) childrenAt genericResolve;
               spawn = runAttributes.${spawnChannel} or null;
-              minted = id: builtins.substring 0 4 id == ntaIdPrefix && decodeNta id != null;
+              inherit decodeNta;
+              ntaHolds = t: runAttributes ? ${ntaChannel} && productHolds (self._childSet t.host ntaChannel) t;
               channelOf = host: self._childSet host spawnChannel;
               # Named as the lookup is: the cost plane counts resolutions by this name.
               resolveNode =
                 id:
-                if roots ? ${id} || minted id then
+                if roots ? ${id} || decodeNta id != null then
                   self.node id
                 else if parseParent == null then
                   deferred.genericResolve id
@@ -3310,6 +3320,11 @@ let
                       inherit parseParent;
                       nodes = roots;
                       channelOf = host: (mkSelf visited traceList)._childSet host spawnChannel;
+                      inherit decodeNta;
+                      ntaHolds =
+                        t:
+                        runAttributes ? ${ntaChannel}
+                        && productHolds ((mkSelf visited traceList)._childSet t.host ntaChannel) t;
                     } id (applyTraced id at attrName traceEntry path)
                   else
                     applyTraced id at attrName traceEntry path;

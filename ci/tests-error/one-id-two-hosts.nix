@@ -110,6 +110,14 @@ in
           .${id} or null;
       } { }) "mid-b"
     );
+    test-the-hosts-child-ids-where-parseParent-names-an-nta-child = clash "db" F.grownChild "backup" (
+      genScope.childrenIds (run (grown F.same (F.toGrown F.grownChild))) "db"
+    );
+    test-the-debug-evaluator-where-parseParent-names-an-nta-child = clash "db" F.grownChild "backup" (
+      genScope.childrenIds (run (
+        grown F.same (F.toGrown F.grownChild) // { evalWith = genScope.evalDebug; }
+      )) "db"
+    );
     test-a-second-host-an-nta-grew =
       clash "db" F.grownChild "backup"
         (run (grown F.same { })).allNodeIds;

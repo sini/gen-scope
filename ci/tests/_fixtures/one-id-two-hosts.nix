@@ -130,6 +130,17 @@ in
     toHost
     exported
     ;
+  # `parseParent` places `backup` under `parent`, and an `nta` child under its host.
+  toGrown = parent: {
+    parseParent =
+      id:
+      if id == "backup" then
+        parent
+      else if id == parent then
+        "db"
+      else
+        null;
+  };
   grownChild = genScope.mintNtaId {
     host = "db";
     name = "grow";

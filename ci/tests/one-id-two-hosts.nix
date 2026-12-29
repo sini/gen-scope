@@ -142,6 +142,62 @@ in
         ]
       ];
     };
+    # A parent in the `nta` space is tested for: no such key, group, name or host is no clash.
+    test-an-nta-parent-that-does-not-exist-is-no-clash = {
+      expr =
+        map
+          (
+            evalWith:
+            map
+              (
+                at:
+                builtins.head (
+                  genScope.childrenIds (run (
+                    grown F.same (
+                      F.toGrown (
+                        genScope.mintNtaId (
+                          {
+                            host = "db";
+                            name = "grow";
+                            group = "g";
+                            key = "k";
+                          }
+                          // at
+                        )
+                      )
+                    )
+                    // {
+                      inherit evalWith;
+                    }
+                  )) "db"
+                )
+              )
+              [
+                { key = "absent"; }
+                { group = "absent"; }
+                { name = "absent"; }
+                { host = "absent"; }
+              ]
+          )
+          [
+            genScope.eval
+            genScope.evalDebug
+          ];
+      expected = [
+        [
+          "backup"
+          "backup"
+          "backup"
+          "backup"
+        ]
+        [
+          "backup"
+          "backup"
+          "backup"
+          "backup"
+        ]
+      ];
+    };
     test-debug-answers-unique-ids-and-the-named-host = {
       expr =
         let
