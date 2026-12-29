@@ -2746,13 +2746,25 @@ let
               if found != null then found else throw "gen-scope: node '${id}' not reachable from roots";
 
             # Resolution of a grown node, and the refusal of one id spawned by two hosts.
-            deferred.resolve = (import ./grown-node.nix).resolve {
+            deferred.resolve = (import ./grown-node.nix).resolve rec {
               inherit self parseParent;
               nodes = roots;
               inherit (deferred) childrenAt genericResolve;
               spawn = runAttributes.${spawnChannel} or null;
               minted = id: builtins.substring 0 4 id == ntaIdPrefix && decodeNta id != null;
               channelOf = host: self._childSet host spawnChannel;
+              # Named as the lookup is: the cost plane counts resolutions by this name.
+              resolveNode =
+                id:
+                if roots ? ${id} || minted id then
+                  self.node id
+                else if parseParent == null then
+                  deferred.genericResolve id
+                else
+                  let
+                    parentId = parseParent id;
+                  in
+                  if parentId == null then deferred.genericResolve id else deferred.resolve.under id parentId;
             };
 
             # The materialization walk itself, before it is collapsed into an attrset. Both

@@ -62,6 +62,8 @@ rec {
       spawn,
       childrenAt,
       genericResolve,
+      # `self.node` without the question of a second host, for the reads that hold the host and compare.
+      resolveNode,
       # Whether an id is one the `nta` channel mints.
       minted,
       channelOf,
@@ -134,18 +136,6 @@ rec {
         builtins.groupBy (e: e.id) (
           builtins.concatMap (host: below host trees.${host}) (builtins.attrNames trees)
         );
-      # `self.node` without the question of a second host, for the reads that hold the host and compare.
-      record =
-        id:
-        if nodes ? ${id} || minted id then
-          self.node id
-        else if parseParent == null then
-          genericResolve id
-        else
-          let
-            parentId = parseParent id;
-          in
-          if parentId == null then genericResolve id else under id parentId;
       # The node `parseParent` places under `parentId`.
       under =
         id: parentId:
@@ -159,7 +149,8 @@ rec {
             or (throw "gen-scope: node '${id}' not reachable (parent: ${parentId})");
     in
     {
-      inherit under record;
+      inherit under;
+      record = resolveNode;
       # A lookup no `parseParent` answers takes the first host its walk meets, so it asks for a second.
       found =
         id:
@@ -174,7 +165,7 @@ rec {
       # What a grown host's spawn builders run on.
       reader = {
         inherit (self) node;
-        inherit record;
+        record = resolveNode;
       };
       checked = checked { inherit parseParent nodes channelOf; };
     };
