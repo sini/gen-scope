@@ -113,6 +113,29 @@ in
     test-the-hosts-child-ids-where-parseParent-names-an-nta-child = clash "db" F.grownChild "backup" (
       genScope.childrenIds (run (grown F.same (F.toGrown F.grownChild))) "db"
     );
+    test-the-hosts-child-ids-where-parseParent-names-a-candidate = clash "db" F.grownChild "backup" (
+      genScope.childrenIds (run (
+        grown F.same (F.toGrown F.grownChild)
+        // {
+          hostExtra.nta.grow =
+            _: id:
+            if id == "db" then
+              {
+                g = genScope.mkCandidates {
+                  members.k = [
+                    {
+                      attr = "defs";
+                      def = 0;
+                      at = [ "x" ];
+                    }
+                  ];
+                };
+              }
+            else
+              { };
+        }
+      )) "db"
+    );
     test-the-debug-evaluator-where-parseParent-names-an-nta-child = clash "db" F.grownChild "backup" (
       genScope.childrenIds (run (
         grown F.same (F.toGrown F.grownChild) // { evalWith = genScope.evalDebug; }

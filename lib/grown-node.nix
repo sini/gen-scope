@@ -12,6 +12,16 @@ rec {
     else
       throw "gen-scope: hosts '${a}' and '${b}' each spawn a child '${childId}'. A spawned key is the child's id in the whole scope, so this is one id naming two nodes, and a read by id could answer only one of them. Write the key as `\"${childId}@\${id}\"` in the builder and pass the exported `parseParent` to the evaluation. If one shared node was meant, register it in the scope and select it through `children`.";
 
+  # Whether a host's `nta` product holds a child at the coordinates, refusing nothing. A candidate
+  # group (`marker`) keeps its children one level down.
+  holds =
+    marker: product: t:
+    let
+      group = (import ./indexed.nix).at product.${t.name} t.group;
+      members = if (group._type or null) == marker then group.members else group;
+    in
+    product ? ${t.name} && group != null && members ? ${t.key};
+
   # A host's children are refused where `parseParent` gives an id to another host that spawned it too:
   # a read of that id answers the other record. `raw` is unchecked, for the lookup and the walk.
   checked =
