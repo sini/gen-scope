@@ -40,8 +40,9 @@ in
           ];
           builder = F.same;
         }).allNodeIds;
-    test-the-node-map = dbWeb bare.allNodes;
-    test-the-nodes-of-a-kind = dbWeb (bare.nodesOfKind "job");
+    # Names alone: forcing the records would look the id up, and the lookup refuses too.
+    test-the-node-map = dbWeb (builtins.attrNames bare.allNodes);
+    test-the-nodes-of-a-kind = dbWeb (builtins.attrNames (bare.nodesOfKind "job"));
     # Two hosts are two parents, so equal records are still two nodes.
     test-equal-records = dbWeb (run { builder = F.equal; }).allNodeIds;
 
@@ -69,12 +70,14 @@ in
     test-the-other-hosts-child-ids = dbWeb (genScope.childrenIds (named "db") "web");
     test-the-other-hosts-child-records = dbWeb (genScope.children (named "db") "web");
     test-the-other-hosts-descendants = dbWeb (genScope.descendants (named "db") "web");
-    test-the-other-hosts-subtree = dbWeb ((named "db").subtreeOf "web");
+    test-the-other-hosts-subtree = dbWeb (builtins.attrNames ((named "db").subtreeOf "web"));
     test-the-other-hosts-channel = dbWeb ((named "db").get "web" "derived-children");
     test-the-first-hosts-child-ids-where-the-second-is-named = dbWeb (
       genScope.childrenIds (named "web") "db"
     );
-    test-the-second-hosts-subtree-without-a-parseParent = dbWeb (bare.subtreeOf "web");
+    test-the-second-hosts-subtree-without-a-parseParent = dbWeb (
+      builtins.attrNames (bare.subtreeOf "web")
+    );
     test-an-armed-body-reading-the-other-hosts-child-ids = dbWeb (
       (run {
         builder = F.same;
