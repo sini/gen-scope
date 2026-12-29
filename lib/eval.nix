@@ -639,27 +639,51 @@ let
         else
           { };
       base = children.nodes // derived.nodes;
-      crossing = builtins.filter (k: base ? ${k}) (builtins.attrNames nta);
+      crossing = builtins.filter (k: children.nodes ? ${k} || (derived.raw or derived).nodes ? ${k}) (
+        builtins.attrNames nta
+      );
     in
     # A half with no children answers the other half's record, so a leaf builds no merged record
     # (`tests-process`, `walk-cost-400`). `children` is tested first, as `base` reads it first.
     if nta == { } then
       if children.nodeOrder == [ ] then
         derived
-      else if derived.nodeOrder == [ ] then
+      else if (derived.raw or derived).nodeOrder == [ ] then
         children
       else
         {
           nodes = base;
           nodeOrder = children.nodeOrder ++ derived.nodeOrder;
         }
+        // (
+          if derived ? raw then
+            {
+              raw = {
+                nodes = children.nodes // derived.raw.nodes;
+                nodeOrder = children.nodeOrder ++ derived.raw.nodeOrder;
+              };
+            }
+          else
+            { }
+        )
     else if crossing != [ ] then
       throw "gen-scope.nta: node '${id}' carries an `nta` child '${builtins.head crossing}' under a key its `children` or `derived-children` also carries. The three halves compose into one child map, and a shared key would discard one record silently. An `nta` identifier is minted by the substrate, so the other half chose it: choose a key that is not an `nta` identifier."
     else
       {
         nodes = base // nta;
         nodeOrder = children.nodeOrder ++ derived.nodeOrder ++ builtins.attrNames nta;
-      };
+      }
+      // (
+        if derived ? raw then
+          {
+            raw = {
+              nodes = children.nodes // derived.raw.nodes // nta;
+              nodeOrder = children.nodeOrder ++ derived.raw.nodeOrder ++ builtins.attrNames nta;
+            };
+          }
+        else
+          { }
+      );
 
   # ── A ONE-LEVEL CHILD CHANNEL'S VALUE: ONE PRODUCER VALUE, TWO PROJECTIONS ──
   # A spawn builder or a `children` body returns a list of `{ name; value; }` (`listToAttrs`' own
@@ -849,8 +873,9 @@ let
       # expansion descends a rank, and a node outside the kind vocabulary has no rank to descend
       # from. A registered node carrying a kind the registry does not know is refused by name in
       # `kindOf`, for a hand-built scope record and a `mkRoots` one alike.
-      host = kindOf kinds nodes ev id;
-      hostKind = (ev.node id).kind or null;
+      # A grown host reads its own record unchecked (`record`): a sibling host's builder has no part in it.
+      host = kindOfNode kinds nodes id ((ev.record or ev.node) id);
+      hostKind = ((ev.record or ev.node) id).kind or null;
       spawns = if host == null then { } else host.spawns;
       stamped =
         label:
@@ -1855,7 +1880,20 @@ let
                     )
                 else
                   let
-                    raw = applyAttr acc nodeId attrName fn;
+                    # A grown host's spawn builders run on a reader that resolves the host unchecked.
+                    raw =
+                      if attrName == spawnChannel && acc == null && !(roots ? ${nodeId}) then
+                        fn (
+                          if declaredRelation == null then
+                            deferred.resolve.reader
+                          else
+                            {
+                              inherit (bindReader declaredRelation self nodeId) node;
+                              inherit (deferred.resolve) record;
+                            }
+                        ) nodeId
+                      else
+                        applyAttr acc nodeId attrName fn;
                   in
                   if attrClass.${attrName} == 1 then
                     raw null
@@ -1864,6 +1902,11 @@ let
                       if structural.childDepth attrName == 1 then
                         if raw.nodeOrder == [ ] then
                           raw
+                        else if attrName == spawnChannel && parseParent != null then
+                          deferred.resolve.checked nodeId {
+                            nodes = builtins.mapAttrs (_: deferred.wrapChild) raw.nodes;
+                            inherit (raw) nodeOrder;
+                          }
                         else
                           raw // { nodes = builtins.mapAttrs (_: deferred.wrapChild) raw.nodes; }
                       else
@@ -2660,29 +2703,6 @@ let
                   ) roots;
                 };
 
-            # ── THE PARENT CHAIN, GROUNDED BEFORE IT IS DESCENDED ──
-            # `parseParent` names an id; nothing obliges that id to resolve. Handed straight to
-            # `childRecords.strict`, an unresolvable one falls through to `genericResolve`, whose
-            # walk re-enters `resolveNode` through the very child being looked up and diverges
-            # into `stack overflow; max-call-depth exceeded` — an abort `tryEval` cannot catch,
-            # naming neither the node nor the parent. The SIBLING failure on the same user error —
-            # a parent that resolves but does not carry the child — has always been a clean named
-            # throw, so one arm of one error class was diagnostic and the other was divergent.
-            # This grounds the chain first: walk `parseParent` up to a root, and refuse by name
-            # when it runs out or turns back on itself. Cost is O(depth) over ids, forcing no
-            # record, against the child-record read it guards.
-            deferred.parentGrounds =
-              seen: pid:
-              if roots ? ${pid} then
-                true
-              else if builtins.elem pid seen then
-                false
-              else
-                let
-                  up = parseParent pid;
-                in
-                if up == null then false else deferred.parentGrounds ([ pid ] ++ seen) up;
-
             # Resolve a node by ID.
             # Roots: direct lookup. Non-roots: via parseParent or generic walk.
             deferred.resolveNode =
@@ -2698,20 +2718,9 @@ let
                 let
                   parentId = parseParent id;
                 in
-                if parentId == null then
-                  deferred.genericResolve id
-                else if !(deferred.parentGrounds [ id ] parentId) then
-                  throw "gen-scope: node '${id}' not reachable (parent: ${parentId}) — '${parentId}' does not resolve either: its `parseParent` chain reaches no root. A parent naming a node the scope cannot ground is the same user error as a parent that does not carry the child, and it is refused the same way."
-                else
-                  let
-                    all = (deferred.childrenAt parentId).nodes;
-                  in
-                  if all ? ${id} then
-                    all.${id}
-                  else
-                    throw "gen-scope: node '${id}' not reachable (parent: ${parentId})"
+                if parentId == null then deferred.resolve.found id else deferred.resolve.under id parentId
               else
-                deferred.genericResolve id;
+                deferred.resolve.found id;
 
             # Fallback resolution: walk from all roots through children.
             # O(n) worst case — use parseParent for production scale.
@@ -2721,7 +2730,8 @@ let
                 walkChildren =
                   parentId:
                   let
-                    all = (deferred.childrenAt parentId).nodes;
+                    children = deferred.childrenAt parentId;
+                    all = (children.raw or children).nodes;
                   in
                   if all ? ${id} then
                     all.${id}
@@ -2734,6 +2744,16 @@ let
                 );
               in
               if found != null then found else throw "gen-scope: node '${id}' not reachable from roots";
+
+            # Resolution of a grown node, and the refusal of one id spawned by two hosts.
+            deferred.resolve = (import ./grown-node.nix).resolve {
+              inherit self parseParent;
+              nodes = roots;
+              inherit (deferred) childrenAt genericResolve;
+              spawn = runAttributes.${spawnChannel} or null;
+              minted = id: builtins.substring 0 4 id == ntaIdPrefix && decodeNta id != null;
+              channelOf = host: self._childSet host spawnChannel;
+            };
 
             # The materialization walk itself, before it is collapsed into an attrset. Both
             # `allNodes` and `allNodeIds` are projections of this ONE list, so a consumer that
@@ -2780,7 +2800,7 @@ let
                 childRecords.strict self pid
               else
                 let
-                  n = self.node pid;
+                  n = deferred.resolve.record pid;
                   rd = self // {
                     _childSet =
                       tid: a:
@@ -2894,7 +2914,8 @@ let
                 # identifier: a by-id resolution walks the whole address up to a root, and paying it per
                 # node made a depth-d chain's enumeration cost grow with the sum of every node's depth.
                 # A `children` or spawned child is resolved as `self.node` resolves it, so the record
-                # the walk hands out is the one a by-id read answers.
+                # the walk hands out is the one a by-id read answers. A spawned one is that record only
+                # if this host spawned it: another parent on it means a second host spawned the id.
                 walkAt =
                   id: n:
                   let
@@ -2930,7 +2951,21 @@ let
                       value = n;
                     }
                   ]
-                  ++ prelude.concatMap (cid: walkAt cid (ntaKids.${cid} or (self.node cid))) all.nodeOrder;
+                  ++ prelude.concatMap (
+                    cid:
+                    if roots ? ${cid} then
+                      walkAt cid (self.node cid)
+                    else if ntaKids ? ${cid} then
+                      walkAt cid ntaKids.${cid}
+                    else
+                      let
+                        child = deferred.resolve.record cid;
+                      in
+                      if child.parent == id then
+                        walkAt cid child
+                      else
+                        (import ./grown-node.nix).refuse cid id child.parent
+                  ) (all.raw or all).nodeOrder;
               in
               {
                 # Both walks retain a node within a visit. Keep the reader on
@@ -3258,6 +3293,12 @@ let
                 value =
                   if !(runAttributes ? ${attrName}) then
                     throw (unknownAttribute id attrName)
+                  else if attrName == spawnChannel && parseParent != null then
+                    (import ./grown-node.nix).checked {
+                      inherit parseParent;
+                      nodes = roots;
+                      channelOf = host: (mkSelf visited traceList)._childSet host spawnChannel;
+                    } id (applyTraced id at attrName traceEntry path)
                   else
                     applyTraced id at attrName traceEntry path;
               }
@@ -3399,7 +3440,10 @@ let
               if parentId == null then
                 throw "gen-scope: node '${id}' not reachable"
               else
-                (childRecordsStrict s parentId).nodes.${id} or (throw "gen-scope: node '${id}' not reachable")
+                let
+                  all = childRecordsStrict s parentId;
+                in
+                (all.raw or all).nodes.${id} or (throw "gen-scope: node '${id}' not reachable")
             else
               throw "gen-scope: evalDebug requires parseParent for non-root nodes";
 

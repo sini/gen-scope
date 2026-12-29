@@ -209,6 +209,7 @@ in
       "lib/fold-equations.nix"
       "lib/folds.nix"
       "lib/graph.nix"
+      "lib/grown-node.nix"
       "lib/indexed.nix"
       "lib/interface.nix"
       "lib/least-model.nix"
