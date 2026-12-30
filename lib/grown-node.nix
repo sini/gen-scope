@@ -89,8 +89,17 @@ rec {
       hostsOf = builtins.mapAttrs (_: map (e: e.spawnedBy)) (builtins.groupBy (e: e.name) taken);
       sole = builtins.all (
         e:
-        e.spawnedBy == builtins.head hostsOf.${e.name}
-        || refuse e.name (builtins.head hostsOf.${e.name}) e.spawnedBy
+        let
+          a = builtins.head hostsOf.${e.name};
+          b = e.spawnedBy;
+        in
+        a.from == b.from
+        || (
+          if a.id != b.id then
+            refuse e.name a.id b.id
+          else
+            throw "gen-scope: distinct paths ${builtins.toJSON a.from} and ${builtins.toJSON b.from} both spawn '${e.name}'. Place their parents with parseParent."
+        )
       ) taken;
     in
     assert !repeated || sole;
@@ -122,15 +131,14 @@ rec {
         otherTrees: serve:
         let
           trees = builtins.mapAttrs root nodes;
-          root =
-            host: n:
+          # A root begins a path. Each step retains its parent path, spawn label and child key.
+          root = host: n: start (otherTrees.${host} or (check.root host n)) host n;
+          start =
+            peers: host: n:
             let
               kind = if (n.kind or null) == null then null else kinds.${n.kind} or null;
             in
-            if kind == null || kind.spawns == { } then
-              { }
-            else
-              branch (otherTrees.${host} or { }) host n n kind;
+            if kind == null || kind.spawns == { } then { } else branch peers [ host ] true host n n kind;
           # Follow the parser inside this trial. A placed record may itself read an unplaced child.
           placed =
             seen: parent: key:
@@ -148,11 +156,25 @@ rec {
                     edge = if up == null then null else placed ([ parent ] ++ seen) up parent;
                   in
                   if edge == null then { } else edge.below.${parent} or { };
+            in
+            select home key;
+          select =
+            home: key:
+            let
               hits = builtins.filter (e: e.claimed ? ${key}) (builtins.attrValues home);
             in
-            if hits == [ ] then null else builtins.head hits;
+            if hits == [ ] then
+              # A failed builder has not shown that the key is absent. Preserve its own error.
+              if home == { } then
+                null
+              else
+                builtins.seq (builtins.head (builtins.attrValues home)).checkedNames null
+            else if builtins.length hits == 1 then
+              builtins.head hits
+            else
+              builtins.seq (builtins.head hits).checkedNames null;
           branch =
-            peers: host: own: actual: kind:
+            peers: route: grounded: host: own: actual: kind:
             let
               reader.node =
                 callerId:
@@ -213,6 +235,8 @@ rec {
                       { };
                   produced = kind.belowKinds.${spawn.produced} or null;
                   entry = {
+                    inherit route;
+                    stable = grounded && !(uncertain entry);
                     inherit
                       host
                       label
@@ -232,11 +256,16 @@ rec {
                           id: _:
                           let
                             parent = if parseParent == null then null else parseParent id;
+                            owner = placed [ id ] parent id;
                           in
-                          if parent != null && parent != host && placed [ id ] parent id != null then
+                          if parent != null && (owner == null || owner.route != route || owner.label != label) then
                             { }
                           else
-                            branch (entry.other.below.${id} or { }) id (entry.record id) children.${id} produced
+                            branch (entry.other.below.${id} or { }) [
+                              route
+                              label
+                              id
+                            ] entry.stable id (entry.record id) children.${id} produced
                         ) records;
                   };
                 in
@@ -252,7 +281,14 @@ rec {
           entries = builtins.concatMap flat (builtins.attrValues trees);
         in
         {
-          inherit entries trees;
+          inherit
+            entries
+            trees
+            placed
+            start
+            select
+            root
+            ;
         };
       # An unplaced read cannot establish a name. Even a caught refusal can alter the returned keys.
       missing = host: id: throw "gen-scope: spawn '${host}' cannot place '${id}' without parseParent";
@@ -278,6 +314,17 @@ rec {
     in
     {
       inherit byId;
+      placement = id: parent: names.placed [ id ] parent id;
+      # Grounded at a root, the two trials need just this branch until a builder asks for another.
+      direct =
+        id: parent:
+        let
+          n = nodes.${parent};
+        in
+        if nodes ? ${parent} then
+          names.select (names.start (check.root parent n) parent n) id
+        else
+          names.placed [ id ] parent id;
       unknown = builtins.filter uncertain names.entries;
     };
 
@@ -289,7 +336,6 @@ rec {
       # The registry's kinds, empty where no registry runs a spawn channel.
       kinds,
       # A host's composed children, its spawned ones and those its `nta` channel grew, its record given.
-      childrenAt,
       spawnedAt,
       grownAt,
       identifier,
@@ -425,14 +471,25 @@ rec {
           unique =
             id:
             let
+              parent = if parseParent == null then null else parseParent id;
+              origin = index.placement id parent;
               es = index.byId.${id};
               a = builtins.head es;
               b = builtins.elemAt es 1;
             in
-            if builtins.length es < 2 || (parseParent != null && parseParent id != null) then
+            if parent != null then
+              if origin == null then
+                throw "gen-scope: '${id}' is placed at '${parent}', which does not spawn it. Correct parseParent to name the actual parent."
+              else if !origin.stable then
+                throw "gen-scope: placement of '${id}' at '${parent}' depends on uncertain spawn '${origin.label}'. Place its dependencies with parseParent."
+              else
+                true
+            else if builtins.length es < 2 then
               true
             else if a.host != b.host then
               refuse id a.host b.host
+            else if a.route != b.route then
+              throw "gen-scope: distinct paths ${builtins.toJSON a.route} and ${builtins.toJSON b.route} both spawn '${id}'. Place their parents with parseParent."
             else
               builtins.seq a.checkedNames true;
         in
@@ -449,10 +506,14 @@ rec {
           throw "gen-scope: node '${id}' not reachable (parent: ${parentId}) — '${parentId}' does not resolve either: its `parseParent` chain reaches no root. A parent naming a node the scope cannot ground is the same user error as a parent that does not carry the child, and it is refused the same way."
         else
           let
-            all = childrenAt parentId (resolveNode parentId);
+            origin = index.direct id parentId;
           in
-          (all.raw or all).nodes.${id}
-            or (throw "gen-scope: node '${id}' not reachable (parent: ${parentId})");
+          if origin == null then
+            throw "gen-scope: node '${id}' not reachable (parent: ${parentId})"
+          else if !origin.stable then
+            throw "gen-scope: placement of '${id}' at '${parentId}' depends on uncertain spawn '${origin.label}'. Place its dependencies with parseParent."
+          else
+            origin.children.${id} or (throw "gen-scope: node '${id}' not reachable (parent: ${parentId})");
     in
     {
       inherit under;

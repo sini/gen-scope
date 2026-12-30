@@ -40,6 +40,9 @@ in
     test-placed-source-excludes-fallback = absent "copy-fallback" (
       get (F.dependent true "db") "copy-fallback"
     );
+    test-invalid-source-blocks-unplaced-fallback = refuses "gen-scope: 'src' is placed at 'none', which does not spawn it. Correct parseParent to name the actual parent." (
+      get (F.dependent false "none") "copy-fallback"
+    );
     test-place-the-deferred-read =
       let
         ev = (import ../tests/_fixtures/one-id-two-hosts.nix { inherit genScope genGraph; }).run {
@@ -71,6 +74,20 @@ in
     test-invalid-record-fallback = unknown "z" (get bad "ghost");
     test-duplicate-seed = clash "a" "z" "seed" (get mask "seed");
   }
+  //
+    groups
+      {
+        missing = "missing";
+        empty = "idle";
+      }
+      (
+        name: target:
+        let
+          fail = refuses "gen-scope: 'P' is placed at '${target}', which does not spawn it. Correct parseParent to name the actual parent.";
+        in
+        blocked "path-${name}" fail (F.paths "a" target) "x"
+        // blocked "reordered-path-${name}" fail (F.paths "y" target) "x"
+      )
   // blocked "masked" (clash "a" "z" "seed") mask "result"
   // blocked "invalid-record" (unknown "z") bad "real"
   // groups F.programs (

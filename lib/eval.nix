@@ -2761,8 +2761,6 @@ let
                     _spawnRaw = raw;
                   } hostId).nodes;
                 nodes = roots;
-                # Selection and spawn use the same parent record in a strict descent.
-                childrenAt = pid: n: childRecords.strict (holding pid n) pid;
                 spawnedAt =
                   pid: n:
                   let
@@ -2996,7 +2994,7 @@ let
                 # the walk hands out is the one a by-id read answers. A spawned one is that record only
                 # if this host spawned it: another parent on it means a second host spawned the id.
                 walkAt =
-                  id: n:
+                  from: id: n:
                   let
                     # `demand`'s co-located arm, on `n`; every other read, a root's included, is `get`'s.
                     # This reader is handed only to `childRecords.lenient` (which reads `_childSet`) and
@@ -3033,21 +3031,21 @@ let
                   ++ prelude.concatMap (
                     cid:
                     if roots ? ${cid} then
-                      walkAt cid (self.node cid)
+                      walkAt [ cid ] cid (self.node cid)
                     else if ntaKids ? ${cid} then
-                      walkAt cid ntaKids.${cid}
+                      walkAt [ from ntaChannel cid ] cid ntaKids.${cid}
                     else
                       let
                         placed = if parseParent == null then null else parseParent cid;
-                        below = walkAt cid (all.raw or all).nodes.${cid};
+                        below = walkAt [ from spawnChannel cid ] cid (all.raw or all).nodes.${cid};
                         child = deferred.resolve.record cid;
                       in
                       if placed == null then
-                        [ (builtins.head below // { spawnedBy = id; }) ] ++ builtins.tail below
+                        [ (builtins.head below // { spawnedBy = { inherit id from; }; }) ] ++ builtins.tail below
                       else if placed == id then
                         below
                       else if child.parent == id then
-                        walkAt cid child
+                        walkAt [ from spawnChannel cid ] cid child
                       else
                         (import ./grown-node.nix).refuse cid id child.parent
                   ) (all.raw or all).nodeOrder;
@@ -3055,7 +3053,7 @@ let
               {
                 # Both walks retain a node within a visit. Keep the reader on
                 # the private walker so ordinary reads allocate neither.
-                __functor = _: id: walkAt id (self.node id);
+                __functor = _: id: walkAt [ id ] id (self.node id);
                 # Only the ordinary evaluator can retain a closed child's memo. An overlay
                 # replacing either operation must still see every call through that operation.
                 retain =

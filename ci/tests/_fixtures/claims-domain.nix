@@ -340,6 +340,88 @@ in
             { "answer-${opt s previous}" = at "ok"; };
       };
     };
+  # Three occurrences of P at different depths. Only the selected path supplies x.
+  paths =
+    first: target:
+    let
+      roots = [
+        first
+        "b"
+        "c"
+        "idle"
+      ];
+      all =
+        v:
+        builtins.listToAttrs (
+          map (name: {
+            inherit name;
+            value = v;
+          }) roots
+        );
+      edge = key: value: { ${key} = at value; };
+      top =
+        _: id:
+        if id == first then
+          edge "P" id
+        else if id == "b" then
+          edge "Q" id
+        else if id == "c" then
+          edge "R" id
+        else
+          { };
+      step =
+        s: id:
+        let
+          v = read s id;
+        in
+        if id == "P" then
+          edge "x" v
+        else if id == "Q" || id == "S" then
+          edge "P" v
+        else if id == "R" then
+          edge "S" v
+        else
+          { };
+      kind =
+        name: produced: builder:
+        genScope.mkKind {
+          below = [ produced ];
+          spawns.item = { inherit produced builder; };
+        } name;
+      kinds = genScope.mkKinds [
+        (genScope.mkKind { } "leaf")
+        (kind "three" "leaf" step)
+        (kind "two" "three" step)
+        (kind "one" "two" step)
+        (kind "host" "one" top)
+      ];
+    in
+    genScope.eval
+      {
+        parseParent =
+          k:
+          {
+            P = target;
+            Q = "b";
+            R = "c";
+            S = "R";
+          }
+          .${k} or null;
+      }
+      {
+        imports = _: _: [ ];
+        marks = _: _: [ ];
+        children = _: _: { };
+        at = read;
+      }
+      (
+        genScope.mkRoots {
+          inherit kinds;
+          parentGraph = genScope.graph.nodes roots;
+          decls = all { };
+          kindById = all "host";
+        }
+      );
   orders = {
     first = [
       "a"

@@ -233,7 +233,7 @@
           [ "$(grep -c 'trace: lookup c$' "$TMPDIR/err")" = 1 ] || die visit-narrow "expected one acquisition"
           visitCount wide '[ "r" "d" "other" ]' 2
           [ "$(grep -c 'trace: lookup c$' "$TMPDIR/err")" = 1 ] || die visit-wide "expected one acquisition"
-          visitCount parent 11 3
+          visitCount parent 11 2
           visitCount short 11 0
           topStat nrThunks
           short=$stat

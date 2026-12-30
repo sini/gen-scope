@@ -26,6 +26,70 @@ in
         );
       in
       check "a" (get ev "mid");
+    test-placed-paths =
+      let
+        one =
+          first:
+          map
+            (
+              parent:
+              let
+                ev = F.paths first parent;
+              in
+              [
+                (get ev "P")
+                (get ev "x")
+                (ev.node "x").decls.at
+                (genScope.childrenIds ev "P")
+              ]
+            )
+            [
+              first
+              "Q"
+              "S"
+            ];
+        row = v: [
+          v
+          v
+          v
+          [ "x" ]
+        ];
+      in
+      check
+        [
+          [
+            (row "a")
+            (row "b")
+            (row "c")
+          ]
+          [
+            (row "y")
+            (row "b")
+            (row "c")
+          ]
+        ]
+        (
+          map one [
+            "a"
+            "y"
+          ]
+        );
+    test-a-held-parent-keeps-its-children =
+      check
+        [
+          [ "P" ]
+          [ "P" ]
+          [ "P" ]
+          [ "P" ]
+        ]
+        (
+          map (target: genScope.childrenIds (F.paths "a" target) "a") [
+            "idle"
+            "missing"
+            "a"
+            null
+          ]
+        );
     test-placed-source =
       check
         [
@@ -51,7 +115,7 @@ in
               in
               [
                 key
-                (get ev key)
+                (genScope.children ev "zeta").${key}._eval.at
               ]
             )
             [
