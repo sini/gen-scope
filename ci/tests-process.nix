@@ -210,12 +210,48 @@
             echo "$statArm: $hits resolver calls"
             [ "$hits" -eq "$3" ] || die "$statArm" "expected $3 resolver calls, got $hits"
           }
+          for width in 8 16 64 256; do
+            statsRun "placed-$width"
+            [ "$val" = "$((width * (width - 1) / 2))" ] || die "$statArm" "wrong sum: $val"
+            runs=$(grep -c 'trace: placed-builder h$' "$TMPDIR/err" || true)
+            [ "$runs" = 3 ] || die "$statArm" "expected three builder runs, got $runs"
+            topStat nrThunks
+            if [ "$width" -gt 8 ]; then
+              step=$((stat - previous))
+              span=$((width - prior))
+              if [ "$width" -gt 16 ] && [ "$((step * lastSpan))" -gt "$((lastStep * span))" ]; then
+                die "$statArm" "thunks per placed child rose"
+              fi
+              lastStep=$step
+              lastSpan=$span
+            fi
+            prior=$width
+            previous=$stat
+          done
+          # Each doubling adds twice the hosts. Reject a growing per-host thunk increment.
+          for shape in plain chain; do
+            want=1
+            if [ "$shape" = chain ]; then want=false; fi
+            previous=0
+            for width in 8 16 32 64; do
+              statsRun "claims-$shape-$width"
+              [ "$val" = "$want" ] || die "$statArm" "expected $want, got $val"
+              topStat nrThunks
+              step=$((stat - previous))
+              [ "$step" -gt 0 ] || die "$statArm" "counter did not see the additional hosts"
+              if [ "$width" -gt 16 ] && [ "$step" -gt $((2 * lastStep)) ]; then
+                die "$statArm" "thunks per added host rose: $step over twice $lastStep"
+              fi
+              previous=$stat
+              lastStep=$step
+            done
+          done
           visitCount single 11 2
           visitCount narrow '[ "r" ]' 2
           [ "$(grep -c 'trace: lookup c$' "$TMPDIR/err")" = 1 ] || die visit-narrow "expected one acquisition"
           visitCount wide '[ "r" "d" "other" ]' 2
           [ "$(grep -c 'trace: lookup c$' "$TMPDIR/err")" = 1 ] || die visit-wide "expected one acquisition"
-          visitCount parent 11 4
+          visitCount parent 11 2
           visitCount short 11 0
           topStat nrThunks
           short=$stat
@@ -458,8 +494,8 @@
           answers mint-cyclic "$libSrc" 2
 
           # 0/0 is a false pass: the runner must have executed every cell above.
-          [ "$ran" = "82" ] || die runner "expected 82 evaluations, ran $ran"
-          echo "tests-process: 82 cells, every exit read unpiped, every death on its named channel; nta-cyc channel: $(cat "$TMPDIR/channel-nta-cyc")" > $out
+          [ "$ran" = "94" ] || die runner "expected 94 evaluations, ran $ran"
+          echo "tests-process: 94 cells, every exit read unpiped, every death on its named channel; nta-cyc channel: $(cat "$TMPDIR/channel-nta-cyc")" > $out
         ''
         + ''
           cat "$out"

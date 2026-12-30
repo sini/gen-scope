@@ -971,8 +971,113 @@ let
     builtins.deepSeq [ r.resources r.trace.resources ] (
       builtins.length (builtins.attrNames r.resources.item)
     );
+  # Every placed read of a root uses the same two trials and the same published records.
+  placedCost =
+    k:
+    let
+      key = i: "c${toString (1000 + i)}";
+      builder =
+        _: host:
+        builtins.trace "placed-builder ${host}" (
+          builtins.listToAttrs (
+            builtins.genList (i: {
+              name = key i;
+              value.decls.at = i;
+            }) k
+          )
+        );
+      ev =
+        shipped.eval { parseParent = _: "h"; }
+          {
+            imports = _: _: [ ];
+            children = _: _: { };
+            marks = _: _: [ ];
+            at = s: id: (s.node id).decls.at;
+          }
+          (
+            shipped.mkRoots {
+              parentGraph = shipped.graph.node "h";
+              decls.h = { };
+              kindById.h = "host";
+              kinds = shipped.mkKinds [
+                (shipped.mkKind { } "job")
+                (shipped.mkKind {
+                  below = [ "job" ];
+                  spawns.job = {
+                    produced = "job";
+                    inherit builder;
+                  };
+                } "host")
+              ];
+            }
+          );
+    in
+    builtins.foldl' (a: i: a + ev.get (key i) "at") 0 (builtins.genList (i: i) k);
+  # Force only the first lookup. A reader chain must not make the index replay the fleet per link.
+  claimsCost =
+    chain: n:
+    let
+      name = i: "h${toString (i + 1000)}";
+      hosts = builtins.genList name n;
+      numbers = builtins.listToAttrs (
+        builtins.genList (i: {
+          name = name i;
+          value = i;
+        }) n
+      );
+      all = v: builtins.mapAttrs (_: _: v) numbers;
+      builder =
+        h: id:
+        let
+          i = numbers.${id};
+        in
+        {
+          "k${toString i}".decls.at = 1;
+        }
+        // (
+          if chain && i > 0 then
+            {
+              "seen-${toString i}-${toString (h.node "k${toString (i - 1)}").decls.at}" = { };
+            }
+          else
+            { }
+        );
+      ev =
+        shipped.eval { }
+          {
+            marks = _: _: [ ];
+            imports = _: _: [ ];
+            children = _: _: { };
+            at = self: id: (self.node id).decls.at;
+          }
+          (
+            shipped.mkRoots {
+              parentGraph = shipped.graph.nodes hosts;
+              decls = all { };
+              kindById = all "host";
+              kinds = shipped.mkKinds [
+                (shipped.mkKind { } "job")
+                (shipped.mkKind {
+                  below = [ "job" ];
+                  spawns.job = {
+                    produced = "job";
+                    inherit builder;
+                  };
+                } "host")
+              ];
+            }
+          );
+    in
+    if chain then (builtins.tryEval (ev.get "k0" "at")).success else ev.get "k0" "at";
 in
-if builtins.substring 0 6 arm == "visit-" then
+if builtins.substring 0 7 arm == "placed-" then
+  placedCost (builtins.fromJSON (builtins.substring 7 (builtins.stringLength arm) arm))
+else if builtins.substring 0 7 arm == "claims-" then
+  let
+    parts = builtins.match "claims-(plain|chain)-([0-9]+)" arm;
+  in
+  claimsCost (builtins.head parts == "chain") (builtins.fromJSON (builtins.elemAt parts 1))
+else if builtins.substring 0 6 arm == "visit-" then
   (import retainedSrc shipped).${builtins.substring 6 (builtins.stringLength arm) arm}
 else if arm == "lrp2" then
   lrp2 (builtins.div 1 0)

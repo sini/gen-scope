@@ -55,12 +55,16 @@ in
     };
 
     # ── G4: the library readers, on a hand-built record ──
-    test-G4-the-spawn-handle-refuses-an-int-decls = {
+    test-G4-listing-needs-the-hosts-names = {
       expr = spawned "host" { decls = 5; } "n-kid";
+      expectedError = refused "gen-scope: names of host 'n' spawn 'kid' cannot be known. Supply parseParent.";
+    };
+    test-G4-the-spawn-handle-refuses-an-int-decls = {
+      expr = S.childrenIds (F.evalOf (F.replaced "host" { decls = 5; })) "n";
       expectedError = refused "gen-scope.spawnHandle.node: `decls` gives node 'n' an int, ${tail}";
     };
     test-G4-the-spawn-handle-refuses-a-lambda-decls = {
-      expr = spawned "host" { decls = x: x; } "n-kid";
+      expr = S.childrenIds (F.evalOf (F.replaced "host" { decls = x: x; })) "n";
       expectedError = refused "gen-scope.spawnHandle.node: `decls` gives node 'n' a lambda, ${tail}";
     };
     test-G4-nodeData-refuses-an-int-decls = {

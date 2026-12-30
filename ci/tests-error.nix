@@ -63,5 +63,7 @@
     ./tests-error/codomain-and-contracts.nix
     ./tests-error/edges-channel.nix
     ./tests-error/non-set-decls.nix
+    ./tests-error/one-id-two-hosts.nix
+    ./tests-error/claims-domain.nix
   ];
 }
