@@ -20,11 +20,11 @@
         "gen-prelude": "gen-prelude"
       },
       "locked": {
-        "lastModified": 1798340188,
-        "narHash": "sha256-DmTj58Cv2jF60oBBBzzzoEOUdTRh6/xdcm4beEcbk7Q=",
+        "lastModified": 1798573482,
+        "narHash": "sha256-eknUcmr4Gbca46u4fUQehxA+4FZQRovRhZtw4PZTHWw=",
         "owner": "sini",
         "repo": "gen-graph",
-        "rev": "375fc16ab3ca39a586862a72c2b44246ed97febb",
+        "rev": "44ace4cc4d873281c8063f6e8050a4dfe662e99c",
         "type": "github"
       },
       "original": {
