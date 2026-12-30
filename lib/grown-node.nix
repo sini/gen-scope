@@ -110,6 +110,7 @@ rec {
       kinds,
       identifier,
       validated,
+      spawnedAt,
       minted,
       parseParent,
       isCircularDecl,
@@ -120,27 +121,58 @@ rec {
       run =
         otherTrees: serve:
         let
-          trees = builtins.mapAttrs (
+          trees = builtins.mapAttrs root nodes;
+          root =
             host: n:
             let
               kind = if (n.kind or null) == null then null else kinds.${n.kind} or null;
             in
-            if kind == null || kind.spawns == { } then { } else branch (otherTrees.${host} or { }) host n kind
-          ) nodes;
+            if kind == null || kind.spawns == { } then
+              { }
+            else
+              branch (otherTrees.${host} or { }) host n n kind;
+          # Follow the parser inside this trial. A placed record may itself read an unplaced child.
+          placed =
+            seen: parent: key:
+            let
+              home =
+                if nodes ? ${parent} then
+                  trees.${parent}
+                else if minted parent then
+                  root parent (self.node parent)
+                else if builtins.elem parent seen then
+                  { }
+                else
+                  let
+                    up = parseParent parent;
+                    edge = if up == null then null else placed ([ parent ] ++ seen) up parent;
+                  in
+                  if edge == null then { } else edge.below.${parent} or { };
+              hits = builtins.filter (e: e.claimed ? ${key}) (builtins.attrValues home);
+            in
+            if hits == [ ] then null else builtins.head hits;
           branch =
-            peers: host: own: kind:
+            peers: host: own: actual: kind:
             let
               reader.node =
                 callerId:
                 let
                   id = identifier "self.node" callerId;
+                  parent = if parseParent == null then null else parseParent id;
+                  edge = placed [ id ] parent id;
                 in
                 if id == host then
                   own
-                else if nodes ? ${id} || minted id || (parseParent != null && parseParent id != null) then
+                else if nodes ? ${id} || minted id then
                   self.node id
+                else if parent == null then
+                  serve host id
+                else if edge == null then
+                  missing host id
                 else
-                  serve host id;
+                  edge.record id;
+              # The actual record is reached through this same parent edge, without looking up the parent again.
+              children = spawnedAt host actual;
               # Reuse these builders' results under the same checks as a normal record acquisition.
               valid = validated host own (label: entriesHere.${label}.raw);
               entriesHere = builtins.mapAttrs (
@@ -181,7 +213,12 @@ rec {
                       { };
                   produced = kind.belowKinds.${spawn.produced} or null;
                   entry = {
-                    inherit host label raw;
+                    inherit
+                      host
+                      label
+                      raw
+                      children
+                      ;
                     checkedNames = builtins.attrNames valid;
                     other = peers.${label} or null;
                     known = shape.value == "set" || shape.success && builtins.all (e: e.success) named;
@@ -192,7 +229,14 @@ rec {
                         { }
                       else
                         builtins.mapAttrs (
-                          id: _: branch (entry.other.below.${id} or { }) id (entry.record id) produced
+                          id: _:
+                          let
+                            parent = if parseParent == null then null else parseParent id;
+                          in
+                          if parent != null && parent != host && placed [ id ] parent id != null then
+                            { }
+                          else
+                            branch (entry.other.below.${id} or { }) id (entry.record id) children.${id} produced
                         ) records;
                   };
                 in
@@ -329,6 +373,7 @@ rec {
       index = claims {
         inherit
           validated
+          spawnedAt
           parseParent
           self
           nodes
@@ -343,13 +388,40 @@ rec {
       first =
         id:
         let
-          all = channelOf (builtins.head index.byId.${id}).host;
+          edge = builtins.head index.byId.${id};
         in
-        if index.byId ? ${id} then (all.raw or all).nodes.${id} or (unreachable id) else search null id;
+        if index.byId ? ${id} then
+          edge.children.${id}
+            or (throw "gen-scope: host '${edge.host}' spawn '${edge.label}' withdrew '${id}'. Supply parseParent.")
+        else
+          search null id;
       # A fallback can create a clash on a different key and thereby change this answer.
       certain =
         let
           u = builtins.head index.unknown;
+          # A caught refusal has no trace. Report possible sources, never a guessed dependency.
+          hint =
+            let
+              keys = builtins.filter (k: !(u.claimed ? ${k})) (builtins.attrNames index.byId);
+              sets = builtins.partition (k: parseParent k != null) keys;
+              show =
+                ks:
+                builtins.concatStringsSep ", " (
+                  map (
+                    k:
+                    "${k} under ${
+                      let
+                        p = parseParent k;
+                      in
+                      if p == null then (builtins.head index.byId.${k}).host else p
+                    }"
+                  ) ks
+                );
+            in
+            if parseParent == null || !u.known || sets.right == [ ] || sets.wrong == [ ] then
+              ""
+            else
+              " Check reads inside placed records (${show sets.right}). Unplaced candidates: ${show sets.wrong}.";
           unique =
             id:
             let
@@ -368,7 +440,7 @@ rec {
         if index.unknown == [ ] then
           true
         else
-          throw "gen-scope: names of host '${u.host}' spawn '${u.label}' cannot be known. Supply parseParent.";
+          throw "gen-scope: names of host '${u.host}' spawn '${u.label}' cannot be known. Supply parseParent.${hint}";
       found = id: builtins.seq certain (first id);
       # The node `parseParent` places under `parentId`.
       under =

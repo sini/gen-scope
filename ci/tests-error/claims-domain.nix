@@ -40,6 +40,33 @@ in
     test-placed-source-excludes-fallback = absent "copy-fallback" (
       get (F.dependent true "db") "copy-fallback"
     );
+    test-place-the-deferred-read =
+      let
+        ev = (import ../tests/_fixtures/one-id-two-hosts.nix { inherit genScope genGraph; }).run {
+          hosts = [
+            "a"
+            "b"
+            "z"
+          ];
+          opts.parseParent = id: if id == "mid" then "b" else null;
+          builder =
+            s: id:
+            if id == "a" then
+              { seed.decls.at = "red"; }
+            else if id == "b" then
+              { mid.decls.at = (s.node "seed").decls.at; }
+            else
+              let
+                t = builtins.tryEval (s.node "mid").decls.at;
+              in
+              {
+                "leaf-${if t.success then t.value else "none"}" = { };
+              };
+        };
+      in
+      refuses "gen-scope: names of host 'z' spawn 'job' cannot be known. Supply parseParent. Check reads inside placed records (mid under b). Unplaced candidates: seed under a." (
+        get ev "leaf-red"
+      );
     test-caught = clash "db" "zeta" "backup@db" (get F.caught "found");
     test-invalid-record-fallback = unknown "z" (get bad "ghost");
     test-duplicate-seed = clash "a" "z" "seed" (get mask "seed");

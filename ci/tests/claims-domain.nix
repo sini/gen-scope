@@ -9,6 +9,23 @@ let
 in
 {
   flake.tests.claims-domain = {
+    test-placed-payload-reads-its-own-child =
+      let
+        ev = pair [ "a" "b" ] { parseParent = k: if k == "seed" then "b" else null; } (
+          s: _: {
+            seed.decls.at = "red";
+            copy.decls.at = (s.node "seed").decls.at;
+          }
+        );
+      in
+      check "red" (get ev "copy");
+    test-placed-payload-reads-the-other-root =
+      let
+        ev = pair [ "a" "b" ] { parseParent = k: if k == "mid" then "b" else null; } (
+          s: _: { mid.decls.at = (s.node "a").id; }
+        );
+      in
+      check "a" (get ev "mid");
     test-placed-source =
       check
         [
