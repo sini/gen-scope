@@ -153,7 +153,10 @@ rec {
             let
               kind = if (n.kind or null) == null then null else kinds.${n.kind} or null;
             in
-            if kind == null || kind.spawns == { } then { } else branch peers [ host ] true host n n kind;
+            if kind == null || kind.spawns == { } then
+              { }
+            else
+              branch peers [ host ] true host n (if nodes ? ${host} then n else self.node host) kind;
           # Follow the parser inside this trial. A placed record may itself read an unplaced child.
           placed =
             seen: parent: key:
