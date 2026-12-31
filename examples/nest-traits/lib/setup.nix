@@ -63,16 +63,26 @@ let
     map (t: traits.${t.name}) matches;
 
   traitKind = {
-    options.needs = lib.mkOption {
-      type = genSchema.setOf (genSchema.declarationOf "trait");
-      default = [ ];
-      description = "Forward dependencies: trait refs, selectors, or strings (resolved at eval time).";
-    };
-    options.neededBy = lib.mkOption {
-      type = genSchema.setOf (genSchema.declarationOf "trait");
-      default = [ ];
-      description = "Reverse injection: trait refs, selectors, or strings (resolved at eval time).";
-    };
+    # `coerce': the registry's hook answers for these two, since a selector names no trait (gen-schema README,
+    # "Custom Ref Coercion")
+    options.needs =
+      lib.mkOption {
+        type = genSchema.setOf (genSchema.declarationOf "trait");
+        default = [ ];
+        description = "Forward dependencies: trait refs, selectors, or strings (resolved at eval time).";
+      }
+      // {
+        coerce = true;
+      };
+    options.neededBy =
+      lib.mkOption {
+        type = genSchema.setOf (genSchema.declarationOf "trait");
+        default = [ ];
+        description = "Reverse injection: trait refs, selectors, or strings (resolved at eval time).";
+      }
+      // {
+        coerce = true;
+      };
     options.synth = lib.mkOption {
       type = lib.types.listOf lib.types.raw;
       default = [ ];
