@@ -50,6 +50,39 @@ let
       // attr
     ) scope;
 
+  atBoundary =
+    first: second: long: last:
+    let
+      scope = genScope.mkRoots {
+        parentGraph = genScope.graph.nodes [
+          first
+          second
+        ];
+        importGraph = genScope.graph.empty;
+        decls = {
+          ${first} = { };
+          ${second} = { };
+        };
+        kindById = { };
+      };
+      value =
+        n:
+        circular { carrier = upTo 4; } (
+          _: id: _:
+          if id == first then n else n + 2
+        );
+      result = evalWith scope {
+        ${last} = value 1;
+        ${long} = value 2;
+      };
+    in
+    [
+      (result.get first long)
+      (result.get second last)
+      (result.get first last)
+      (result.get second long)
+    ];
+
   convergingResult = evalWith roots {
     counter = circular { carrier = upTo 10; } (
       self: id: prev:
@@ -150,6 +183,57 @@ let
 in
 {
   flake.tests."circular" = {
+    test-the-dot-between-node-and-attribute-is-unambiguous = {
+      expr = atBoundary "a" "a.b" "b.c" "c";
+      expected = [
+        2
+        3
+        1
+        4
+      ];
+    };
+    test-dots-on-both-sides-and-a-numeric-suffix = {
+      expr = atBoundary "a." "a...b." ".b..c.3" "c.3";
+      expected = [
+        2
+        3
+        1
+        4
+      ];
+    };
+    test-a-coordinate-can-end-in-the-other-pairs-byte-count = {
+      expr = [
+        (atBoundary "a" "a.b.c" "b.c" "3")
+        (atBoundary "a" "a.b" "b.c.1" "c")
+      ];
+      expected = [
+        [
+          2
+          3
+          1
+          4
+        ]
+        [
+          2
+          3
+          1
+          4
+        ]
+      ];
+    };
+    test-long-coordinates-count-bytes = {
+      expr =
+        let
+          name = builtins.concatStringsSep "" (builtins.genList (_: "a") 129);
+        in
+        atBoundary name "${name}.é" "é.c" "c";
+      expected = [
+        2
+        3
+        1
+        4
+      ];
+    };
     # ── THE DERIVED BOUND ──
     # Ten strict ascents on a lattice of declared height ten, and the eleventh step is the one that
     # observes no ascent. `h + 1` step evaluations is what the declaration buys and the cell is

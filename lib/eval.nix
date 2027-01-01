@@ -2046,7 +2046,27 @@ let
             # between the two occurrences are that cycle exactly, and admission is asked of it —
             # a quotient declaration on the segment refuses BY NAME; otherwise the re-entry is served
             # the in-progress iterate.
-            deferred.instanceKey = nodeId: attrName: "${identifier "instanceKey" nodeId}.${attrName}";
+            # A single dot separates ordinary names. Otherwise the final byte count locates the boundary.
+            deferred.instanceKey =
+              nodeId: attrName:
+              "${identifier "instanceKey" nodeId}.${attrName}${
+                if
+                  # Bound regexp stack use. Long names take the same test by byte replacement.
+                  (
+                    builtins.substring 128 1 nodeId == ""
+                    && builtins.substring 128 1 attrName == ""
+                    && builtins.match "[^.]*" nodeId != null
+                    && builtins.match "[^.]*" attrName != null
+                  )
+                  || (
+                    builtins.replaceStrings [ "." ] [ "" ] nodeId == nodeId
+                    && builtins.replaceStrings [ "." ] [ "" ] attrName == attrName
+                  )
+                then
+                  ""
+                else
+                  ".${toString (builtins.stringLength attrName)}"
+              }";
 
             deferred.circularDemand =
               nodeId: attrName: decl:
