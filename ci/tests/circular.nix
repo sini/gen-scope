@@ -13,6 +13,7 @@
 { lib, genScope, ... }:
 let
   inherit (genScope) circular;
+  circularImports = import ./_fixtures/circular-imports.nix genScope;
 
   roots = genScope.mkRoots {
     parentGraph = genScope.graph.node "node";
@@ -210,6 +211,31 @@ in
         ];
         expected = builtins.genList (_: correct) 7;
       };
+    test-a-stable-binding-can-determine-the-imports = {
+      expr = circularImports {
+        shadow = false;
+        accumulate = false;
+      };
+      expected = {
+        imports = [ "m1" ];
+        binding = "m1";
+      };
+    };
+
+    test-accumulated-imports-keep-the-earlier-binding-after-shadowing = {
+      expr = circularImports {
+        shadow = true;
+        accumulate = true;
+      };
+      expected = {
+        imports = [
+          "m1"
+          "m2"
+        ];
+        binding = "m2";
+      };
+    };
+
     # ── THE DERIVED BOUND ──
     # Ten strict ascents on a lattice of declared height ten, and the eleventh step is the one that
     # observes no ascent. `h + 1` step evaluations is what the declaration buys and the cell is

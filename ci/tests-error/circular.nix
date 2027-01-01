@@ -217,6 +217,18 @@ in
         };
       };
 
+      test-replacing-an-import-after-shadowing-does-not-ascend = {
+        expr =
+          (import ../tests/_fixtures/circular-imports.nix genScope {
+            shadow = true;
+            accumulate = false;
+          }).imports;
+        expectedError = {
+          type = "ThrownError";
+          msg = exactly "gen-scope: circular attribute on 'n' took a step its declared order does not ascend, at iteration 1 — the step is not monotone on the declared carrier, so the iteration is not a Kleene ascent and no least fixed point is being computed";
+        };
+      };
+
       # A perfectly MONOTONE step on a carrier whose declared height is too small for it. Same
       # boolean as the cell above, different fact: the step is sound and the declaration is wrong,
       # and the message refutes the declaration by name.
