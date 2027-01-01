@@ -183,57 +183,33 @@ let
 in
 {
   flake.tests."circular" = {
-    test-the-dot-between-node-and-attribute-is-unambiguous = {
-      expr = atBoundary "a" "a.b" "b.c" "c";
-      expected = [
-        2
-        3
-        1
-        4
-      ];
-    };
-    test-dots-on-both-sides-and-a-numeric-suffix = {
-      expr = atBoundary "a." "a...b." ".b..c.3" "c.3";
-      expected = [
-        2
-        3
-        1
-        4
-      ];
-    };
-    test-a-coordinate-can-end-in-the-other-pairs-byte-count = {
-      expr = [
-        (atBoundary "a" "a.b.c" "b.c" "3")
-        (atBoundary "a" "a.b" "b.c.1" "c")
-      ];
-      expected = [
-        [
+    test-the-dot-between-node-and-attribute-is-unambiguous =
+      let
+        long =
+          n:
+          let
+            name = builtins.concatStringsSep "" (builtins.genList (_: "a") n);
+          in
+          atBoundary name "${name}.é" "é.c" "c";
+        correct = [
           2
           3
           1
           4
-        ]
-        [
-          2
-          3
-          1
-          4
-        ]
-      ];
-    };
-    test-long-coordinates-count-bytes = {
-      expr =
-        let
-          name = builtins.concatStringsSep "" (builtins.genList (_: "a") 129);
-        in
-        atBoundary name "${name}.é" "é.c" "c";
-      expected = [
-        2
-        3
-        1
-        4
-      ];
-    };
+        ];
+      in
+      {
+        expr = [
+          (atBoundary "a" "a.b" "b.c" "c")
+          (atBoundary "a" "a.b.c" "b.c.d" "d")
+          (atBoundary "a." "a...b." ".b..c.3" "c.3")
+          (atBoundary "a" "a.b.c" "b.c" "3")
+          (atBoundary "a" "a.b" "b.c.1" "c")
+          (long 129)
+          (long 10000)
+        ];
+        expected = builtins.genList (_: correct) 7;
+      };
     # ── THE DERIVED BOUND ──
     # Ten strict ascents on a lattice of declared height ten, and the eleventh step is the one that
     # observes no ascent. `h + 1` step evaluations is what the declaration buys and the cell is

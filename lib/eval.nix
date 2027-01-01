@@ -57,6 +57,7 @@ let
   # keep the id as the caller wrote it. The refusal text is the one
   # `string-argument.nix` words, since gen-graph's key former says it in the same words.
   identifier = key.attrKey;
+  strip = builtins.replaceStrings [ "." ] [ "" ];
 
   # A read of an attribute the evaluation does not declare. Two names the calculus reads by
   # construction are refused with what the caller has to declare (`calculus.nix`): the boundary-mark
@@ -2046,23 +2047,11 @@ let
             # between the two occurrences are that cycle exactly, and admission is asked of it —
             # a quotient declaration on the segment refuses BY NAME; otherwise the re-entry is served
             # the in-progress iterate.
-            # A single dot separates ordinary names. Otherwise the final byte count locates the boundary.
+            # With dots in either name the final byte count locates the separator.
             deferred.instanceKey =
               nodeId: attrName:
               "${identifier "instanceKey" nodeId}.${attrName}${
-                if
-                  # Bound regexp stack use. Long names take the same test by byte replacement.
-                  (
-                    builtins.substring 128 1 nodeId == ""
-                    && builtins.substring 128 1 attrName == ""
-                    && builtins.match "[^.]*" nodeId != null
-                    && builtins.match "[^.]*" attrName != null
-                  )
-                  || (
-                    builtins.replaceStrings [ "." ] [ "" ] nodeId == nodeId
-                    && builtins.replaceStrings [ "." ] [ "" ] attrName == attrName
-                  )
-                then
+                if strip nodeId == nodeId && strip attrName == attrName then
                   ""
                 else
                   ".${toString (builtins.stringLength attrName)}"
