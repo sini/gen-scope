@@ -1,31 +1,61 @@
 # Label-regex kernel for graph queries: Brzozowski (1964) derivatives kept in a
 # normal form, so that `stateKey` is a canonical seen-set key.
 #
-# THE FINITENESS THEOREM IS BRZOZOWSKI'S. Thm 5.2 — "every regular expression
-# has only a finite number of dissimilar derivatives" — is what bounds the
-# state set, where the similarity of Def 5.2 is the ACI identities of
-# ALTERNATION ONLY: R+R=R, P+Q=Q+P, (P+Q)+R=P+(Q+R). That bound is not free for
-# an arbitrary expression, it is a bound MODULO those identities, and
-# Brzozowski's own proof (Appendix II) names the load-bearing one: "it is the
-# identity R + R = R which allows us to terminate the process." So the
-# normalization has to be performed, and `alt` performs exactly those three —
-# flatten, sort, dedup.
+# WHAT BRZOZOWSKI (1964) THM 5.2 COVERS. "Every regular expression has only a
+# finite number of dissimilar derivatives" bounds the state set MODULO the ACI
+# identities of alternation alone (Def 5.2: R+R=R, P+Q=Q+P, (P+Q)+R=P+(Q+R));
+# Appendix II names R+R=R as the load-bearing identity. Here `alt` performs
+# those three (flatten, sort, dedup) and also drops ∅.
 #
-# OWENS, REPPY & TURON (2009) SUPPLY THE ENLARGED RULE SET, NOT THE THEOREM.
-# Their Def 4.1 is a strict superset of Brzozowski's similarity — sequence
-# flattened with unit/zero absorption, star collapsed — together with the
-# smart-constructor strategy this file follows, normalizing on the way in
-# rather than canonicalizing after the fact. The flattening is right-nested:
-# ORT apply `(r · s) · t ≈ r · (s · t)` "as a reduction from left to right"
-# (§4.1), so a sequence is a cons whose head is never a sequence, and every
-# suffix of one is itself a term. ORT credit the finiteness result
-# to Brzozowski themselves (§3.3, §4.1) and state no termination theorem for
-# the enlarged set. That composite is folklore, and safely so: every added
-# identity is semantics-preserving and size-decreasing, so it can only merge
-# states that ACI alone would have kept apart, while Brzozowski's bound already
-# holds "even if only similarity ... is recognized". ORT §4.2's character-set
+# WHAT OWENS, REPPY & TURON (2009) SUPPLY, AND WHY BRZOZOWSKI'S THEOREM ALONE
+# DOES NOT COVER THIS FILE. ORT Def 4.1 adds sequence flattening (right-nested:
+# `(r · s) · t ≈ r · (s · t)`, so a sequence is a cons whose head is never a
+# sequence and every suffix is a term), unit/zero absorption, and star collapse,
+# applied on the way in via smart constructors. ORT credit finiteness to
+# Brzozowski (§3.3, §4.1) and state no termination theorem for the enlarged rule
+# set. The enlarged set does NOT merely merge ACI states and is NOT
+# size-decreasing (associativity shrinks nothing, and the normal form does not
+# commute with derivation): on `(_*a)*`, ACI reaches 3 states while `regex.nix`
+# reaches 5 (`((a|b)*b)*` likewise has 3 against 5). ORT §4.2's character-set
 # merge (`alt` of `any` with a literal) is NOT implemented — that is a
 # minimality rule, never a termination one.
+#
+# FINITENESS OF THE ENLARGED NORMAL FORM (repaired proof).
+# Let ⟨X⟩ be all finite sums (`alt`) of subsets of X, finite whenever X is.
+# Define the *parts* of one derivative step on a normal form s:
+#   - s = x·t: the product (deriv x)·t, plus the parts of t if x is nullable;
+#   - otherwise: deriv s, as one part.
+# The derivative of s is the sum of its parts (`derivStep` / `lfReach` derive
+# each summand reached through a nullable head or alternation once; `alt`
+# flattens and deduplicates).
+#
+# Lemma (`prepend` is associative): `(a·u)·t = a·(u·t)` on normal forms. This
+# holds by `prepend`'s cases (empty/eps absorption and right-nesting a seq head)
+# and ensures that when `c` is itself a sequence, the parts of `c·t` are the
+# `e·t` for each part `e` of `c`.
+#
+# Claim: every constructor-built normal form r has a finite set S(r) containing
+# r such that every part of every member of S(r) lies in ⟨S(r)⟩:
+#   - letter, `_`, ε, ∅     ⇒ S(r) = { r, ε }
+#   - sum of rᵢ             ⇒ S(r) = { r } ∪ ⋃ᵢ S(rᵢ)
+#   - x·t (x not a seq)     ⇒ S(r) = { c·t | c ∈ ⟨S(x)⟩ } ∪ S(t)
+#   - x*                    ⇒ S(r) = { x* } ∪ { c·x* | c ∈ ⟨S(x)⟩ }
+# Proof by structural induction on r:
+#   - Atoms derive to ε or ∅ (empty sum), both in ⟨S(r)⟩.
+#   - Sums distribute under derivation, covered by each branch's S(rᵢ).
+#   - For c·t with c ∈ ⟨S(x)⟩: if c is not a sequence, its derivative is in
+#     ⟨S(x)⟩ so (deriv c)·t ∈ S(r); if c is a sequence, it is a single member
+#     of S(x) (∅ dropped, duplicates merged), so its parts e lie in ⟨S(x)⟩ and
+#     by `prepend` associativity the parts of c·t are the e·t ∈ S(r); if c is
+#     nullable, the parts of t lie in ⟨S(t)⟩; c = ε gives t and c = ∅ gives ∅.
+#   - For x*, deriv is (deriv x)·x* with deriv x ∈ ⟨S(x)⟩, and c·x* follows the
+#     product case with nullable tail part (deriv x)·x*.
+# Since derivation distributes over sums, every iterated derivative of r stays
+# in the finite set ⟨S(r)⟩ (assuming terms are built by the constructors below,
+# a fixed finite alphabet, and no sha256 collision on `k`). Note the bound is a
+# tower in star depth: it proves termination and says nothing about cost, so
+# state budgets cannot be read off an ACI state count. Termination of a graph
+# walk over ⟨node, state⟩ additionally requires a finite node set.
 #
 # Labels are the edge-kind names of a labeled graph (Néron et al. 2015); a
 # query's path constraint is a word in this alphabet; the parse alphabet is
