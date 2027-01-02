@@ -125,10 +125,13 @@
 # ★ THAT DISCIPLINE REACHES FIELDS AND STOPS, WHICH IS NOT DEEP ENOUGH FOR A REFUSAL. Forcing a list
 # field to weak head normal form forces the spine and not the elements, so a refusal written as an
 # ELEMENT of a stratum's output would survive the whole run and fire only if some consumer happened
-# to force that element — which may be never. Refusals here are properties of the CALL and not of a
-# consumer's reading pattern, so a stratum's output is forced through in the round that produced it,
-# and the whole result is forced before it is returned. A caller reading one field therefore gets the
-# same answer as a caller reading all of them.
+# to force that element — which may be never. Refusals this entry owns are properties of the CALL
+# and not of a consumer's reading pattern, so each stratum forces its settled records' own fields
+# (`identity`, `site`, `content` WHNF) in the round that produced them, and the return forces the
+# graph shell (`nodes`, `edges`, `sites`, `strata`, `unrun`, and every collapsed key's quotient)
+# without deep-walking caller `content` payloads. A caller reading one field (such as `strata`)
+# therefore gets every minting, merge-conflict, and context-loss refusal, while unread values inside
+# an unshared `content` field stay lazy and a real derivation in `content` is never walked.
 #
 # ── NO BOUND ON SIZE APPEARS ANYWHERE ──
 # The run walks one stratum per declared pass. The schedule is what the emitters declared, `strata`
@@ -479,6 +482,83 @@ builtins.mapAttrs
         # the accumulator's fields, which for a list is the spine, so a refusal living inside an
         # element would survive the run. Forcing it in the round that produced it is what puts the
         # refusal at the pass that caused it.
+        # ── DERIVATION BOUNDARY AND QUOTIENT HELPERS ──
+        # Bound inside `mintStrata` (nothing added at file load) and outside `mergeGroup` (zero
+        # per-node closures).
+        #
+        # `isDerivation` matches ADR-0034 and `folds.nix`'s `comparedByPath`, checking `outPath`
+        # presence before reading `type` so an unrelated attrset's `type` is never probed.
+        isDerivation =
+          v:
+          builtins.isAttrs v
+          && v ? outPath
+          && (v.type or null) == "derivation"
+          && builtins.isString v.outPath;
+        isComposite = v: builtins.isList v || (builtins.isAttrs v && !isDerivation v);
+
+        # On a same-key collision between two composite values (lists or non-derivation attrsets),
+        # retain C++ `deepSeq` before `==` so colliding nested real derivations still stop loudly
+        # rather than collapsing with silent store-context loss, while pointer-shared cycles and
+        # shared DAGs keep `deepSeq`'s visited-pointer termination. Scalars, strings, and top-level
+        # derivations compare directly under `==` without deep-walking derivation bodies.
+        sameValue =
+          av: rv:
+          if isComposite av && isComposite rv then
+            builtins.deepSeq av (builtins.deepSeq rv (av == rv))
+          else
+            av == rv;
+
+        # Each kept string absorbs its twins' store contexts (`prelude.absorb`). Each kept top-level
+        # derivation checks `outPath` contexts directly across `kept` and `twins` first (so a
+        # derivation also carrying `__toString` cannot mask a differing `outPath` context),
+        # delegating any refusal to `prelude.absorb` on stripped derivation shells; when `kept` or
+        # any twin carries `__toString`, `prelude.absorb` also checks `__toString` context.
+        # Non-string, non-derivation values are returned unwalked.
+        carried =
+          kept: twins:
+          if builtins.isString kept then
+            prelude.absorb {
+              fn = "gen-scope.mintStrata";
+              subject = "a collapsed node";
+              at = "";
+            } kept twins
+          else if isDerivation kept then
+            let
+              outCtx = d: builtins.substring 0 0 d.outPath;
+              keptOut = outCtx kept;
+              lostOut = builtins.concatStringsSep "" (map outCtx twins);
+              outOk =
+                !(builtins.hasContext lostOut)
+                || builtins.getContext (keptOut + lostOut) == builtins.getContext keptOut;
+            in
+            if !outOk then
+              prelude.absorb
+                {
+                  fn = "gen-scope.mintStrata";
+                  subject = "a collapsed node";
+                  at = "";
+                }
+                {
+                  type = "derivation";
+                  inherit (kept) outPath;
+                }
+                (
+                  map (d: {
+                    type = "derivation";
+                    inherit (d) outPath;
+                  }) twins
+                )
+            else if kept ? __toString || builtins.any (d: d ? __toString) twins then
+              prelude.absorb {
+                fn = "gen-scope.mintStrata";
+                subject = "a collapsed node";
+                at = "";
+              } kept twins
+            else
+              kept
+          else
+            kept;
+
         advance =
           { stratum, items }:
           {
@@ -487,7 +567,20 @@ builtins.mapAttrs
               let
                 produced = accumulated.byStratum.${toString stratum};
               in
-              builtins.deepSeq produced produced;
+              if
+                builtins.all (
+                  {
+                    identity,
+                    site,
+                    content,
+                    ...
+                  }:
+                  builtins.seq identity true && builtins.seq site true && builtins.seq content true
+                ) produced
+              then
+                produced
+              else
+                produced;
           };
 
         run = stratify {
@@ -509,47 +602,11 @@ builtins.mapAttrs
           records:
           let
             first = head records;
-            disagreeing = filter (r: r.identity != first.identity) records;
-
-            contributed =
-              foldl'
-                (
-                  acc: r:
-                  foldl' (
-                    a: key:
-                    let
-                      next =
-                        if a.content ? ${key} then
-                          (
-                            if a.content.${key} == r.content.${key} then
-                              a
-                            else
-                              throw (conflictingContribution first.identity key a.sites.${key} r.site)
-                          )
-                        else
-                          {
-                            content = a.content // {
-                              ${key} = r.content.${key};
-                            };
-                            sites = a.sites // {
-                              ${key} = r.site;
-                            };
-                          };
-                    in
-                    builtins.seq (forceFields next) next
-                  ) acc (attrNames r.content)
-                )
-                {
-                  content = { };
-                  sites = { };
-                }
-                records;
           in
-          if disagreeing != [ ] then
-            throw (conflictingContribution first.identity mintKey first.site (head disagreeing).site)
-          # One record has no twin, and takes the path it took before the quotient below. The test is
-          # `==` and not `<`, which Nix evaluates through a call whose operand is a thunk, one per node.
-          else if builtins.length records == 1 then
+          # One record has no twin, no conflict, and no quotient: force its content attrset keys
+          # without walking caller values or rebuilding the attrset key by key. The test is `==`
+          # and not `<`, which Nix evaluates through a call whose operand is a thunk, one per node.
+          if builtins.length records == 1 then
             {
               inherit (first)
                 identifier
@@ -557,54 +614,67 @@ builtins.mapAttrs
                 kind
                 relata
                 ;
-              inherit (contributed) content;
-              # `sites` names every contributing record's site, computed directly from `records`
-              # rather than reused from `contributed.sites`: that accumulator writes a content key's
-              # site only on the fold branch that first sees the key (the fold above), so a second
-              # agreeing producer's site is unrecoverable from it even read as-is. `records` is the
-              # full agreeing group at this point — a disagreement has already thrown above — so
-              # this enumerates every producer, in the group's own schedule/within order.
-              sites = map (r: r.site) records;
+              content = builtins.seq (attrNames first.content) first.content;
+              sites = [ first.site ];
             }
           # ── A COLLAPSE IS A QUOTIENT (ADR-0034) ──
-          # Nothing of it is bound at file level: the names it uses are read where they are used, so a
-          # load of this module and a singleton node pay nothing for it.
+          # The merge compares agreeing contributions by `==`, which does not see string context, so
+          # keeping the first record's values would drop twins' store dependencies. Each kept STRING
+          # absorbs its twins' contexts through `prelude.absorb`, and each kept top-level DERIVATION
+          # checks `outPath` (plus `__toString` when present) through `carried`, refusing any
+          # context loss by name.
           #
-          # The merge compares agreeing contributions by `==`, which does not see string context, so keeping
-          # the first record's strings would keep one emitter's store dependencies. Each kept STRING absorbs
-          # its twins' through gen-prelude's `absorb`, the construction `folds.set` uses: a content value,
-          # the identifier, the kind and each relatum. A string always carries the union, so this adds no
-          # refusal and the door names below are never rendered.
+          # ★ STRINGS AND TOP-LEVEL DERIVATIONS ONLY, SO NO ARBITRARY CONTENT IS WALKED. Colliding
+          # composite values (lists or non-derivation attrsets) keep C++ `deepSeq` in `sameValue`
+          # before `==`, so nested real derivation collisions still stop loudly rather than losing
+          # context silently, while nested lists/sets of strings or bare derivations keep the first
+          # emitter's contexts only (open defect, stated in the README).
           #
-          # ★ STRINGS ONLY, SO NO MINTED VALUE IS WALKED. Content may contain itself, which `mintStrata`
-          # accepts, and a walk of such a value, or a scan before it, overflows uncatchably. A list, set or
-          # package in `content` therefore SILENTLY keeps the first emitter's dependencies only: an open
-          # defect, stated in the README, and not an exception to the rule.
-          #
-          # The content twins are gathered in ONE `zipAttrsWith` pass over the records, after the fold
-          # above has decided every conflict, so a key with one contributor is returned as it is and a
-          # shape that collapses nothing stays linear.
+          # `contributed.shared` records keys touched by two or more emitters in O(1) per collision
+          # (empty on disjoint keys), so `forcedContent` forces `carried` on every collapsed key at
+          # call time without scanning `records` per key or forcing unshared keys.
           else
             let
               rest = tail records;
-              # Each kept STRING absorbs its twins' store contexts (gen-prelude's `absorb`); anything
-              # else is returned as it is, unwalked. Bound here, so only a collapsing node pays for it.
-              carried =
-                kept: twins:
-                if builtins.isString kept then
-                  prelude.absorb {
-                    fn = "gen-scope.mintStrata";
-                    subject = "a collapsed node";
-                    at = "";
-                  } kept twins
-                else
-                  kept;
-            in
-            {
-              inherit (first) identity;
-              identifier = carried first.identifier (map (r: r.identifier) rest);
-              kind = carried first.kind (map (r: r.kind) rest);
-              relata = mapAttrs (label: v: carried v (map (r: r.relata.${label}) rest)) first.relata;
+              disagreeing = filter (r: r.identity != first.identity) rest;
+              contributed =
+                foldl'
+                  (
+                    acc: r:
+                    foldl' (
+                      a: key:
+                      let
+                        next =
+                          if a.content ? ${key} then
+                            (
+                              if sameValue a.content.${key} r.content.${key} then
+                                {
+                                  inherit (a) content sites;
+                                  shared = [ key ] ++ a.shared;
+                                }
+                              else
+                                throw (conflictingContribution first.identity key a.sites.${key} r.site)
+                            )
+                          else
+                            {
+                              content = a.content // {
+                                ${key} = r.content.${key};
+                              };
+                              sites = a.sites // {
+                                ${key} = r.site;
+                              };
+                              inherit (a) shared;
+                            };
+                      in
+                      builtins.seq (forceFields next) next
+                    ) acc (attrNames r.content)
+                  )
+                  {
+                    content = { };
+                    sites = { };
+                    shared = [ ];
+                  }
+                  records;
               content = builtins.zipAttrsWith (
                 key: vs:
                 let
@@ -612,8 +682,23 @@ builtins.mapAttrs
                 in
                 if builtins.length vs == 1 then kept else carried kept (tail vs)
               ) (map (r: r.content) records);
-              sites = map (r: r.site) records;
-            };
+              forcedContent =
+                if builtins.all (key: builtins.seq content.${key} true) contributed.shared then
+                  content
+                else
+                  content;
+            in
+            if disagreeing != [ ] then
+              throw (conflictingContribution first.identity mintKey first.site (head disagreeing).site)
+            else
+              {
+                inherit (first) identity;
+                identifier = carried first.identifier (map (r: r.identifier) rest);
+                kind = carried first.kind (map (r: r.kind) rest);
+                relata = mapAttrs (label: v: carried v (map (r: r.relata.${label}) rest)) first.relata;
+                content = forcedContent;
+                sites = map (r: r.site) records;
+              };
 
         merged = mapAttrs (_: mergeGroup) (groupBy (r: toKey r.identifier) run.settled);
 
@@ -651,6 +736,29 @@ builtins.mapAttrs
           # a caller may read rather than a channel anything here depends on.
           inherit (run) strata unrun;
         };
+        # Force the graph shell (`nodes` identities/kinds/content shells, string-only `edges` and
+        # `sites` via C++ `deepSeq`, `strata`, and `unrun` spine) without deep-walking caller
+        # `content` payloads. Every minting, merge-conflict, and context-loss refusal fires at call
+        # time even if the caller reads only `.strata`.
+        forceResult =
+          if
+            builtins.all (
+              {
+                identity,
+                kind,
+                content,
+                ...
+              }:
+              builtins.seq identity true && builtins.seq kind true && builtins.seq content true
+            ) (builtins.attrValues result.nodes)
+            && builtins.deepSeq result.edges true
+            && builtins.deepSeq result.sites true
+            && builtins.seq result.strata true
+            && builtins.all (item: builtins.seq item true) result.unrun
+          then
+            result
+          else
+            result;
       in
       # The schema stratum is forced and never read, and the forcing establishes LESS than a reader
       # might take from it, so its reach is stated. `seq` forces to weak head normal form, which
@@ -666,7 +774,7 @@ builtins.mapAttrs
       #
       # The emitters' names are checked after `kinds` and before anything is scheduled, because the
       # schedule's own ordering compares identifiers and would abort on a record first.
-      builtins.seq kinds (builtins.seq (identifiersOf emitters) (builtins.deepSeq result result));
+      builtins.seq kinds (builtins.seq (identifiersOf emitters) forceResult);
   }
 // {
   inherit argumentBinding;

@@ -3,9 +3,58 @@
   genScope,
   genPreludeLib,
   genGraph,
+  nixpkgsSrc,
   ...
 }:
 let
+  pkgs = import nixpkgsSrc { system = "x86_64-linux"; };
+  ctx = n: t: "${builtins.substring 0 0 (toString (builtins.toFile "mint-err-ctx-${n}" n))}${t}";
+  mkFod =
+    tag:
+    builtins.derivation {
+      name = "mint-err-fod";
+      system = "x86_64-linux";
+      builder = "/bin/sh";
+      args = [
+        "-c"
+        "echo ${tag}"
+      ];
+      outputHashMode = "flat";
+      outputHashAlgo = "sha256";
+      outputHash = builtins.hashString "sha256" "mint-err-fixed-payload";
+    };
+  fod1 = mkFod "a";
+  fod2 = mkFod "b";
+  fod1Str = fod1 // {
+    __toString = _: "plain";
+  };
+  fod2Str = fod2 // {
+    __toString = _: "plain";
+  };
+  plainDrv = {
+    type = "derivation";
+    outPath = builtins.unsafeDiscardStringContext fod1.outPath;
+  };
+  plainDrvStr = plainDrv // {
+    __toString = _: "plain";
+  };
+  fod1ToStrCtx = fod1 // {
+    __toString = _: ctx "ts" "plain";
+  };
+  absorbNonStringRefusal =
+    missing:
+    "gen-scope.mintStrata: a collapsed node collapses a non-string datum with 1 `==`-equal twin(s) whose store dependencies it does not carry (${builtins.unsafeDiscardStringContext missing}); a collapse keeps its twins' dependency edges, and only a string can carry the union";
+  em =
+    site: over:
+    {
+      pass = 0;
+      identifier = "n";
+      kind = "widget";
+      relata = { };
+      content = { };
+      inherit site;
+    }
+    // over;
   H = import ./_helpers.nix { inherit genScope genPreludeLib; };
   inherit (H)
     exactly
@@ -184,6 +233,266 @@ in
             "site"
           ] "kindOption"
         );
+      };
+    };
+
+    # ── REAL DERIVATIONS & CONTEXT-LOSS REFUSALS ──
+    test-real-derivation-different-outpath-refuses-by-name = {
+      expr = mintUnderStubIdentity (withKinds [
+        (em "site-a" { content.pkg = pkgs.hello; })
+        (em "site-b" { content.pkg = pkgs.gnugrep; })
+      ]);
+      expectedError = {
+        type = "ThrownError";
+        msg = exactly (conflictingContribution "pkg" "site-a" "site-b");
+      };
+    };
+    test-real-derivation-versus-string-refuses-by-name = {
+      expr = mintUnderStubIdentity (withKinds [
+        (em "site-a" { content.pkg = pkgs.hello; })
+        (em "site-b" { content.pkg = "${pkgs.hello}"; })
+      ]);
+      expectedError = {
+        type = "ThrownError";
+        msg = exactly (conflictingContribution "pkg" "site-a" "site-b");
+      };
+    };
+    test-real-derivation-versus-composite-refuses-by-name = {
+      expr = mintUnderStubIdentity (withKinds [
+        (em "site-a" { content.pkg = pkgs.hello; })
+        (em "site-b" {
+          content.pkg = {
+            pkg = pkgs.hello;
+          };
+        })
+      ]);
+      expectedError = {
+        type = "ThrownError";
+        msg = exactly (conflictingContribution "pkg" "site-a" "site-b");
+      };
+    };
+    test-built-fod-same-outpath-different-context-refuses-by-name = {
+      expr = mint (withKinds [
+        (em "s1" { content.pkg = fod1; })
+        (em "s2" { content.pkg = fod2; })
+      ]);
+      expectedError = {
+        type = "ThrownError";
+        msg = exactly (absorbNonStringRefusal fod2.drvPath);
+      };
+    };
+    test-built-fod-plain-kept-before-contextful-twin-refuses-by-name = {
+      expr = mint (withKinds [
+        (em "s1" { content.pkg = plainDrv; })
+        (em "s2" { content.pkg = fod1; })
+      ]);
+      expectedError = {
+        type = "ThrownError";
+        msg = exactly (absorbNonStringRefusal fod1.drvPath);
+      };
+    };
+    # Derivations that also carry `__toString`: differing `outPath` contexts must be refused in
+    # both orders, and differing `__toString` contexts must be refused too.
+    test-derivation-with-toString-different-outpath-context-order-a-refuses-by-name = {
+      expr = mint (withKinds [
+        (em "s1" { content.pkg = fod1Str; })
+        (em "s2" { content.pkg = fod2Str; })
+      ]);
+      expectedError = {
+        type = "ThrownError";
+        msg = exactly (absorbNonStringRefusal fod2.drvPath);
+      };
+    };
+    test-derivation-with-toString-different-outpath-context-order-b-refuses-by-name = {
+      expr = mint (withKinds [
+        (em "s1" { content.pkg = fod2Str; })
+        (em "s2" { content.pkg = fod1Str; })
+      ]);
+      expectedError = {
+        type = "ThrownError";
+        msg = exactly (absorbNonStringRefusal fod1.drvPath);
+      };
+    };
+    test-derivation-with-toString-plain-before-contextful-refuses-by-name = {
+      expr = mint (withKinds [
+        (em "s1" { content.pkg = plainDrvStr; })
+        (em "s2" { content.pkg = fod1Str; })
+      ]);
+      expectedError = {
+        type = "ThrownError";
+        msg = exactly (absorbNonStringRefusal fod1.drvPath);
+      };
+    };
+    test-derivation-with-toString-different-toString-context-refuses-by-name = {
+      expr = mint (withKinds [
+        (em "s1" { content.pkg = fod1Str; })
+        (em "s2" { content.pkg = fod1ToStrCtx; })
+      ]);
+      expectedError = {
+        type = "ThrownError";
+        msg = exactly (
+          absorbNonStringRefusal (
+            builtins.head (builtins.attrNames (builtins.getContext (toString fod1ToStrCtx)))
+          )
+        );
+      };
+    };
+
+    # ── CALLER-VISIBLE LAZINESS DEMAND CONTROL & COLLIDING COMPOSITE THROW ──
+    test-unread-content-throw-fires-when-demanded = {
+      expr =
+        (mint (withKinds [ (em "s1" { content.bad = throw "unread-scalar"; }) ])).nodes.n.content.bad;
+      expectedError = {
+        type = "ThrownError";
+        msg = "^unread-scalar$";
+      };
+    };
+    test-colliding-composite-throw-refuses-at-call-time = {
+      expr =
+        (mint (withKinds [
+          (em "s1" {
+            content.r = {
+              bad = throw "colliding-boom";
+            };
+          })
+          (em "s2" {
+            content.r = {
+              bad = throw "colliding-boom";
+            };
+          })
+        ])).strata;
+      expectedError = {
+        type = "ThrownError";
+        msg = "^colliding-boom$";
+      };
+    };
+
+    # ── EVERY REFUSAL OF `mintStrata` FIRES AT CALL TIME (`.strata`-ONLY READER, INCL. STRATUM 1) ──
+    test-strata-only-unresolved-relatum-stratum-0-fires-at-call-time = {
+      expr =
+        (mint (withKinds [
+          (em "s0" {
+            pass = 0;
+            identifier = "app";
+            relata.backing = "missing";
+          })
+        ])).strata;
+      expectedError = {
+        type = "ThrownError";
+        msg = exactly (unresolvedRelatum "missing" "backing" "widget" 0);
+      };
+    };
+    test-strata-only-unresolved-relatum-stratum-1-fires-at-call-time = {
+      expr =
+        (mint (withKinds [
+          (em "s0" {
+            pass = 0;
+            identifier = "ok";
+          })
+          (em "s1" {
+            pass = 1;
+            identifier = "app";
+            relata.backing = "missing";
+          })
+        ])).strata;
+      expectedError = {
+        type = "ThrownError";
+        msg = exactly (unresolvedRelatum "missing" "backing" "widget" 1);
+      };
+    };
+    test-strata-only-same-pass-conflict-on-unread-node-fires-at-call-time = {
+      expr =
+        (mintUnderStubIdentity (withKinds [
+          (em "s0" {
+            identifier = "clean";
+            content.v = 1;
+          })
+          conflictOtherA
+          conflictOtherB
+        ])).strata;
+      expectedError = {
+        type = "ThrownError";
+        msg = exactly (conflictingContribution "host" "site-x" "site-y");
+      };
+    };
+    test-strata-only-cross-pass-stratum-1-conflict-fires-at-call-time = {
+      expr =
+        (mintUnderStubIdentity (withKinds [
+          (em "s0" {
+            pass = 0;
+            identifier = "clean";
+            content.v = 1;
+          })
+          (em "site-a" {
+            pass = 0;
+            identifier = "n";
+            content.port = 80;
+          })
+          (em "site-b" {
+            pass = 1;
+            identifier = "n";
+            content.port = 443;
+          })
+        ])).strata;
+      expectedError = {
+        type = "ThrownError";
+        msg = exactly (conflictingContribution "port" "site-a" "site-b");
+      };
+    };
+    test-strata-only-unknown-emitter-field-fires-at-call-time = {
+      expr = (mint (withKinds [ smuggledFieldEmitter ])).strata;
+      expectedError = {
+        type = "ThrownError";
+        msg = exactly (
+          refusals.unknownOption "gen-scope.mintStrata: an emitter" [
+            "pass"
+            "identifier"
+            "kind"
+            "relata"
+            "content"
+            "site"
+          ] "kindOption"
+        );
+      };
+    };
+    test-strata-only-fod-context-loss-on-unread-node-fires-at-call-time = {
+      expr =
+        (mint (withKinds [
+          (em "s0" {
+            identifier = "clean";
+            content.v = 1;
+          })
+          (em "s1" {
+            identifier = "b";
+            content.pkg = fod1;
+          })
+          (em "s2" {
+            identifier = "b";
+            content.pkg = fod2;
+          })
+        ])).strata;
+      expectedError = {
+        type = "ThrownError";
+        msg = exactly (absorbNonStringRefusal fod2.drvPath);
+      };
+    };
+    test-strata-only-stratum-1-fod-context-loss-fires-at-call-time = {
+      expr =
+        (mint (withKinds [
+          (em "s0" {
+            pass = 0;
+            identifier = "b";
+            content.pkg = fod1;
+          })
+          (em "s1" {
+            pass = 1;
+            identifier = "b";
+            content.pkg = fod2;
+          })
+        ])).strata;
+      expectedError = {
+        type = "ThrownError";
+        msg = exactly (absorbNonStringRefusal fod2.drvPath);
       };
     };
   };

@@ -43,6 +43,7 @@
           export cells=${./tests-process-cells.nix} libSrc=${../lib}
           export genPreludeSrc=${inputs.gen-prelude} genGraphSrc=${inputs.gen-graph}
           export genAlgebraSrc=${inputs.gen-algebra} genIdentitySrc=${inputs.gen-identity}
+          export nixpkgsSrc=${inputs.nixpkgs}
           # A FRESH working directory per run: the `hctl2` arm copies lib/ into the CWD, and a second
           # run in the same directory finds the first run's patched copy (measured).
           TMPDIR=$(mktemp -d) out=$(mktemp)
@@ -82,6 +83,7 @@
               --argstr genGraphSrc "$genGraphSrc" \
               --argstr genAlgebraSrc "$genAlgebraSrc" \
               --argstr genIdentitySrc "$genIdentitySrc" \
+              --argstr nixpkgsSrc "$nixpkgsSrc" \
               --argstr libSrc "$2" \
               "$cells" 2> "$TMPDIR/err") || rc=$?
             ran=$((ran + 1))
@@ -124,6 +126,15 @@
               die "$1" "death is NOT anonymous — a named refusal fired"
             fi
             grep -Eo 'max-call-depth exceeded|infinite recursion encountered' "$TMPDIR/err" | head -n 1 > "$TMPDIR/channel-$1"
+          }
+          # Same anonymous-abort check for stack overflow across Nix, Determinate, and Lix.
+          diesOnStackOverflow() {
+            evalArm "$1" "$2"
+            [ "$rc" -ne 0 ] || die "$1" "expected a stack overflow, got exit 0 with '$val'"
+            grep -Eq 'max-call-depth exceeded|infinite recursion encountered|stack overflow' "$TMPDIR/err" || die "$1" "death is not a stack-overflow abort"
+            if grep -Eq 'error: gen-scope[.:]' "$TMPDIR/err"; then
+              die "$1" "death is NOT anonymous — a named refusal fired"
+            fi
           }
           # <arm> <stat>: runs one cell with the evaluator's statistics on, requires exit 0, and
           # leaves the process's own count `<stat>` in `stat` (`callsOf`: nrFunctionCalls in
@@ -492,10 +503,15 @@
           # Content that contains itself is served: the quotient walks no minted value. A walk dies
           # past `tryEval`, so the verdict is this process's exit.
           answers mint-cyclic "$libSrc" 2
+          # A real derivation (`pkgs.hello`) is served as singleton content (top-level and nested),
+          # whereas colliding nested real FODs still abort on stack overflow rather than silently
+          # dropping a twin's store context.
+          answers mint-hello-single "$libSrc" true
+          diesOnStackOverflow mint-nested-stdenv-fod-collapse "$libSrc"
 
           # 0/0 is a false pass: the runner must have executed every cell above.
-          [ "$ran" = "94" ] || die runner "expected 94 evaluations, ran $ran"
-          echo "tests-process: 94 cells, every exit read unpiped, every death on its named channel; nta-cyc channel: $(cat "$TMPDIR/channel-nta-cyc")" > $out
+          [ "$ran" = "96" ] || die runner "expected 96 evaluations, ran $ran"
+          echo "tests-process: 96 cells, every exit read unpiped, every death on its named channel; nta-cyc channel: $(cat "$TMPDIR/channel-nta-cyc")" > $out
         ''
         + ''
           cat "$out"

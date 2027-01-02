@@ -59,6 +59,7 @@
         genPreludeLib = prelude;
         genIdentity = gen-identity.lib;
         genAlgebra = gen-algebra.lib;
+        nixpkgsSrc = inputs.nixpkgs;
       };
       # Cells whose subject is an error MESSAGE cannot live under `testModules`: the batch
       # asserter behind `checks.default` quantifies over `flake.tests` and forces every `expr`

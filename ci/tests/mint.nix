@@ -25,9 +25,59 @@
   genScope,
   genPreludeLib,
   genGraph,
+  nixpkgsSrc,
   ...
 }:
 let
+  pkgs = import nixpkgsSrc { system = "x86_64-linux"; };
+  mkFod =
+    tag:
+    builtins.derivation {
+      name = "mint-fod";
+      system = "x86_64-linux";
+      builder = "/bin/sh";
+      args = [
+        "-c"
+        "echo ${tag}"
+      ];
+      outputHashMode = "flat";
+      outputHashAlgo = "sha256";
+      outputHash = builtins.hashString "sha256" "mint-fixed-payload";
+    };
+  fod1 = mkFod "a";
+  fod1Str = fod1 // {
+    __toString = _: "plain";
+  };
+  plainDrv = {
+    type = "derivation";
+    outPath = builtins.unsafeDiscardStringContext fod1.outPath;
+  };
+  plainDrvStr = plainDrv // {
+    __toString = _: "plain";
+  };
+  fod1ToStrCtx = fod1 // {
+    __toString = _: ctx "ts" "plain";
+  };
+  sharedCycle =
+    let
+      s = {
+        a = s;
+      };
+    in
+    s;
+  mkDag =
+    n:
+    if n == 0 then
+      "leaf"
+    else
+      let
+        c = mkDag (n - 1);
+      in
+      {
+        a = c;
+        b = c;
+      };
+  dag24 = mkDag 24;
   fixtures = import ./_fixtures/mint.nix {
     inherit
       lib
@@ -829,6 +879,252 @@ in
             (em "b" { content.l = [ ca ]; })
           ])).nodes.n.content.l;
       expected = [ 0 ];
+    };
+
+    # ── REAL DERIVATIONS IN MINTED CONTENT (ADR-0034) ──
+    # A real nixpkgs package (`pkgs.hello`) is served as minted content without deep-walking its
+    # lazy derivation graph (top-level, in a record, or in a list), compared by `outPath` alone on
+    # top-level collapse, and checked for store-context preservation across `outPath` (and
+    # `__toString` when present) in site-deterministic order.
+    test-real-derivation-singleton-served = {
+      expr =
+        let
+          r = mint (withKinds [ (em "s1" { content.pkg = pkgs.hello; }) ]);
+        in
+        {
+          isDrv = (r.nodes.n.content.pkg.type or null) == "derivation";
+          outPathEq = r.nodes.n.content.pkg.outPath == pkgs.hello.outPath;
+          ctx = ctxN r.nodes.n.content.pkg.outPath;
+          sites = r.sites.n;
+        };
+      expected = {
+        isDrv = true;
+        outPathEq = true;
+        ctx = 1;
+        sites = [ "s1" ];
+      };
+    };
+    test-real-derivation-string-control = {
+      expr =
+        let
+          r = mint (withKinds [ (em "s1" { content.pkg = "${pkgs.hello}"; }) ]);
+        in
+        {
+          valEq = r.nodes.n.content.pkg == pkgs.hello.outPath;
+          ctx = ctxN r.nodes.n.content.pkg;
+        };
+      expected = {
+        valEq = true;
+        ctx = 1;
+      };
+    };
+    test-real-derivation-same-outpath-collapses = {
+      expr =
+        let
+          r = mint (withKinds [
+            (em "s1" { content.pkg = pkgs.hello; })
+            (em "s2" { content.pkg = pkgs.hello; })
+          ]);
+        in
+        {
+          outPathEq = r.nodes.n.content.pkg.outPath == pkgs.hello.outPath;
+          ctx = ctxN r.nodes.n.content.pkg.outPath;
+          sites = r.sites.n;
+        };
+      expected = {
+        outPathEq = true;
+        ctx = 1;
+        sites = [
+          "s1"
+          "s2"
+        ];
+      };
+    };
+    test-real-derivation-nested-in-record-and-list-singletons-served = {
+      expr =
+        let
+          rRec = mint (withKinds [
+            (em "s1" {
+              content.cfg = {
+                pkg = pkgs.hello;
+              };
+            })
+          ]);
+          rList = mint (withKinds [ (em "s1" { content.pkgs = [ pkgs.hello ]; }) ]);
+        in
+        {
+          recOutEq = rRec.nodes.n.content.cfg.pkg.outPath == pkgs.hello.outPath;
+          recCtx = ctxN rRec.nodes.n.content.cfg.pkg.outPath;
+          listOutEq = (builtins.head rList.nodes.n.content.pkgs).outPath == pkgs.hello.outPath;
+          listCtx = ctxN (builtins.head rList.nodes.n.content.pkgs).outPath;
+        };
+      expected = {
+        recOutEq = true;
+        recCtx = 1;
+        listOutEq = true;
+        listCtx = 1;
+      };
+    };
+    test-real-derivation-outpath-as-identifier-and-relatum = {
+      expr =
+        let
+          r = mint (withKinds [
+            (em "s0" {
+              pass = 0;
+              identifier = pkgs.hello.outPath;
+            })
+            (em "s1" {
+              pass = 1;
+              identifier = "consumer";
+              relata.dep = pkgs.hello.outPath;
+            })
+          ]);
+        in
+        {
+          nodeCount = builtins.length (builtins.attrNames r.nodes);
+          edgeCount = builtins.length r.edges;
+          edgeToCtx = ctxN (builtins.head r.edges).to;
+        };
+      expected = {
+        nodeCount = 2;
+        edgeCount = 1;
+        edgeToCtx = 1;
+      };
+    };
+    test-built-fod-contextful-kept-before-plain-twin-served = {
+      expr =
+        let
+          r = mint (withKinds [
+            (em "s1" { content.pkg = fod1; })
+            (em "s2" { content.pkg = plainDrv; })
+          ]);
+        in
+        {
+          ctx = ctxN r.nodes.n.content.pkg.outPath;
+          sites = r.sites.n;
+        };
+      expected = {
+        ctx = 1;
+        sites = [
+          "s1"
+          "s2"
+        ];
+      };
+    };
+    test-derivation-with-toString-contextful-kept-before-plain-twin-served = {
+      expr =
+        let
+          r = mint (withKinds [
+            (em "s1" { content.pkg = fod1Str; })
+            (em "s2" { content.pkg = plainDrvStr; })
+          ]);
+        in
+        ctxN r.nodes.n.content.pkg.outPath;
+      expected = 1;
+    };
+    test-derivation-with-toString-same-outpath-kept-toString-ctx-served = {
+      expr =
+        let
+          r = mint (withKinds [
+            (em "s1" { content.pkg = fod1ToStrCtx; })
+            (em "s2" { content.pkg = fod1Str; })
+          ]);
+        in
+        ctxN (toString r.nodes.n.content.pkg);
+      expected = 1;
+    };
+    # Caller-visible laziness change: graph-shell forcing does not walk caller `content` payloads,
+    # so throws inside unshared content fields, unread `outPath`s, or unread derivation body fields
+    # are served until a consumer demands them.
+    test-unread-content-poison-stays-unforced-until-read = {
+      expr =
+        let
+          rScalar = mint (withKinds [ (em "s1" { content.bad = throw "unread-scalar"; }) ]);
+          rComp = mint (withKinds [
+            (em "s1" {
+              content.r = {
+                bad = throw "unread-composite";
+              };
+            })
+          ]);
+          rDrvOut = mint (withKinds [
+            (em "s1" {
+              content.bad = {
+                type = "derivation";
+                outPath = throw "unread-outPath";
+              };
+            })
+          ]);
+          rDrvBody = mint (withKinds [
+            (em "s1" {
+              content.pkg = pkgs.hello // {
+                extra = throw "unread-body";
+              };
+            })
+          ]);
+          rDrvBodyCollapse = mint (withKinds [
+            (em "s1" {
+              content.pkg = pkgs.hello // {
+                extra = throw "unread-body-1";
+              };
+            })
+            (em "s2" {
+              content.pkg = pkgs.hello // {
+                extra = throw "unread-body-2";
+              };
+            })
+          ]);
+          rBesideCollapse = mint (withKinds [
+            (em "s1" {
+              content = {
+                pkg = pkgs.hello;
+                poison = throw "unread-sibling";
+              };
+            })
+            (em "s2" { content.pkg = pkgs.hello; })
+          ]);
+        in
+        {
+          scalarKeys = builtins.attrNames rScalar.nodes.n.content;
+          compKeys = builtins.attrNames rComp.nodes.n.content;
+          drvOutKeys = builtins.attrNames rDrvOut.nodes.n.content;
+          drvBodyOutEq = rDrvBody.nodes.n.content.pkg.outPath == pkgs.hello.outPath;
+          drvBodyCollapseOutEq = rDrvBodyCollapse.nodes.n.content.pkg.outPath == pkgs.hello.outPath;
+          besideKeys = builtins.attrNames rBesideCollapse.nodes.n.content;
+        };
+      expected = {
+        scalarKeys = [ "bad" ];
+        compKeys = [ "r" ];
+        drvOutKeys = [ "bad" ];
+        drvBodyOutEq = true;
+        drvBodyCollapseOutEq = true;
+        besideKeys = [
+          "pkg"
+          "poison"
+        ];
+      };
+    };
+    # Colliding pointer-shared cycles and shared DAGs keep C++ `deepSeq` visited-pointer handling.
+    test-shared-cycle-and-dag-collapses-served = {
+      expr =
+        let
+          rCyc = mint (withKinds [
+            (em "s1" { content.c = sharedCycle; })
+            (em "s2" { content.c = sharedCycle; })
+          ]);
+          rDag = mint (withKinds [
+            (em "s1" { content.d = dag24; })
+            (em "s2" { content.d = dag24; })
+          ]);
+        in
+        {
+          cyc = builtins.isAttrs rCyc.nodes.n.content.c;
+          dag = builtins.isAttrs rDag.nodes.n.content.d;
+        };
+      expected = {
+        cyc = true;
+        dag = true;
+      };
     };
   };
 }

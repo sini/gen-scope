@@ -22,6 +22,7 @@
   genAlgebraSrc,
   # gen-identity, for the one cell that builds the SHIPPED assembly (`shipped` below).
   genIdentitySrc,
+  nixpkgsSrc,
   libSrc,
 }:
 let
@@ -941,6 +942,60 @@ let
     in
     builtins.length (builtins.attrNames r.nodes.n.content.s.self);
 
+  mintHelloSingle =
+    let
+      pkgs = import nixpkgsSrc { system = "x86_64-linux"; };
+      emit = content: {
+        pass = 0;
+        identifier = "n";
+        kind = "k";
+        relata = { };
+        inherit content;
+        site = "a";
+      };
+      rTop = shipped.mintStrata { } [ (emit { pkg = pkgs.hello; }) ];
+      rRec = shipped.mintStrata { } [
+        (emit {
+          cfg = {
+            pkg = pkgs.hello;
+          };
+        })
+      ];
+      rList = shipped.mintStrata { } [ (emit { pkgs = [ pkgs.hello ]; }) ];
+    in
+    rTop.nodes.n.content.pkg.outPath == pkgs.hello.outPath
+    && rRec.nodes.n.content.cfg.pkg.outPath == pkgs.hello.outPath
+    && (builtins.head rList.nodes.n.content.pkgs).outPath == pkgs.hello.outPath;
+
+  mintNestedStdenvFodCollapse =
+    let
+      pkgs = import nixpkgsSrc { system = "x86_64-linux"; };
+      mkFod =
+        tag:
+        pkgs.stdenv.mkDerivation {
+          name = "mint-process-fod";
+          dontUnpack = true;
+          buildCommand = "echo ${tag} > $out";
+          outputHashMode = "flat";
+          outputHashAlgo = "sha256";
+          outputHash = builtins.hashString "sha256" "mint-process-fixed-payload";
+        };
+      emit = site: drv: {
+        pass = 0;
+        identifier = "n";
+        kind = "k";
+        relata = { };
+        content.cfg = {
+          pkg = drv;
+        };
+        inherit site;
+      };
+    in
+    (shipped.mintStrata { } [
+      (emit "a" (mkFod "a"))
+      (emit "b" (mkFod "b"))
+    ]).strata;
+
   # One dedup group of `n` claims, each writing its own resource key: the
   # group's per-key combination over `n` keys and `n` contributors. The runner reads the
   # evaluator's function calls at three sizes and requires linear growth; a per-key scan of the
@@ -1236,5 +1291,9 @@ else if arm == "mint-disjoint-scan-1600" then
   mintDisjointCost "scan" 1600
 else if arm == "mint-cyclic" then
   mintCyclic
+else if arm == "mint-hello-single" then
+  mintHelloSingle
+else if arm == "mint-nested-stdenv-fod-collapse" then
+  mintNestedStdenvFodCollapse
 else
   throw "tests-process-cells: unknown arm '${arm}'"
