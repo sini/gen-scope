@@ -509,7 +509,9 @@
           answers mint-hello-single "$libSrc" true
           diesOnStackOverflow mint-nested-stdenv-fod-collapse "$libSrc"
           diesOnStackOverflow mint-hello-beside-nested-fod-collapse "$libSrc"
+          diesOnStackOverflow mint-hello-beside-bare-fod-collapse "$libSrc"
           diesOnStackOverflow mint-hello-beside-deep-fod-collapse "$libSrc"
+          diesOnStackOverflow mint-hello-beside-string-ctx-collapse "$libSrc"
 
           # Attributed bytes (envs + list + sets + values + symbols) from the last statsRun.
           attrBytes() {
@@ -546,8 +548,8 @@
           [ $((mk_b_400 - mk_b_200)) -lt $((2 * (mk_b_200 - mk_b_50))) ] || die mint-shared-keys-400 "attributed bytes grow faster than linear in keys: $mk_b_50 / $mk_b_200 / $mk_b_400"
 
           # 0/0 is a false pass: the runner must have executed every cell above.
-          [ "$ran" = "104" ] || die runner "expected 104 evaluations, ran $ran"
-          echo "tests-process: 104 cells, every exit read unpiped, every death on its named channel; nta-cyc channel: $(cat "$TMPDIR/channel-nta-cyc")" > $out
+          [ "$ran" = "106" ] || die runner "expected 106 evaluations, ran $ran"
+          echo "tests-process: 106 cells, every exit read unpiped, every death on its named channel; nta-cyc channel: $(cat "$TMPDIR/channel-nta-cyc")" > $out
         ''
         + ''
           cat "$out"

@@ -1036,9 +1036,49 @@ let
       }
     ]).strata;
 
-  # Deciding cell: differing bare derivations nested deeply (`p.q.r.s.t`) beside `big = pkgs.hello`
-  # exceed the shallow first look, so the merge falls back to whole-record deep forcing (including
-  # `big`) and aborts loudly on stack overflow rather than serving with silent context loss.
+  # Colliding composite beside `big = pkgs.hello` forces both whole records deeply (as on main),
+  # so bare FODs at `p.q` or `p.q.r.s.t` and a string with store context at `p.q` all abort loudly
+  # on stack overflow rather than serving with silent context loss.
+  mintHelloBesideBareFodCollapse =
+    let
+      pkgs = import nixpkgsSrc { system = "x86_64-linux"; };
+      mkBareFod =
+        tag:
+        builtins.derivation {
+          name = "mint-process-bare-fod";
+          system = "x86_64-linux";
+          builder = "/bin/sh";
+          args = [
+            "-c"
+            "echo ${tag} > $out"
+          ];
+          outputHashMode = "flat";
+          outputHashAlgo = "sha256";
+          outputHash = builtins.hashString "sha256" "mint-process-bare-payload";
+        };
+    in
+    (shipped.mintStrata { } [
+      {
+        pass = 0;
+        identifier = "n";
+        kind = "k";
+        relata = { };
+        content = {
+          big = pkgs.hello;
+          p.q = mkBareFod "a";
+        };
+        site = "a";
+      }
+      {
+        pass = 0;
+        identifier = "n";
+        kind = "k";
+        relata = { };
+        content.p.q = mkBareFod "b";
+        site = "b";
+      }
+    ]).strata;
+
   mintHelloBesideDeepFodCollapse =
     let
       pkgs = import nixpkgsSrc { system = "x86_64-linux"; };
@@ -1075,6 +1115,44 @@ let
         kind = "k";
         relata = { };
         content.p.q.r.s.t = mkBareFod "b";
+        site = "b";
+      }
+    ]).strata;
+
+  mintHelloBesideStringCtxCollapse =
+    let
+      pkgs = import nixpkgsSrc { system = "x86_64-linux"; };
+      ctxFod = builtins.derivation {
+        name = "mint-process-str-ctx";
+        system = "x86_64-linux";
+        builder = "/bin/sh";
+        args = [
+          "-c"
+          "echo ctx > $out"
+        ];
+        outputHashMode = "flat";
+        outputHashAlgo = "sha256";
+        outputHash = builtins.hashString "sha256" "mint-process-str-ctx-payload";
+      };
+    in
+    (shipped.mintStrata { } [
+      {
+        pass = 0;
+        identifier = "n";
+        kind = "k";
+        relata = { };
+        content = {
+          big = pkgs.hello;
+          p.q = "x";
+        };
+        site = "a";
+      }
+      {
+        pass = 0;
+        identifier = "n";
+        kind = "k";
+        relata = { };
+        content.p.q = (builtins.substring 0 0 ctxFod.outPath) + "x";
         site = "b";
       }
     ]).strata;
@@ -1436,8 +1514,12 @@ else if arm == "mint-nested-stdenv-fod-collapse" then
   mintNestedStdenvFodCollapse
 else if arm == "mint-hello-beside-nested-fod-collapse" then
   mintHelloBesideNestedFodCollapse
+else if arm == "mint-hello-beside-bare-fod-collapse" then
+  mintHelloBesideBareFodCollapse
 else if arm == "mint-hello-beside-deep-fod-collapse" then
   mintHelloBesideDeepFodCollapse
+else if arm == "mint-hello-beside-string-ctx-collapse" then
+  mintHelloBesideStringCtxCollapse
 else if arm == "mint-shared-emitters-2" then
   mintSharedEmitters 2 20
 else if arm == "mint-shared-emitters-50" then

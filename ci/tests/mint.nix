@@ -1076,17 +1076,12 @@ in
         ];
       };
     };
-    # Nested identical derivations inside colliding composites (record and list, with and without `big = pkgs.hello`) are served.
+    # Nested identical bare derivations inside colliding composites (record and list) are served, as on main.
     test-nested-same-derivation-in-colliding-composite-served = {
       expr =
         let
           rRec = mint (withKinds [
-            (em "s1" {
-              content = {
-                big = pkgs.hello;
-                p.q = fod1;
-              };
-            })
+            (em "s1" { content.p.q = fod1; })
             (em "s2" { content.p.q = fod1; })
           ]);
           rList = mint (withKinds [
@@ -1096,16 +1091,50 @@ in
         in
         {
           recCtx = ctxN rRec.nodes.n.content.p.q.outPath;
-          bigEq = rRec.nodes.n.content.big.outPath == pkgs.hello.outPath;
           listCtx = ctxN (builtins.head rList.nodes.n.content.p).outPath;
         };
       expected = {
         recCtx = 1;
-        bigEq = true;
         listCtx = 1;
       };
     };
-    # Bounded walk terminates on a two-set cycle and on a cycle containing a derivation.
+    # Two sets with `type = "derivation"` and a non-string `outPath` (a path), one carrying an extra
+    # attribute, compare equal under Nix `==` and are served in both emitter orders, as on main.
+    test-non-string-outpath-derivation-shaped-extra-attr-collapses-served = {
+      expr =
+        let
+          withExtra = {
+            type = "derivation";
+            outPath = /etc;
+            extra = 1;
+          };
+          withoutExtra = {
+            type = "derivation";
+            outPath = /etc;
+          };
+          rA = mint (withKinds [
+            (em "s1" { content.d = withExtra; })
+            (em "s2" { content.d = withoutExtra; })
+          ]);
+          rB = mint (withKinds [
+            (em "s1" { content.d = withoutExtra; })
+            (em "s2" { content.d = withExtra; })
+          ]);
+        in
+        {
+          aOut = rA.nodes.n.content.d.outPath == /etc;
+          aExtra = rA.nodes.n.content.d.extra;
+          bOut = rB.nodes.n.content.d.outPath == /etc;
+          bHasExtra = rB.nodes.n.content.d ? extra;
+        };
+      expected = {
+        aOut = true;
+        aExtra = 1;
+        bOut = true;
+        bHasExtra = false;
+      };
+    };
+    # Whole-record deep forcing terminates on pointer-shared two-set and derivation-bearing cycles, as on main.
     test-two-set-cycle-and-derivation-cycle-collapses-served = {
       expr =
         let

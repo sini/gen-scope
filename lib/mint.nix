@@ -496,37 +496,6 @@ builtins.mapAttrs
           && builtins.isString v.outPath;
         isComposite = v: builtins.isList v || (builtins.isAttrs v && !isDerivation v);
 
-        # Cheap first look over two equal colliding composites: walks both sides together without
-        # entering any derivation body and checks each derivation pair through `carried`. Returns
-        # `true` iff every branch reached a leaf or derivation; returns `false` if any composite
-        # remained unseen, in which case `mergeGroup` falls back to deep-forcing both whole records
-        # (unshared keys included) so nothing that whole-record forcing stops can serve unseen.
-        # No depth is promised as a contract.
-        checkComposite =
-          depth: a: b:
-          if builtins.isAttrs a then
-            if isDerivation a then
-              builtins.seq (carried a [ b ]) true
-            else if depth == 0 then
-              false
-            else
-              let
-                next = depth - 1;
-              in
-              builtins.all (k: checkComposite next a.${k} b.${k}) (attrNames a)
-          else if builtins.isList a then
-            if depth == 0 then
-              false
-            else
-              let
-                next = depth - 1;
-              in
-              builtins.all (i: checkComposite next (builtins.elemAt a i) (builtins.elemAt b i)) (
-                builtins.genList (i: i) (builtins.length a)
-              )
-          else
-            true;
-
         # Each kept string absorbs its twins' store contexts (`prelude.absorb`). Each kept top-level
         # derivation checks `outPath` contexts directly across `kept` and `twins` first (so a
         # derivation also carrying `__toString` cannot mask a differing `outPath` context),
@@ -644,10 +613,10 @@ builtins.mapAttrs
           # context loss by name.
           #
           # ★ STRINGS AND TOP-LEVEL DERIVATIONS ONLY, SO NO ARBITRARY CONTENT IS WALKED. Colliding
-          # composite values (lists or non-derivation attrsets) keep C++ `deepSeq` in `sameValue`
-          # before `==`, so nested real derivation collisions still stop loudly rather than losing
-          # context silently, while nested lists/sets of strings or bare derivations keep the first
-          # emitter's contexts only (open defect, stated in the README).
+          # composite values (lists or non-derivation attrsets) force both whole records deeply
+          # before `==` (with `deep` catching any later emitter that adds an unshared key), as on
+          # main, so nothing that whole-record forcing stops can serve silently; nested contexts
+          # that survive whole-record forcing are not promised (known open gap, stated in the README).
           #
           # Every shared key is discovered ONCE via `byKey` (`builtins.zipAttrsWith`, O(E · K))
           # rather than accumulating a list per collision, so colliding keys stay linear in both
@@ -669,13 +638,8 @@ builtins.mapAttrs
                           rv = r.content.${key};
                         in
                         if isComposite av && isComposite rv then
-                          if builtins.deepSeq av (builtins.deepSeq rv (av == rv)) then
-                            if checkComposite 3 av rv then
-                              a
-                            else
-                              builtins.deepSeq a.content (
-                                builtins.deepSeq r.content (if a.deep then a else a // { deep = true; })
-                              )
+                          if builtins.deepSeq a.content (builtins.deepSeq r.content (av == rv)) then
+                            if a.deep then a else a // { deep = true; }
                           else
                             throw (conflictingContribution first.identity key a.sites.${key} r.site)
                         else if av == rv then
