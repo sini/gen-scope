@@ -78,7 +78,33 @@ in
     )
     // builtins.foldl' (acc: name: acc // recordCells name F.records.${name}) { } (
       builtins.attrNames F.records
-    );
+    )
+    // {
+      # Omitted `eq` is distinct from explicitly passed `eq = null`: `eq = null` is not accepted.
+      test-inheritSet-explicit-null-eq-is-not-accepted = {
+        expr =
+          let
+            roots = genScope.mkRoots {
+              parentGraph = genScope.graph.node "a";
+              decls.a.supp = [
+                "x"
+                "y"
+              ];
+            };
+            ev = genScope.eval { } {
+              children = _: _: { };
+              imports = _: _: [ ];
+              marks = _: _: [ ];
+              supp = genScope.inheritSet { eq = null; } (node: node.decls.supp or null);
+            } roots;
+          in
+          builtins.length (ev.get "a" "supp");
+        expectedError = {
+          type = "TypeError";
+          msg = "attempt to call something which is not a function";
+        };
+      };
+    };
 
   # ── THE IDENTIFIER DOORS ──
   # A record handed where a node identifier goes — the node VALUE, typically — used to abort past

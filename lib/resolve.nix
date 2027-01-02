@@ -169,13 +169,14 @@ let
     {
       extract,
       eq ? (a: b: a == b),
-    }:
+    }@args:
     self: id:
     let
       all = inheritAll { inherit extract; } self id;
+      len = builtins.length all;
       # One index list, shared by every element's look-back. A per-element prefix would be the
       # Theta(n^2) allocation this replaces, so the prefix is expressed as the `j < i` guard below.
-      idx = prelude.genList (i: i) (builtins.length all);
+      idx = prelude.genList (i: i) len;
     in
     # First-occurrence dedup, INDEX-BASED, the shape `mkRoots`' `nodeOrder` ships: one pass
     # emitting each element no earlier element is equivalent to. The fold form it replaces re-copied
@@ -184,13 +185,13 @@ let
     # to 1.05 per doubling and holds the prior fold, kept there as an arm, to exceeding the same
     # budget in the same run.
     #
-    # ★ ONLY HALF OF `nodeOrder`'s REMEDY CARRIES OVER, and the half that does not is the reason
-    # this is still quadratic in COMPARISONS. That constructor dedups vertex ids — STRINGS under
-    # `==` — so it can record first positions in a `listToAttrs` and read them back in O(1). Here
-    # the elements are arbitrary values and `eq` is a CALLER-SUPPLIED predicate, so there is no key
-    # to index by and the scan is pairwise. That is the specified semantics rather than a residue:
-    # the pairwise cost is `eq`'s, the way n(n-1)/2 edges are a clique's. Indexing it would mean
-    # taking a key function in this signature, which is a different surface than the one documented.
+    # ★ OMITTED DEFAULT `eq` (`!(args ? eq)`) FOLLOWS ADR-0034'S STRINGS-ONLY KEPT-VALUE RULE (as
+    # `combines.setUnion` does): strings equal by text absorb every later twin's store-path string
+    # context onto the first occurrence via `prelude.absorb`, grouped by context-free text
+    # (`prelude.groupBy`) while preserving nearest-first order. Non-strings keep index-based `==`
+    # dedup with no arbitrary deep walk (the stated non-string boundary), and an explicitly passed
+    # `eq` (`args ? eq`, including invalid values such as `null`) runs the caller's predicate
+    # verbatim with no context attached across custom-equality strings.
     #
     # ★ SCANNING EVERY EARLIER ELEMENT AND SCANNING ONLY THE KEPT ONES SELECT THE SAME FIRSTS,
     # BECAUSE `eq` IS AN EQUIVALENCE. This is the set discipline stated above — an idempotent,
@@ -198,13 +199,58 @@ let
     # to be for the result to mean anything, and under transitivity a dropped element's class is
     # represented by the kept element it was dropped for. A caller passing a NON-transitive relation
     # would see this and the fold disagree, and would already have had no set.
-    prelude.concatMap (
-      i:
+    if args ? eq then
+      prelude.concatMap (
+        i:
+        let
+          x = builtins.elemAt all i;
+        in
+        prelude.optional (!(builtins.any (j: j < i && eq (builtins.elemAt all j) x) idx)) x
+      ) idx
+    else if len < 2 then
+      all
+    else
       let
-        x = builtins.elemAt all i;
+        tagged = map (i: {
+          inherit i;
+          v = builtins.elemAt all i;
+        }) idx;
+        parts = prelude.partition (t: builtins.isString t.v) tagged;
+        absorbSite = {
+          fn = "gen-scope.inheritSet";
+          subject = "an inherited set";
+          at = "";
+        };
+        byText = prelude.groupBy (t: builtins.unsafeDiscardStringContext t.v) parts.right;
+        keptStrings = map (
+          g:
+          let
+            first = prelude.head g;
+            twins = map (t: t.v) (prelude.tail g);
+          in
+          {
+            inherit (first) i;
+            v = prelude.absorb absorbSite first.v twins;
+          }
+        ) (prelude.attrValues byText);
+        others = parts.wrong;
+        oIdx = prelude.genList (i: i) (builtins.length others);
+        keptOthers = prelude.concatMap (
+          k:
+          let
+            t = builtins.elemAt others k;
+          in
+          prelude.optional (!(builtins.any (j: j < k && (builtins.elemAt others j).v == t.v) oIdx)) t
+        ) oIdx;
+        kept =
+          if parts.right == [ ] then
+            keptOthers
+          else if others == [ ] then
+            prelude.sort (a: b: a.i < b.i) keptStrings
+          else
+            prelude.sort (a: b: a.i < b.i) (keptStrings ++ keptOthers);
       in
-      prelude.optional (!(builtins.any (j: j < i && eq (builtins.elemAt all j) x) idx)) x
-    ) idx;
+      map (t: t.v) kept;
 
   # ── THE CIRCULAR ATTRIBUTE — A KIND-TAGGED DECLARATION, EVALUATED AT THE EVALUATOR ──
   #
