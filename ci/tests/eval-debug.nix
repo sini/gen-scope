@@ -659,5 +659,116 @@ in
         spawn = false;
       };
     };
+
+    # F6: an NTA group whose key is read via `self.getNta` from a sibling group is answered
+    # without a false cycle on the check stack (red before `r2-edit`).
+    test-nta-group-key-via-getNta-reports-no-false-cycle = {
+      expr =
+        let
+          ad = at: {
+            attr = "defs";
+            def = 0;
+            inherit at;
+          };
+          ev =
+            evalDebug { }
+              {
+                imports = _: _: [ ];
+                children = _: _: { };
+                defs = _: _: [
+                  {
+                    a = 1;
+                    b = 2;
+                  }
+                ];
+                label = _: _: "lab";
+                probe = _: _: 3;
+              }
+              {
+                nodes.r = {
+                  id = "r";
+                  kind = "fam";
+                  parent = null;
+                  decls = { };
+                };
+                nodeOrder = [ "r" ];
+                kinds = genScope.mkKinds [
+                  (genScope.mkKind {
+                    nta.fam =
+                      self: id:
+                      if id != "r" then
+                        { }
+                      else
+                        {
+                          first.seed = [ (ad [ "a" ]) ];
+                          second.${self.getNta "fam" "first" "seed" "label"} = [ (ad [ "b" ]) ];
+                        };
+                  } "fam")
+                ];
+              };
+        in
+        ev.get (genScope.mintNtaId {
+          host = "r";
+          name = "fam";
+          group = "second";
+          key = "lab";
+        }) "probe";
+      expected = 3;
+    };
+
+    # F6: an NTA group whose keys come from reading `(self.get host "nta-children").fam.first`
+    # is answered without a false cycle on the check stack (red before `r2-edit`).
+    test-nta-group-key-via-nta-children-channel-reports-no-false-cycle = {
+      expr =
+        let
+          ad = at: {
+            attr = "defs";
+            def = 0;
+            inherit at;
+          };
+          ev =
+            evalDebug { }
+              {
+                imports = _: _: [ ];
+                children = _: _: { };
+                defs = _: _: [
+                  {
+                    a = 1;
+                    b = 2;
+                  }
+                ];
+                probe = _: _: 3;
+              }
+              {
+                nodes.r = {
+                  id = "r";
+                  kind = "fam";
+                  parent = null;
+                  decls = { };
+                };
+                nodeOrder = [ "r" ];
+                kinds = genScope.mkKinds [
+                  (genScope.mkKind {
+                    nta.fam =
+                      self: id:
+                      if id != "r" then
+                        { }
+                      else
+                        {
+                          first.seed = [ (ad [ "a" ]) ];
+                          second = builtins.mapAttrs (_: _: [ (ad [ "b" ]) ]) (self.get "r" "nta-children").fam.first;
+                        };
+                  } "fam")
+                ];
+              };
+        in
+        ev.get (genScope.mintNtaId {
+          host = "r";
+          name = "fam";
+          group = "second";
+          key = "seed";
+        }) "probe";
+      expected = 3;
+    };
   };
 }

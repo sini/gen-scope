@@ -1130,5 +1130,133 @@ in
         msg = exactly "gen-scope: cycle detected: nta:1:x3:sub1:g1:a -> nta:1:x3:sub1:g1:a";
       };
     };
+
+    # F7: a missing id requested inside a host's NTA builder is refused by name on the check stack
+    # rather than silently served (red before `r2-edit`).
+    test-evalDebug-ghost-id-read-inside-nta-builder-refuses-by-name = {
+      expr =
+        let
+          ad = at: {
+            attr = "defs";
+            def = 0;
+            inherit at;
+          };
+          ev =
+            genScope.evalDebug { }
+              {
+                imports = _: _: [ ];
+                children = _: _: { };
+                defs = _: _: [
+                  {
+                    a = 1;
+                    b = 2;
+                  }
+                ];
+                label = _: _: "lab";
+                probe = _: _: 3;
+              }
+              {
+                nodes.r = {
+                  id = "r";
+                  kind = "fam";
+                  parent = null;
+                  decls = { };
+                };
+                nodeOrder = [ "r" ];
+                kinds = genScope.mkKinds [
+                  (genScope.mkKind {
+                    nta.fam =
+                      self: id:
+                      if id != "r" then
+                        { }
+                      else
+                        {
+                          first.seed = [ (ad [ "a" ]) ];
+                          second.${self.get "nobody" "label"} = [ (ad [ "b" ]) ];
+                        };
+                  } "fam")
+                ];
+              };
+        in
+        ev.get (genScope.mintNtaId {
+          host = "r";
+          name = "fam";
+          group = "second";
+          key = "lab";
+        }) "probe";
+      expectedError = {
+        type = "ThrownError";
+        msg = exactly "gen-scope: node 'nobody' not reachable from roots";
+      };
+    };
+    test-evalDebug-missing-nta-key-read-inside-nta-builder-refuses-by-name = {
+      expr =
+        let
+          ad = at: {
+            attr = "defs";
+            def = 0;
+            inherit at;
+          };
+          missing = genScope.mintNtaId {
+            host = "r";
+            name = "fam";
+            group = "first";
+            key = "zz";
+          };
+          ev =
+            genScope.evalDebug { }
+              {
+                imports = _: _: [ ];
+                children = _: _: { };
+                defs = _: _: [
+                  {
+                    a = 1;
+                    b = 2;
+                  }
+                ];
+                label = _: _: "lab";
+                probe = _: _: 3;
+              }
+              {
+                nodes.r = {
+                  id = "r";
+                  kind = "fam";
+                  parent = null;
+                  decls = { };
+                };
+                nodeOrder = [ "r" ];
+                kinds = genScope.mkKinds [
+                  (genScope.mkKind {
+                    nta.fam =
+                      self: id:
+                      if id != "r" then
+                        { }
+                      else
+                        {
+                          first.seed = [ (ad [ "a" ]) ];
+                          second.${self.get missing "label"} = [ (ad [ "b" ]) ];
+                        };
+                  } "fam")
+                ];
+              };
+        in
+        ev.get (genScope.mintNtaId {
+          host = "r";
+          name = "fam";
+          group = "second";
+          key = "lab";
+        }) "probe";
+      expectedError = {
+        type = "ThrownError";
+        msg = exactly "gen-scope.nta: node '${
+          genScope.mintNtaId {
+            host = "r";
+            name = "fam";
+            group = "first";
+            key = "zz";
+          }
+        }' not reachable: NTA 'fam' on host 'r' yields group 'first' with no key 'zz'";
+      };
+    };
   };
 }
