@@ -630,6 +630,11 @@ builtins.mapAttrs
                 foldl'
                   (
                     acc: r:
+                    let
+                      # Forced lazily and at most once per emitter when a composite key collides, so
+                      # K colliding composite keys on one emitter walk `r.content` once (O(K), not O(K^2)).
+                      whole = builtins.deepSeq r.content true;
+                    in
                     foldl' (
                       a: key:
                       if a.content ? ${key} then
@@ -638,7 +643,7 @@ builtins.mapAttrs
                           rv = r.content.${key};
                         in
                         if isComposite av && isComposite rv then
-                          if builtins.deepSeq a.content (builtins.deepSeq r.content (av == rv)) then
+                          if (a.deep || builtins.deepSeq a.content true) && whole && av == rv then
                             if a.deep then a else a // { deep = true; }
                           else
                             throw (conflictingContribution first.identity key a.sites.${key} r.site)
