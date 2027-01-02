@@ -3320,6 +3320,19 @@ let
       # different graph.
       runAttributes = effectiveAttributes "evalDebug" checked attributes;
 
+      grownNode = import ./grown-node.nix;
+      grounded =
+        if parseParent == null then
+          null
+        else
+          grownNode.parentGrounds {
+            nodes = roots;
+            inherit
+              parseParent
+              decodeNta
+              ;
+          };
+
       # The debug evaluator resolves on DEMAND only — it refuses materialization outright — so it
       # takes the demanding arm, which is the arm its inline copy carried.
       childRecordsStrict = childRecordsOf {
@@ -3327,8 +3340,9 @@ let
         requireChildrenAttribute = true;
         onDemand = ntaOnDemandOf (checked.kinds or null) checked.nodes;
       };
-      mkSelf =
-        visited: traceList:
+      mkSelf = visited: traceList: mkSelfWith visited traceList { };
+      mkSelfWith =
+        visited: traceList: known:
         let
           # THE TRACE IS A RESULT, NOT A THROW FRAGMENT. `getTraced` answers with the read path
           # AND the value, and the path is readable WITHOUT forcing the value — so the trace is
@@ -3349,12 +3363,15 @@ let
           # any, is never re-read through it.
           applyTraced =
             id: at: attrName: traceEntry: path:
+            applyTracedKnown { } id at attrName traceEntry path;
+          applyTracedKnown =
+            fnKnown: id: at: attrName: traceEntry: path:
             if visited ? ${traceEntry} then
               throw "gen-scope: cycle detected: ${builtins.concatStringsSep " -> " path}"
             else
               let
                 fn = runAttributes.${attrName};
-                s = mkSelf (visited // { ${traceEntry} = true; }) path;
+                s = mkSelfWith (visited // { ${traceEntry} = true; }) path fnKnown;
               in
               # The debug evaluator's production reading of a circular declaration is the
               # per-instance ascent: its fresh-self-per-get shadow stack already detects the
@@ -3376,46 +3393,62 @@ let
               else
                 fn s id;
 
-          # Ground a `parseParent` chain before descending it, so a cycle or unresolvable parent
-          # refuses catchably instead of diverging into stack overflow (same rule as `grown-node.nix`).
-          parentGrounds =
-            seen: pid:
-            if roots ? ${pid} then
-              true
-            else if builtins.elem pid seen then
-              false
-            else
-              let
-                t = decodeNta pid;
-              in
-              if t != null then
-                parentGrounds ([ pid ] ++ seen) t.host
-              else
-                let
-                  up = parseParent pid;
-                in
-                if up == null then false else parentGrounds ([ pid ] ++ seen) up;
-
-          # Shared membership and record lookup for `evalDebug`'s `node` and `tracedCell`:
-          # - Registered root -> `roots.${id}` (O(1), forces no unrelated root or child).
-          # - Valid `nta` child -> `ntaTarget` / `ntaLookup` (proves group & key membership, reusing
-          #   `ntaMember`'s named refusals on absent groups/keys; an `nta`-shaped id whose host
-          #   declares no such NTA refuses as unreachable without asking for `parseParent`).
-          # - Non-root with `parseParent` -> grounds the parent chain first, then checks the
-          #   parent's `childRecordsStrict` (missing child or null/ungrounded parent refuses by name).
+          # Shared membership, record, and `nta`-coordinate lookup for `evalDebug`'s `node` and
+          # `tracedCell`, returning `{ record; at; }`:
+          # - Registered root -> `{ record = roots.${id}; at = null; }` (O(1), forces no unrelated root or child).
+          # - Valid `nta` child -> `ntaTarget` / `ntaLookup` once (proves group & key membership and
+          #   carries `at = nta` directly, so `tracedCell` never re-decodes with `ntaCoords`).
+          # - Non-root with `parseParent` -> grounds the chain once via `grown-node.nix`'s
+          #   `parentGrounds`, then descends linearly: each ancestor is resolved once and held in
+          #   `known` while reading its `childRecordsStrict`, avoiding O(depth^2) grounding and
+          #   multi-channel ancestry fan-out.
           # - Non-root without `parseParent`: refuses as unreachable when the scope declares no
           #   spawn channel, and preserves `evalDebug`'s documented non-root boundary (`evalDebug
           #   requires parseParent for non-root nodes`) when spawns are declared.
-          resolveDebugNode =
+          resolveDebug =
             s: id:
+            let
+              # Linear descent for a `parseParent` chain already grounded at the entry.
+              descend =
+                curId:
+                if roots ? ${curId} then
+                  {
+                    record = roots.${curId};
+                    at = null;
+                  }
+                else if decodeNta curId != null then
+                  resolveDebug s curId
+                else
+                  let
+                    parentId = parseParent curId;
+                    parent = descend parentId;
+                    sParent = if roots ? ${parentId} then s else mkSelfWith visited traceList { ${parentId} = parent; };
+                    all = childRecordsStrict sParent parentId;
+                    childRec =
+                      (all.raw or all).nodes.${curId}
+                        or (throw "gen-scope: node '${curId}' not reachable (parent: ${parentId})");
+                  in
+                  {
+                    record = childRec;
+                    at = null;
+                  };
+            in
             if roots ? ${id} then
-              roots.${id}
+              {
+                record = roots.${id};
+                at = null;
+              }
+            else if known ? ${id} then
+              known.${id}
             else
               let
                 nta = ntaTarget (checked.kinds or null) checked.nodes runAttributes s id;
               in
               if nta != null then
-                ntaLookup id nta
+                {
+                  record = ntaLookup id nta;
+                  at = nta;
+                }
               else if decodeNta id != null then
                 throw "gen-scope: node '${id}' not reachable"
               else if parseParent != null then
@@ -3424,18 +3457,30 @@ let
                 in
                 if parentId == null then
                   throw "gen-scope: node '${id}' not reachable"
-                else if !(parentGrounds [ id ] parentId) then
+                else if !(grounded { ${id} = true; } parentId) then
                   throw "gen-scope: node '${id}' not reachable (parent: ${parentId}) — '${parentId}' does not resolve either: its `parseParent` chain reaches no root. A parent naming a node the scope cannot ground is the same user error as a parent that does not carry the child, and it is refused the same way."
                 else
-                  let
-                    all = childRecordsStrict s parentId;
-                  in
-                  (all.raw or all).nodes.${id}
-                    or (throw "gen-scope: node '${id}' not reachable (parent: ${parentId})")
+                  descend id
               else if !(runAttributes ? ${spawnChannel}) then
                 throw "gen-scope: node '${id}' not reachable"
               else
                 throw "gen-scope: evalDebug requires parseParent for non-root nodes";
+
+          applyChannel =
+            fnKnown: s: id: at: attrName: traceEntry: path:
+            if attrName == spawnChannel && parseParent != null then
+              grownNode.checked {
+                inherit parseParent;
+                nodes = roots;
+                channelOf = host: s._childSet host spawnChannel;
+                inherit decodeNta;
+                ntaHolds =
+                  t:
+                  runAttributes ? ${ntaChannel}
+                  && grownNode.holds structural.ntaCandidatesMarker (s._childSet t.host ntaChannel) t;
+              } id (applyTracedKnown fnKnown id at attrName traceEntry path)
+            else
+              applyTracedKnown fnKnown id at attrName traceEntry path;
 
           # The read path and the memo cell's value; `getTraced` publishes it, `_childSet` keeps it.
           tracedCell =
@@ -3455,28 +3500,22 @@ let
                     throw (unknownAttribute id attrName)
                   else if visited ? ${traceEntry} then
                     throw "gen-scope: cycle detected: ${builtins.concatStringsSep " -> " path}"
+                  else if roots ? ${id} then
+                    applyChannel { } (mkSelf visited traceList) id null attrName traceEntry path
+                  else if known ? ${id} then
+                    applyChannel { ${id} = known.${id}; } (mkSelfWith visited traceList
+                      known
+                    ) id known.${id}.at attrName traceEntry path
                   else
                     let
                       s = mkSelf visited traceList;
-                      isRoot = roots ? ${id};
-                      resolved = if isRoot then roots.${id} else resolveDebugNode s id;
-                      # `getHostAt`'s coordinates: only non-null for verified non-root `nta` children.
-                      at = if isRoot then null else ntaCoords (checked.kinds or null) checked.nodes runAttributes s id;
+                      resolved = resolveDebug s id;
+                      held = {
+                        ${id} = resolved;
+                      };
                     in
-                    builtins.seq resolved (
-                      if attrName == spawnChannel && parseParent != null then
-                        (import ./grown-node.nix).checked {
-                          inherit parseParent;
-                          nodes = roots;
-                          channelOf = host: s._childSet host spawnChannel;
-                          inherit decodeNta;
-                          ntaHolds =
-                            t:
-                            runAttributes ? ${ntaChannel}
-                            && (import ./grown-node.nix).holds structural.ntaCandidatesMarker (s._childSet t.host ntaChannel) t;
-                        } id (applyTraced id at attrName traceEntry path)
-                      else
-                        applyTraced id at attrName traceEntry path
+                    builtins.seq resolved.record (
+                      applyChannel held (mkSelfWith visited traceList held) id resolved.at attrName traceEntry path
                     );
               }
             );
@@ -3595,7 +3634,17 @@ let
           # The read path this accessor was reached along, as a value.
           trace = traceList;
 
-          node = callerId: resolveDebugNode (mkSelf visited traceList) (identifier "self.node" callerId);
+          node =
+            callerId:
+            let
+              id = identifier "self.node" callerId;
+            in
+            if roots ? ${id} then
+              roots.${id}
+            else if known ? ${id} then
+              known.${id}.record
+            else
+              (resolveDebug (mkSelf visited traceList) id).record;
 
           # The production accessor's two demand forms, with the same refusals.
           get =

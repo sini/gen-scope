@@ -22,6 +22,36 @@ rec {
     in
     product ? ${t.name} && group != null && members ? ${t.key};
 
+  # Ground a `parseParent` chain before descending it: walk up to a root (crossing `nta` host hops
+  # when `decodeNta` is supplied) with an attrset `seen` table so cycles and unresolvable chains
+  # refuse in O(depth) without forcing any record.
+  parentGrounds =
+    {
+      nodes,
+      parseParent,
+      decodeNta ? (_: null),
+    }:
+    let
+      go =
+        seen: pid:
+        if nodes ? ${pid} then
+          true
+        else if seen ? ${pid} then
+          false
+        else
+          let
+            t = decodeNta pid;
+          in
+          if t != null then
+            go (seen // { ${pid} = true; }) t.host
+          else
+            let
+              up = parseParent pid;
+            in
+            if up == null then false else go (seen // { ${pid} = true; }) up;
+    in
+    go;
+
   # A host's children are refused where `parseParent` gives an id to another host that spawned it too:
   # a read of that id answers the other record. `raw` is unchecked, for the lookup and the walk.
   checked =
@@ -364,17 +394,13 @@ rec {
       # This grounds the chain first: walk `parseParent` up to a root, and refuse by name
       # when it runs out or turns back on itself. Cost is O(depth) over ids, forcing no
       # record, against the child-record read it guards.
-      parentGrounds =
-        seen: pid:
-        if nodes ? ${pid} || decodeNta pid != null then
-          true
-        else if builtins.elem pid seen then
-          false
-        else
-          let
-            up = parseParent pid;
-          in
-          if up == null then false else parentGrounds ([ pid ] ++ seen) up;
+      grounded = parentGrounds {
+        inherit
+          nodes
+          parseParent
+          decodeNta
+          ;
+      };
 
       unreachable = id: throw "gen-scope: node '${id}' not reachable from roots";
       # The kinds below which an `nta` channel can grow a host that spawns. A grown child has its host's
@@ -507,7 +533,7 @@ rec {
       # The node `parseParent` places under `parentId`.
       under =
         id: parentId:
-        if !(parentGrounds [ id ] parentId) then
+        if !(grounded { ${id} = true; } parentId) then
           throw "gen-scope: node '${id}' not reachable (parent: ${parentId}) — '${parentId}' does not resolve either: its `parseParent` chain reaches no root. A parent naming a node the scope cannot ground is the same user error as a parent that does not carry the child, and it is refused the same way."
         else
           let
