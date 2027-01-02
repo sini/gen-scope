@@ -96,7 +96,8 @@ in
       in
       {
         inherit (checked) __contract __functionArgs;
-        __functor = _: o: if o == { } then empty else checked o;
+        # Key-only emptiness check: `o == { }` probes `o.type`, forcing a throwing `type` option before the closed-door check.
+        __functor = _: o: if builtins.isAttrs o && builtins.attrNames o == [ ] then empty else checked o;
       }
     else
       throw "gen-scope door.nix: ${doorName name} takes ${toString n} positional operands; a door past two states its record instead";

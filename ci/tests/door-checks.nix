@@ -419,5 +419,47 @@ in
         unknown = true;
       };
     };
+
+    # Key-only emptiness check on `lib/door.nix`'s options fast path: a throwing unknown option
+    # named `type` must reach `checked` without its value being forced (matching `tape`), while
+    # `{ }` takes the empty fast path and non-sets still reach `checked`.
+    test-options-door-fast-path-does-not-probe-option-type = {
+      expr =
+        let
+          stubPrelude = {
+            door = spec: _body: {
+              __contract = spec;
+              __functionArgs = { };
+              __functor =
+                _: o:
+                if builtins.isAttrs o then
+                  "checked:" + builtins.concatStringsSep "," (builtins.attrNames o)
+                else
+                  "non-set:" + builtins.typeOf o;
+            };
+          };
+          doorLib = import ../../lib/door.nix { prelude = stubPrelude; };
+          wrapped = doorLib.options "probe" [ "a" "b" ] (
+            {
+              a,
+              b,
+              opt ? 0,
+            }:
+            opt + a + b
+          );
+        in
+        {
+          emptyFastPath = wrapped { } 1 2;
+          typeReachedChecked = wrapped { type = throw "door-opt-type-poison"; };
+          tapeReachedChecked = wrapped { tape = throw "door-opt-tape-poison"; };
+          nonSetReachedChecked = wrapped 42;
+        };
+      expected = {
+        emptyFastPath = 3;
+        typeReachedChecked = "checked:type";
+        tapeReachedChecked = "checked:tape";
+        nonSetReachedChecked = "non-set:int";
+      };
+    };
   };
 }
