@@ -3320,18 +3320,93 @@ let
       # different graph.
       runAttributes = effectiveAttributes "evalDebug" checked attributes;
 
-      grownNode = import ./grown-node.nix;
-      grounded =
-        if parseParent == null then
-          null
+      # One lazy, memoized production evaluator over the exact same inputs, used ONLY to verify
+      # non-root node membership on by-id reads (`get`, `getTraced.value`, `getRepresentative`):
+      # - Refuses exactly the ids `eval` refuses (roots, placed spawns, unplaced spawns via the
+      #   spawn index, and NTA children via memoized `ntaTarget` / `ntaLookup`).
+      # - Runs outside `evalDebug`'s shadow stack (`visited` / `traceList`), so membership checks
+      #   never inject false cycle edges and never truncate true cycle traces.
+      # - Never composes the user's `children` channel when checking spawn membership.
+      # `evalDebug.node` and composed reads (`_childRecords` / `childrenIds`) keep their existing
+      # `parseParent` boundary untouched.
+      membership = eval {
+        inherit
+          scope
+          attributes
+          parseParent
+          ;
+      };
+
+      # Verify non-root node `id` and return the attrset of node ids proven reachable along its
+      # chain (carried in `verified` so chains of debug reads verify each ancestor once, O(depth)).
+      # Placed spawned chains descend directly through `membership`'s memoized `spawnChannel`
+      # records (linear in depth, no `children` channel forced, no `claims` double-pass); unplaced
+      # ids, `nta` ids, ungrounded/cyclic `parseParent` chains, and missing children delegate to
+      # `membership.node id` so every refusal matches `eval` verbatim.
+      verifyNode =
+        id:
+        let
+          isNta = decodeNta id != null;
+          parentId = if parseParent == null then null else parseParent id;
+          # Linear placed-spawn walk using an attrset `seen` table (O(depth)): returns
+          # `{ node; ids; }` when every step from `cur` to a root or `nta` host is found in its
+          # parent's memoized `spawnChannel`, else `null` (caller delegates to `membership.node`).
+          walkPlaced =
+            seen: cur:
+            if roots ? ${cur} then
+              {
+                node = roots.${cur};
+                ids = { };
+              }
+            else if seen ? ${cur} then
+              null
+            else if decodeNta cur != null then
+              let
+                r = membership.node cur;
+              in
+              builtins.seq r {
+                node = r;
+                ids = {
+                  ${cur} = true;
+                };
+              }
+            else
+              let
+                p = parseParent cur;
+              in
+              if p == null then
+                null
+              else
+                let
+                  up = walkPlaced (seen // { ${cur} = true; }) p;
+                in
+                if up == null then
+                  null
+                else
+                  let
+                    ch = if roots ? ${p} then membership._childSet p spawnChannel else up.node._eval.${spawnChannel};
+                    nodes = (ch.raw or ch).nodes;
+                  in
+                  if nodes ? ${cur} then
+                    let
+                      r = nodes.${cur};
+                    in
+                    builtins.seq r {
+                      node = r;
+                      ids = up.ids // {
+                        ${cur} = true;
+                      };
+                    }
+                  else
+                    null;
+        in
+        if !isNta && parentId != null && runAttributes ? ${spawnChannel} then
+          let
+            found = walkPlaced { } id;
+          in
+          if found != null then found.ids else builtins.seq (membership.node id) { ${id} = true; }
         else
-          grownNode.parentGrounds {
-            nodes = roots;
-            inherit
-              parseParent
-              decodeNta
-              ;
-          };
+          builtins.seq (membership.node id) { ${id} = true; };
 
       # The debug evaluator resolves on DEMAND only — it refuses materialization outright — so it
       # takes the demanding arm, which is the arm its inline copy carried.
@@ -3342,7 +3417,7 @@ let
       };
       mkSelf = visited: traceList: mkSelfWith visited traceList { };
       mkSelfWith =
-        visited: traceList: known:
+        visited: traceList: verified:
         let
           # THE TRACE IS A RESULT, NOT A THROW FRAGMENT. `getTraced` answers with the read path
           # AND the value, and the path is readable WITHOUT forcing the value — so the trace is
@@ -3363,15 +3438,15 @@ let
           # any, is never re-read through it.
           applyTraced =
             id: at: attrName: traceEntry: path:
-            applyTracedKnown { } id at attrName traceEntry path;
-          applyTracedKnown =
-            fnKnown: id: at: attrName: traceEntry: path:
+            applyTracedWith verified id at attrName traceEntry path;
+          applyTracedWith =
+            nextVerified: id: at: attrName: traceEntry: path:
             if visited ? ${traceEntry} then
               throw "gen-scope: cycle detected: ${builtins.concatStringsSep " -> " path}"
             else
               let
                 fn = runAttributes.${attrName};
-                s = mkSelfWith (visited // { ${traceEntry} = true; }) path fnKnown;
+                s = mkSelfWith (visited // { ${traceEntry} = true; }) path nextVerified;
               in
               # The debug evaluator's production reading of a circular declaration is the
               # per-instance ascent: its fresh-self-per-get shadow stack already detects the
@@ -3393,95 +3468,6 @@ let
               else
                 fn s id;
 
-          # Shared membership, record, and `nta`-coordinate lookup for `evalDebug`'s `node` and
-          # `tracedCell`, returning `{ record; at; }`:
-          # - Registered root -> `{ record = roots.${id}; at = null; }` (O(1), forces no unrelated root or child).
-          # - Valid `nta` child -> `ntaTarget` / `ntaLookup` once (proves group & key membership and
-          #   carries `at = nta` directly, so `tracedCell` never re-decodes with `ntaCoords`).
-          # - Non-root with `parseParent` -> grounds the chain once via `grown-node.nix`'s
-          #   `parentGrounds`, then descends linearly: each ancestor is resolved once and held in
-          #   `known` while reading its `childRecordsStrict`, avoiding O(depth^2) grounding and
-          #   multi-channel ancestry fan-out.
-          # - Non-root without `parseParent`: refuses as unreachable when the scope declares no
-          #   spawn channel, and preserves `evalDebug`'s documented non-root boundary (`evalDebug
-          #   requires parseParent for non-root nodes`) when spawns are declared.
-          resolveDebug =
-            s: id:
-            let
-              # Linear descent for a `parseParent` chain already grounded at the entry.
-              descend =
-                curId:
-                if roots ? ${curId} then
-                  {
-                    record = roots.${curId};
-                    at = null;
-                  }
-                else if decodeNta curId != null then
-                  resolveDebug s curId
-                else
-                  let
-                    parentId = parseParent curId;
-                    parent = descend parentId;
-                    sParent = if roots ? ${parentId} then s else mkSelfWith visited traceList { ${parentId} = parent; };
-                    all = childRecordsStrict sParent parentId;
-                    childRec =
-                      (all.raw or all).nodes.${curId}
-                        or (throw "gen-scope: node '${curId}' not reachable (parent: ${parentId})");
-                  in
-                  {
-                    record = childRec;
-                    at = null;
-                  };
-            in
-            if roots ? ${id} then
-              {
-                record = roots.${id};
-                at = null;
-              }
-            else if known ? ${id} then
-              known.${id}
-            else
-              let
-                nta = ntaTarget (checked.kinds or null) checked.nodes runAttributes s id;
-              in
-              if nta != null then
-                {
-                  record = ntaLookup id nta;
-                  at = nta;
-                }
-              else if decodeNta id != null then
-                throw "gen-scope: node '${id}' not reachable"
-              else if parseParent != null then
-                let
-                  parentId = parseParent id;
-                in
-                if parentId == null then
-                  throw "gen-scope: node '${id}' not reachable"
-                else if !(grounded { ${id} = true; } parentId) then
-                  throw "gen-scope: node '${id}' not reachable (parent: ${parentId}) — '${parentId}' does not resolve either: its `parseParent` chain reaches no root. A parent naming a node the scope cannot ground is the same user error as a parent that does not carry the child, and it is refused the same way."
-                else
-                  descend id
-              else if !(runAttributes ? ${spawnChannel}) then
-                throw "gen-scope: node '${id}' not reachable"
-              else
-                throw "gen-scope: evalDebug requires parseParent for non-root nodes";
-
-          applyChannel =
-            fnKnown: s: id: at: attrName: traceEntry: path:
-            if attrName == spawnChannel && parseParent != null then
-              grownNode.checked {
-                inherit parseParent;
-                nodes = roots;
-                channelOf = host: s._childSet host spawnChannel;
-                inherit decodeNta;
-                ntaHolds =
-                  t:
-                  runAttributes ? ${ntaChannel}
-                  && grownNode.holds structural.ntaCandidatesMarker (s._childSet t.host ntaChannel) t;
-              } id (applyTracedKnown fnKnown id at attrName traceEntry path)
-            else
-              applyTracedKnown fnKnown id at attrName traceEntry path;
-
           # The read path and the memo cell's value; `getTraced` publishes it, `_childSet` keeps it.
           tracedCell =
             callerId: attrName:
@@ -3500,23 +3486,38 @@ let
                     throw (unknownAttribute id attrName)
                   else if visited ? ${traceEntry} then
                     throw "gen-scope: cycle detected: ${builtins.concatStringsSep " -> " path}"
-                  else if roots ? ${id} then
-                    applyChannel { } (mkSelf visited traceList) id null attrName traceEntry path
-                  else if known ? ${id} then
-                    applyChannel { ${id} = known.${id}; } (mkSelfWith visited traceList
-                      known
-                    ) id known.${id}.at attrName traceEntry path
                   else
                     let
-                      s = mkSelf visited traceList;
-                      resolved = resolveDebug s id;
-                      held = {
-                        ${id} = resolved;
-                      };
+                      isRoot = roots ? ${id};
+                      alreadyVerified = isRoot || verified ? ${id};
+                      nextVerified = if alreadyVerified then verified else verified // verifyNode id;
+                      # `getHostAt`'s coordinates: `null` for roots and non-`nta` ids; for a
+                      # verified non-root `nta` id, `decodeNta` already gives `{ host; name; group;
+                      # key; }` (spawned keys in `nta:` space are forbidden at registration).
+                      at =
+                        if isRoot then
+                          null
+                        else if runAttributes ? ${ntaChannel} && (checked.kinds or null) != null then
+                          decodeNta id
+                        else
+                          null;
+                      s = mkSelfWith visited traceList nextVerified;
+                      body =
+                        if attrName == spawnChannel && parseParent != null then
+                          (import ./grown-node.nix).checked {
+                            inherit parseParent;
+                            nodes = roots;
+                            channelOf = host: s._childSet host spawnChannel;
+                            inherit decodeNta;
+                            ntaHolds =
+                              t:
+                              runAttributes ? ${ntaChannel}
+                              && (import ./grown-node.nix).holds structural.ntaCandidatesMarker (s._childSet t.host ntaChannel) t;
+                          } id (applyTracedWith nextVerified id at attrName traceEntry path)
+                        else
+                          applyTracedWith nextVerified id at attrName traceEntry path;
                     in
-                    builtins.seq resolved.record (
-                      applyChannel held (mkSelfWith visited traceList held) id resolved.at attrName traceEntry path
-                    );
+                    if alreadyVerified then body else builtins.seq nextVerified body;
               }
             );
           getTraced =
@@ -3638,13 +3639,30 @@ let
             callerId:
             let
               id = identifier "self.node" callerId;
+              s = mkSelfWith visited traceList verified;
+              nta = ntaTarget (checked.kinds or null) checked.nodes runAttributes s id;
             in
             if roots ? ${id} then
               roots.${id}
-            else if known ? ${id} then
-              known.${id}.record
+            else if nta != null then
+              ntaLookup id nta
+            else if parseParent != null then
+              let
+                parentId = parseParent id;
+              in
+              # The null parent is a control-flow guard, not a vocabulary one: it stops a null id
+              # reaching `get`, where it would surface as a coercion failure rather than as the
+              # unreachability this reports. The inline copy spelled it as an `else { }` on both
+              # halves, which reached the same throw one attrset construction later.
+              if parentId == null then
+                throw "gen-scope: node '${id}' not reachable"
+              else
+                let
+                  all = childRecordsStrict s parentId;
+                in
+                (all.raw or all).nodes.${id} or (throw "gen-scope: node '${id}' not reachable")
             else
-              (resolveDebug (mkSelf visited traceList) id).record;
+              throw "gen-scope: evalDebug requires parseParent for non-root nodes";
 
           # The production accessor's two demand forms, with the same refusals.
           get =

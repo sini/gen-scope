@@ -309,7 +309,7 @@ in
         ev.get "missing" "probe";
       expectedError = {
         type = "ThrownError";
-        msg = exactly "gen-scope: node 'missing' not reachable";
+        msg = exactly "gen-scope: node 'missing' not reachable from roots";
       };
     };
     test-evalDebug-no-spawn-missing-getTraced-value-refuses-by-name = {
@@ -334,7 +334,7 @@ in
         (ev.getTraced "missing" "probe").value;
       expectedError = {
         type = "ThrownError";
-        msg = exactly "gen-scope: node 'missing' not reachable";
+        msg = exactly "gen-scope: node 'missing' not reachable from roots";
       };
     };
     test-evalDebug-no-spawn-missing-getRepresentative-refuses-by-name = {
@@ -372,14 +372,14 @@ in
         ev.getRepresentative "missing" "quot";
       expectedError = {
         type = "ThrownError";
-        msg = exactly "gen-scope: node 'missing' not reachable";
+        msg = exactly "gen-scope: node 'missing' not reachable from roots";
       };
     };
     test-evalDebug-spawn-no-parseParent-missing-get-refuses-by-name = {
       expr = spawnedVisibility.debugNoParse.get "missing" "imports";
       expectedError = {
         type = "ThrownError";
-        msg = exactly "gen-scope: evalDebug requires parseParent for non-root nodes";
+        msg = exactly "gen-scope: node 'missing' not reachable from roots";
       };
     };
     test-evalDebug-spawn-null-parseParent-missing-get-refuses-by-name = {
@@ -418,7 +418,7 @@ in
         ev.get "missing" "probe";
       expectedError = {
         type = "ThrownError";
-        msg = exactly "gen-scope: node 'missing' not reachable";
+        msg = exactly "gen-scope: node 'missing' not reachable from roots";
       };
     };
     test-evalDebug-spawn-ghost-under-existing-parent-refuses-by-name = {
@@ -547,7 +547,122 @@ in
             group = "g";
             key = "a";
           }
-        }' not reachable";
+        }' not reachable from roots";
+      };
+    };
+    # F3: a true cycle through a spawned child's `self.node` preserves the closing read in the trace.
+    test-evalDebug-true-cycle-through-spawned-child-node-keeps-closing-read-from-host = {
+      expr =
+        let
+          ev =
+            genScope.evalDebug
+              {
+                parseParent = id: if id == "h/k" then "h" else null;
+              }
+              {
+                imports = _: _: [ ];
+                label = self: id: builtins.seq (self.node id) "lab";
+                children =
+                  self: id: if id == "h" && self.get "h/k" "label" == "lab" then { h2 = self.node "h2"; } else { };
+              }
+              {
+                nodes = {
+                  h = {
+                    id = "h";
+                    kind = "host";
+                    parent = null;
+                    decls = { };
+                  };
+                  h2 = {
+                    id = "h2";
+                    kind = "leaf";
+                    parent = "h";
+                    decls = { };
+                  };
+                };
+                nodeOrder = [
+                  "h"
+                  "h2"
+                ];
+                kinds = genScope.mkKinds [
+                  (genScope.mkKind { } "leaf")
+                  (genScope.mkKind {
+                    below = [ "leaf" ];
+                    spawns.kids = {
+                      produced = "leaf";
+                      builder = _: id: {
+                        "h/k" = {
+                          id = "h/k";
+                          parent = id;
+                          decls.v = 7;
+                        };
+                      };
+                    };
+                  } "host")
+                ];
+              };
+        in
+        ev.get "h" "children";
+      expectedError = {
+        type = "ThrownError";
+        msg = exactly "gen-scope: cycle detected: h.children -> h/k.label -> h.children";
+      };
+    };
+    test-evalDebug-true-cycle-through-spawned-child-node-keeps-closing-read-from-child = {
+      expr =
+        let
+          ev =
+            genScope.evalDebug
+              {
+                parseParent = id: if id == "h/k" then "h" else null;
+              }
+              {
+                imports = _: _: [ ];
+                label = self: id: builtins.seq (self.node id) "lab";
+                children =
+                  self: id: if id == "h" && self.get "h/k" "label" == "lab" then { h2 = self.node "h2"; } else { };
+              }
+              {
+                nodes = {
+                  h = {
+                    id = "h";
+                    kind = "host";
+                    parent = null;
+                    decls = { };
+                  };
+                  h2 = {
+                    id = "h2";
+                    kind = "leaf";
+                    parent = "h";
+                    decls = { };
+                  };
+                };
+                nodeOrder = [
+                  "h"
+                  "h2"
+                ];
+                kinds = genScope.mkKinds [
+                  (genScope.mkKind { } "leaf")
+                  (genScope.mkKind {
+                    below = [ "leaf" ];
+                    spawns.kids = {
+                      produced = "leaf";
+                      builder = _: id: {
+                        "h/k" = {
+                          id = "h/k";
+                          parent = id;
+                          decls.v = 7;
+                        };
+                      };
+                    };
+                  } "host")
+                ];
+              };
+        in
+        ev.get "h/k" "label";
+      expectedError = {
+        type = "ThrownError";
+        msg = exactly "gen-scope: cycle detected: h/k.label -> h.children -> h/k.label";
       };
     };
   };
