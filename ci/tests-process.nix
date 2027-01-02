@@ -689,9 +689,19 @@
                     statsRun "shared-watch-chain-10000"
                     [ "$val" = "20002" ] || die "shared-watch-chain-10000" "expected 20002, got '$val'"
 
+                    # Four 16-rule conjunctive families pinned under the round-8 one-watch switch.
+                    statsRun "mostly-facts-16"
+                    [ "$val" = "16" ] || die "mostly-facts-16" "expected 16, got '$val'"
+                    statsRun "all-in-one-round-16"
+                    [ "$val" = "18" ] || die "all-in-one-round-16" "expected 18, got '$val'"
+                    statsRun "four-lit-wait-16"
+                    [ "$val" = "20" ] || die "four-lit-wait-16" "expected 20, got '$val'"
+                    statsRun "deep-chain-16"
+                    [ "$val" = "17" ] || die "deep-chain-16" "expected 17, got '$val'"
+
                     # 0/0 is a false pass: the runner must have executed every cell above.
-                    [ "$ran" = "139" ] || die runner "expected 139 evaluations, ran $ran"
-                    echo "tests-process: 139 cells, every exit read unpiped, every death on its named channel; nta-cyc channel: $(cat "$TMPDIR/channel-nta-cyc")" > $out
+                    [ "$ran" = "143" ] || die runner "expected 143 evaluations, ran $ran"
+                    echo "tests-process: 143 cells, every exit read unpiped, every death on its named channel; nta-cyc channel: $(cat "$TMPDIR/channel-nta-cyc")" > $out
         ''
         + ''
           cat "$out"

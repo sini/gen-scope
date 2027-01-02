@@ -1685,6 +1685,86 @@ let
       res = lmLib.leastModel { } prog;
     in
     builtins.length (builtins.attrNames res.derived);
+
+  family16 =
+    fam:
+    let
+      progLib = import "${libSrc}/program.nix" { inherit prelude; };
+      lmLib = import "${libSrc}/least-model.nix" { inherit prelude; };
+      n = 16;
+      prog =
+        if fam == "mostly-facts" then
+          progLib.mkProgram (
+            builtins.genList (i: { head = "f${toString i}"; }) (n - 1)
+            ++ [
+              {
+                head = "conj";
+                pos = [
+                  "f0"
+                  "f1"
+                ];
+              }
+            ]
+          )
+        else if fam == "all-in-one-round" then
+          progLib.mkProgram (
+            [
+              { head = "a"; }
+              { head = "b"; }
+            ]
+            ++ builtins.genList (i: {
+              head = "s${toString i}";
+              pos = [
+                "a"
+                "b"
+              ];
+            }) n
+          )
+        else if fam == "four-lit-wait" then
+          progLib.mkProgram (
+            [
+              { head = "c0"; }
+              {
+                head = "c1";
+                pos = [ "c0" ];
+              }
+              {
+                head = "c2";
+                pos = [ "c1" ];
+              }
+              {
+                head = "c3";
+                pos = [ "c2" ];
+              }
+            ]
+            ++ builtins.genList (i: {
+              head = "h${toString i}";
+              pos = [
+                "c0"
+                "c1"
+                "c2"
+                "c3"
+              ];
+            }) n
+          )
+        else
+          let
+            m = n / 2;
+          in
+          progLib.mkProgram (
+            [ { head = "t0"; } ]
+            ++ builtins.genList (i: { head = "e${toString (i + 1)}"; }) m
+            ++ builtins.genList (i: {
+              head = "t${toString (i + 1)}";
+              pos = [
+                "e${toString (i + 1)}"
+                "t${toString i}"
+              ];
+            }) m
+          );
+      res = lmLib.leastModel { } prog;
+    in
+    builtins.length (builtins.attrNames res.derived);
 in
 if builtins.substring 0 7 arm == "placed-" then
   placedCost (builtins.fromJSON (builtins.substring 7 (builtins.stringLength arm) arm))
@@ -1906,6 +1986,14 @@ else if arm == "two-derived-literals-256" then
   twoDerivedLiterals 256
 else if arm == "shared-watch-chain-10000" then
   sharedWatchChain 10000
+else if arm == "mostly-facts-16" then
+  family16 "mostly-facts"
+else if arm == "all-in-one-round-16" then
+  family16 "all-in-one-round"
+else if arm == "four-lit-wait-16" then
+  family16 "four-lit-wait"
+else if arm == "deep-chain-16" then
+  family16 "deep-chain"
 else if arm == "mint-disjoint-scan-1600" then
   mintDisjointCost "scan" 1600
 else if arm == "mint-cyclic" then

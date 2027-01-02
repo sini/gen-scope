@@ -753,7 +753,7 @@ engine.leastModel { } program  # the door: routes, then delegates
 
 **The routing is a property of the program, never a caller-selected mode.** A mode would let a caller select the engine that cannot express their program. The discriminator is the greatest **positive** body arity, and reading only the positive body is what makes computing it *once* sound: reduction deletes whole rules and deletes negative literals, and does neither of the two things that could raise that number — so a program routed once routes the same way for every reduct taken of it. A rule with one positive and one negative literal is therefore **unary**, which is worth stating because it does not look it.
 
-**The price of conjunctivity is the loss of the closure arm**, and it is measurable: on unary input the two arms agree on the answer while the round loop costs a growing multiple of the closure, and on conjunctive input the closure arm cannot express the program at all.
+**The price of conjunctivity is the loss of the closure arm**, and it is measurable: on unary input the two arms agree on the answer while the round loop costs a growing multiple of the closure, and on conjunctive input the closure arm cannot express the program at all. `leastModelRounds` runs unindexed for the first 8 rounds and switches to a one-watch semi-naive index from round 8 onward, avoiding index setup on shallow programs while keeping deep chains linear in rule evaluations (with `Θ(depth²)` `sets.bytes` from copying `derived` each round).
 
 ### Iterative encodings, and the accumulator discipline
 

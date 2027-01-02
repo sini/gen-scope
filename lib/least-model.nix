@@ -179,20 +179,14 @@ let
   # not where this arm's cost lives — the cost is on the round axis, and a round is a step of
   # derivation depth.
   #
-  # ONE-WATCH SEMI-NAIVE INDEX, SMALL-PROGRAM THRESHOLD & QUADRATIC SET-COPY RESIDUAL:
-  # For programs with > 8 rules, `leastModelRounds` indexes each non-fact rule only by its first
-  # positive body atom (`head r.pos`) and re-watches on `firstUnsatisfied` (via iterative
-  # `builtins.genericClosure`, so long bodies do not recurse on the call stack) when woken.
-  # Each round > 0 inspects only rules woken by `acc.frontier` and forces the exact same prefix
-  # of `r.pos` as `builtins.all`, eliminating the O(R * rounds) rule re-scan (linearizing thunks,
-  # calls, `values.bytes`, `envs.bytes`).
-  #
-  # Threshold `> 8` rules: measured on 1, 2, 4, 8 two-body rules, building the watch index adds
-  # +164 / +210 / +202 / +249 thunks and +6.8 KB..+12.1 KB per program (+41,880 thunks and
-  # +2.42 MB per 1,000 4-rule conjunctive programs), whereas keeping the unindexed scan for <= 8
-  # rules preserves 0% regression on small programs. On deep chains indexing wins strictly by
-  # 16 rules; on shallow (1-2 round) 9-30 rule programs the one-time index still adds a small
-  # absolute overhead (~+30-50% thunks, up to ~2.8x in worst shallow cases).
+  # ONE-WATCH SEMI-NAIVE INDEX FROM ROUND 8 & QUADRATIC SET-COPY RESIDUAL:
+  # For rounds < 8, `leastModelRounds` runs the plain unindexed scan with `watch = null` (no
+  # index, `frontier`, or `genericClosure` forced), so shallow programs finishing within 8 rounds
+  # avoid watch-index setup. From round 8 onward, it switches once inside the same solver to a
+  # one-watch semi-naive index: round 8 seeds `watch.dyn` by indexing each non-fact rule at its
+  # `firstUnsatisfied` literal (via iterative `builtins.genericClosure`, so long bodies do not
+  # recurse on the call stack) and later rounds wake only rules watching `watch.frontier`, forcing
+  # the exact same prefix of `r.pos` as `builtins.all` and eliminating O(R * rounds) rule scans.
   #
   # Residual: `acc.derived // newlySet` still copies the growing `derived` attrset each round, so
   # `sets.bytes` scales as Θ(depth²) on deep conjunctive chains (e.g. 570 KB at 256, 4.60 MB at
@@ -205,11 +199,6 @@ let
       # not widen it: seeded atoms are present at round zero, so no round is ever spent adding one,
       # and the rounds that do fire still add only atoms some rule heads.
       roundBound = program.atoms ++ [ null ];
-      useIndex = builtins.length program.rules > 8;
-
-      facts = builtins.filter (r: r.pos == [ ]) program.rules;
-      nonFacts = builtins.filter (r: r.pos != [ ]) program.rules;
-      staticWatches = builtins.groupBy (r: builtins.head r.pos) nonFacts;
 
       firstUnsatisfied =
         derived: pos:
@@ -245,15 +234,14 @@ let
                     }
                   ];
           };
-          last = builtins.elemAt closure (builtins.length closure - 1);
         in
-        last.miss;
+        (builtins.elemAt closure (builtins.length closure - 1)).miss;
 
-      stepUnindexed =
+      step =
         acc:
         if acc.done then
           acc
-        else
+        else if acc.rounds < 8 then
           let
             fired = prelude.concatMap (
               r: prelude.optional (prelude.all (atom: acc.derived ? ${atom}) r.pos) r.head
@@ -262,22 +250,19 @@ let
           in
           {
             derived = acc.derived // prelude.genAttrs newly (_: true);
+            # The fixpoint test reads what the round PRODUCED, not the size of what it holds:
+            # `T_P` is monotone from ∅, so a round that adds nothing is the fixpoint.
             done = newly == [ ];
             rounds = acc.rounds + 1;
-          };
-
-      stepIndexed =
-        acc:
-        if acc.done then
-          acc
+            watch = null;
+          }
         else
           let
-            triggers = if acc.rounds == 0 then builtins.attrNames seed else acc.frontier;
             woken =
-              (if acc.rounds == 0 then facts else [ ])
-              ++ prelude.concatMap (
-                atom: (staticWatches.${atom} or [ ]) ++ (acc.dynWatches.${atom} or [ ])
-              ) triggers;
+              if acc.watch == null then
+                builtins.filter (r: r.pos != [ ]) program.rules
+              else
+                prelude.concatMap (atom: acc.watch.dyn.${atom} or [ ]) acc.watch.frontier;
             evaled = map (
               r:
               let
@@ -302,45 +287,37 @@ let
             newly = builtins.filter (atom: !(acc.derived ? ${atom})) fired;
             newlySet = prelude.genAttrs newly (_: true);
             frontier = builtins.attrNames newlySet;
+            baseDyn = if acc.watch == null then { } else acc.watch.dyn;
             newDyn =
               if rewatches == [ ] then
-                acc.dynWatches
+                baseDyn
               else
                 let
-                  grouped = builtins.mapAttrs (
-                    atom: items: (acc.dynWatches.${atom} or [ ]) ++ map (x: x.rule) items
-                  ) (builtins.groupBy (x: x.atom) rewatches);
+                  grouped = builtins.mapAttrs (atom: items: (baseDyn.${atom} or [ ]) ++ map (x: x.rule) items) (
+                    builtins.groupBy (x: x.atom) rewatches
+                  );
                 in
                 # Force every updated watch-list spine to WHNF on the round it is built; `forceFields`
-                # only forces `acc.dynWatches` itself, so unforced `(old ++ new)` chains would otherwise
+                # only forces `acc.watch`, so unforced `(old ++ new)` chains would otherwise
                 # stack-overflow when a late-derived shared atom wakes thousands of rules at once.
-                builtins.foldl' (d: l: builtins.seq l d) (acc.dynWatches // grouped) (builtins.attrValues grouped);
+                builtins.foldl' (d: l: builtins.seq l d) (baseDyn // grouped) (builtins.attrValues grouped);
           in
           {
             derived = acc.derived // newlySet;
-            # The fixpoint test reads what the round PRODUCED, not the size of what it holds:
-            # `T_P` is monotone from ∅, so a round that adds nothing is the fixpoint.
             done = frontier == [ ];
             rounds = acc.rounds + 1;
-            inherit frontier;
-            dynWatches = newDyn;
+            watch = {
+              inherit frontier;
+              dyn = newDyn;
+            };
           };
 
-      final =
-        if useIndex then
-          prelude.iterateBounded forceFields stepIndexed {
-            derived = seed;
-            done = false;
-            rounds = 0;
-            frontier = [ ];
-            dynWatches = { };
-          } roundBound
-        else
-          prelude.iterateBounded forceFields stepUnindexed {
-            derived = seed;
-            done = false;
-            rounds = 0;
-          } roundBound;
+      final = prelude.iterateBounded forceFields step {
+        derived = seed;
+        done = false;
+        rounds = 0;
+        watch = null;
+      } roundBound;
     in
     # This arm asserts nothing about the program — it expresses every one — so the seed is its first
     # and only refusal, and the same reason the closure arm raises.
