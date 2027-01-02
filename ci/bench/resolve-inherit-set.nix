@@ -32,12 +32,12 @@
 #                          the shipped arm clears it. Its digest is compared to the other arms', so
 #                          it is also the equivalence proof for the rewrite that replaced it.
 #
-# ★ THE COMPARISON AXIS IS REPORTED AND NOT BUDGETED, and that is a statement about the CONTRACT
-# rather than a gap in the guard. `eq` is a caller-supplied predicate with no key to index by, so
-# the pairwise scan is the specified semantics — the same way a clique's n(n-1)/2 edges are
-# `clique`'s. What was removable is the ACCUMULATOR, and `list.elements` is where it lived. Printing
-# `nrFunctionCalls` beside it is what stops a reader mistaking a linear allocation row for a linear
-# constructor.
+# ★ THE COMPARISON AXIS IS REPORTED AND NOT BUDGETED. Under the omitted default `==` on strings —
+# which the shipped `inheritSet` arm measures — grouping by text key makes `nrFunctionCalls` linear
+# (~1.00 per doubling). Under an explicit custom `eq` (and in `linear-control` and `fold-defect`),
+# there is no key to index by, so the pairwise scan reads ~2.00 on `nrFunctionCalls` while
+# `linear-control` stays linear on `list.elements`. Printing `nrFunctionCalls` beside `list.elements`
+# keeps both curves visible without coupling the allocation budget to the comparison path.
 #
 # ★ USE `nix-instantiate --arg`, NEVER `nix eval --file`. `nix eval --file f.nix --arg n 7` SILENTLY
 # DROPS the argument and exits 0 with a lambda, and `NIX_SHOW_STATS` still writes a full table for

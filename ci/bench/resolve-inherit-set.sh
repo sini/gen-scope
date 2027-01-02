@@ -14,13 +14,12 @@
 # distinct contributions, so its OUTPUT is linear in the size swept and its allocation must be too;
 # the prior `acc ++ [ x ]` re-copied the kept list at every element and measured 2.00 on this axis.
 #
-# ★ `nrFunctionCalls` IS PRINTED AND DELIBERATELY NOT BUDGETED, and reading it as an unguarded axis
-# is the mistake this paragraph exists to prevent. `eq` is a caller-supplied predicate and there is
-# no key to index it by, so the pairwise scan is this constructor's SPECIFIED SEMANTICS — the way
-# n(n-1)/2 edges are a clique's. It reads 2.00 before the repair and 2.00 after, and a run in which
-# it FELL would mean an arm had stopped comparing what the contract says it compares. The repair is
-# entirely on the allocation axis; printing the two together is what stops a reader taking a linear
-# `list` row for a linear constructor.
+# ★ `nrFunctionCalls` IS PRINTED AND DELIBERATELY NOT BUDGETED. Under the omitted default `==` on
+# strings — which the shipped `inheritSet` arm measures — grouping by text key makes both
+# allocation and `nrFunctionCalls` linear (~1.00 per doubling). Under an explicit custom `eq`
+# (and in `linear-control` and `fold-defect`), there is no key to index by, so the pairwise scan
+# reads ~2.00 on `nrFunctionCalls` while `linear-control` stays linear on `list.elements`. Printing
+# both axes together keeps the allocation budget distinct from the comparison curve.
 #
 # ★ THE SIZE INVARIANT IS CHECKED BEFORE ANY COST FIGURE IS READ. The fixture's three nodes each
 # contribute n DISTINCT values, so the deduped length is exactly 3n — an arm that cleared the budget
