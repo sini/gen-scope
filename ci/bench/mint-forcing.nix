@@ -54,27 +54,20 @@
   arm ? "forced",
 }:
 let
-  inherit (import ../bench-lock.nix) fetch;
-  prelude = import "${fetch "gen-prelude"}/lib";
-  # ★ EACH DEPENDENCY THROUGH ITS OWN STANDALONE ENTRY, NEVER ITS BARE `./lib` — the root shim's
-  # rule and this file is bound by it. Reaching past the entry obliges the bench to name that
-  # library's whole formal list by hand, which is a SECOND SIGNATURE nothing compares against the
-  # first: it is how this file came to omit the `identity` that `./lib` gained.
-  graph = import "${fetch "gen-graph"}" { inherit prelude; };
-  # The one minting authority: a dependency-free leaf, so its lib is a bare value and this takes no
-  # argument. Derived from THIS file's lock and handed to `./lib` unapplied, exactly as the root
-  # shim binds it: the ONE minting authority, reached through no intermediary.
-  identity = import "${fetch "gen-identity"}/lib";
-  inherit
-    (import ../../lib {
-      inherit
-        prelude
-        graph
-        identity
-        ;
-    })
-    mintStrata
-    ;
+  # Through this repository's own standalone entry (`../../default.nix`), never bare `../../lib`:
+  # reaching past the entry obliges the bench to name `./lib`'s formal list by hand, which is a
+  # second signature nothing compares against the first (how this file previously omitted `identity`
+  # and then `algebra`).
+  wired = import ../.. {
+    wire =
+      { deps, ... }:
+      {
+        inherit deps;
+        s = import ../../lib deps;
+      };
+  };
+  inherit (wired.deps) prelude identity;
+  inherit (wired.s) mintStrata;
   inherit (import ../../lib/least-model.nix { inherit prelude; }) forceFields;
 
   inherit (prelude)
@@ -176,12 +169,15 @@ let
   long = 20000;
   short = 1000;
 
+  # `mintStrata` is positional (`mintStrata kinds emitters`, R7 rule 4).
+  callMint = a: mintStrata a.kinds a.emitters;
+
   arms = {
-    forced = readout (mintStrata (args long));
+    forced = readout (callMint (args long));
     unforced = unforcedRun (args long);
     unforced-wrapped = held (unforcedRun (args long));
 
-    forced-small = readout (mintStrata (args short));
+    forced-small = readout (callMint (args short));
     unforced-small = unforcedRun (args short);
 
     plain-throw-wrapped = held (throw "gen-scope.mint-forcing: the instrument's own control");

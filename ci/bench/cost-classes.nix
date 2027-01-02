@@ -61,24 +61,20 @@
   arm ? "solve",
 }:
 let
-  inherit (import ../bench-lock.nix) fetch;
-  prelude = import "${fetch "gen-prelude"}/lib";
-  # ★ EACH DEPENDENCY THROUGH ITS OWN STANDALONE ENTRY, NEVER ITS BARE `./lib` — the root shim's
-  # rule and this file is bound by it. Reaching past the entry obliges the bench to name that
-  # library's whole formal list by hand, which is a SECOND SIGNATURE nothing compares against the
-  # first: it is how this file came to omit the `identity` that `./lib` gained.
-  graph = import "${fetch "gen-graph"}" { inherit prelude; };
-  # The one minting authority: a dependency-free leaf, so its lib is a bare value and this takes no
-  # argument. Derived from THIS file's lock and handed to `./lib` unapplied, exactly as the root
-  # shim binds it: the ONE minting authority, reached through no intermediary.
-  identity = import "${fetch "gen-identity"}/lib";
-  s = import ../../lib {
-    inherit
-      prelude
-      graph
-      identity
-      ;
+  # Through this repository's own standalone entry (`../../default.nix`), never bare `../../lib`:
+  # reaching past the entry obliges the bench to name `./lib`'s formal list by hand, which is a
+  # second signature nothing compares against the first (how this file previously omitted `identity`
+  # and then `algebra`).
+  wired = import ../.. {
+    wire =
+      { deps, ... }:
+      {
+        inherit deps;
+        s = import ../../lib deps;
+      };
   };
+  inherit (wired) s;
+  inherit (wired.deps) prelude graph;
 
   ix = m: builtins.genList (i: i) m;
   # Fixed-width names so an id's sort position does not drift with the size of the sweep.
