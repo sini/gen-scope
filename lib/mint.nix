@@ -131,7 +131,9 @@
 # graph shell (`nodes`, `edges`, `sites`, `strata`, `unrun`, and every collapsed key's quotient)
 # without deep-walking caller `content` payloads. A caller reading one field (such as `strata`)
 # therefore gets every minting, merge-conflict, and context-loss refusal, while unread values inside
-# an unshared `content` field stay lazy and a real derivation in `content` is never walked.
+# an unshared `content` field stay lazy when no composite key of the same node collides (where a
+# composite key collides, both colliding records are forced whole, as before) and a real derivation
+# in `content` is never walked.
 #
 # ── NO BOUND ON SIZE APPEARS ANYWHERE ──
 # The run walks one stratum per declared pass. The schedule is what the emitters declared, `strata`
