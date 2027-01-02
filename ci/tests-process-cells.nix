@@ -1036,6 +1036,49 @@ let
       }
     ]).strata;
 
+  # Deciding cell: differing bare derivations nested deeply (`p.q.r.s.t`) beside `big = pkgs.hello`
+  # exceed the shallow first look, so the merge falls back to whole-record deep forcing (including
+  # `big`) and aborts loudly on stack overflow rather than serving with silent context loss.
+  mintHelloBesideDeepFodCollapse =
+    let
+      pkgs = import nixpkgsSrc { system = "x86_64-linux"; };
+      mkBareFod =
+        tag:
+        builtins.derivation {
+          name = "mint-process-deep-fod";
+          system = "x86_64-linux";
+          builder = "/bin/sh";
+          args = [
+            "-c"
+            "echo ${tag} > $out"
+          ];
+          outputHashMode = "flat";
+          outputHashAlgo = "sha256";
+          outputHash = builtins.hashString "sha256" "mint-process-deep-payload";
+        };
+    in
+    (shipped.mintStrata { } [
+      {
+        pass = 0;
+        identifier = "n";
+        kind = "k";
+        relata = { };
+        content = {
+          big = pkgs.hello;
+          p.q.r.s.t = mkBareFod "a";
+        };
+        site = "a";
+      }
+      {
+        pass = 0;
+        identifier = "n";
+        kind = "k";
+        relata = { };
+        content.p.q.r.s.t = mkBareFod "b";
+        site = "b";
+      }
+    ]).strata;
+
   # One node, `e` emitters sharing the same `k` scalar keys, `.strata` read: pins linear growth
   # in the number of colliding emitters (no quadratic list/set copying per collision).
   mintSharedEmitters =
@@ -1393,6 +1436,8 @@ else if arm == "mint-nested-stdenv-fod-collapse" then
   mintNestedStdenvFodCollapse
 else if arm == "mint-hello-beside-nested-fod-collapse" then
   mintHelloBesideNestedFodCollapse
+else if arm == "mint-hello-beside-deep-fod-collapse" then
+  mintHelloBesideDeepFodCollapse
 else if arm == "mint-shared-emitters-2" then
   mintSharedEmitters 2 20
 else if arm == "mint-shared-emitters-50" then

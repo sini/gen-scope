@@ -352,6 +352,68 @@ in
         msg = exactly (absorbNonStringRefusal fod1.drvPath);
       };
     };
+    # Equal site text in the same pass falls back to arrival order: contextless before contextful refuses.
+    test-same-site-text-arrival-order-contextless-first-refuses-by-name = {
+      expr = mint (withKinds [
+        (em "same" { content.pkg = plainDrv; })
+        (em "same" { content.pkg = fod1; })
+      ]);
+      expectedError = {
+        type = "ThrownError";
+        msg = exactly (absorbNonStringRefusal fod1.drvPath);
+      };
+    };
+    # Bounded 3-level walk on colliding composites: nested derivation context loss refuses by name.
+    test-nested-derivation-beside-hello-order-a-refuses-by-name = {
+      expr = mint (withKinds [
+        (em "s1" {
+          content = {
+            big = pkgs.hello;
+            p.q = fod1;
+          };
+        })
+        (em "s2" { content.p.q = fod2; })
+      ]);
+      expectedError = {
+        type = "ThrownError";
+        msg = exactly (absorbNonStringRefusal fod2.drvPath);
+      };
+    };
+    test-nested-derivation-beside-hello-order-b-refuses-by-name = {
+      expr = mint (withKinds [
+        (em "s1" {
+          content = {
+            big = pkgs.hello;
+            p.q = fod2;
+          };
+        })
+        (em "s2" { content.p.q = fod1; })
+      ]);
+      expectedError = {
+        type = "ThrownError";
+        msg = exactly (absorbNonStringRefusal fod1.drvPath);
+      };
+    };
+    test-nested-derivation-without-hello-refuses-by-name = {
+      expr = mint (withKinds [
+        (em "s1" { content.p.q = fod1; })
+        (em "s2" { content.p.q = fod2; })
+      ]);
+      expectedError = {
+        type = "ThrownError";
+        msg = exactly (absorbNonStringRefusal fod2.drvPath);
+      };
+    };
+    test-nested-derivation-in-list-refuses-by-name = {
+      expr = mint (withKinds [
+        (em "s1" { content.p = [ fod1 ]; })
+        (em "s2" { content.p = [ fod2 ]; })
+      ]);
+      expectedError = {
+        type = "ThrownError";
+        msg = exactly (absorbNonStringRefusal fod2.drvPath);
+      };
+    };
 
     # ── CALLER-VISIBLE LAZINESS DEMAND CONTROL & COLLIDING COMPOSITE THROW ──
     test-unread-content-throw-fires-when-demanded = {

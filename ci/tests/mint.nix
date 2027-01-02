@@ -1055,6 +1055,90 @@ in
         strCtx = 1;
       };
     };
+    # Equal site text in the same pass falls back to arrival order: contextful before contextless serves.
+    test-same-site-text-arrival-order-contextful-first-served = {
+      expr =
+        let
+          r = mint (withKinds [
+            (em "same" { content.pkg = fod1; })
+            (em "same" { content.pkg = plainDrv; })
+          ]);
+        in
+        {
+          ctx = ctxN r.nodes.n.content.pkg.outPath;
+          sites = r.sites.n;
+        };
+      expected = {
+        ctx = 1;
+        sites = [
+          "same"
+          "same"
+        ];
+      };
+    };
+    # Nested identical derivations inside colliding composites (record and list, with and without `big = pkgs.hello`) are served.
+    test-nested-same-derivation-in-colliding-composite-served = {
+      expr =
+        let
+          rRec = mint (withKinds [
+            (em "s1" {
+              content = {
+                big = pkgs.hello;
+                p.q = fod1;
+              };
+            })
+            (em "s2" { content.p.q = fod1; })
+          ]);
+          rList = mint (withKinds [
+            (em "s1" { content.p = [ fod1 ]; })
+            (em "s2" { content.p = [ fod1 ]; })
+          ]);
+        in
+        {
+          recCtx = ctxN rRec.nodes.n.content.p.q.outPath;
+          bigEq = rRec.nodes.n.content.big.outPath == pkgs.hello.outPath;
+          listCtx = ctxN (builtins.head rList.nodes.n.content.p).outPath;
+        };
+      expected = {
+        recCtx = 1;
+        bigEq = true;
+        listCtx = 1;
+      };
+    };
+    # Bounded walk terminates on a two-set cycle and on a cycle containing a derivation.
+    test-two-set-cycle-and-derivation-cycle-collapses-served = {
+      expr =
+        let
+          twoA = {
+            b = twoB;
+            tag = "a";
+          };
+          twoB = {
+            a = twoA;
+            tag = "b";
+          };
+          drvCycle = {
+            self = drvCycle;
+            drv = fod1;
+          };
+          rTwo = mint (withKinds [
+            (em "s1" { content.c = twoA; })
+            (em "s2" { content.c = twoA; })
+          ]);
+          rDrv = mint (withKinds [
+            (em "s1" { content.c = drvCycle; })
+            (em "s2" { content.c = drvCycle; })
+          ]);
+        in
+        {
+          twoTag = rTwo.nodes.n.content.c.b.a.tag;
+          drvCtx = ctxN rDrv.nodes.n.content.c.self.drv.outPath;
+        };
+      expected = {
+        twoTag = "a";
+        drvCtx = 1;
+      };
+    };
     # Caller-visible laziness change: graph-shell forcing does not walk caller `content` payloads,
     # so throws inside unshared content fields, unread `outPath`s, or unread derivation body fields
     # are served until a consumer demands them.

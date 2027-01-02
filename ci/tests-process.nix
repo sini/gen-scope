@@ -509,6 +509,7 @@
           answers mint-hello-single "$libSrc" true
           diesOnStackOverflow mint-nested-stdenv-fod-collapse "$libSrc"
           diesOnStackOverflow mint-hello-beside-nested-fod-collapse "$libSrc"
+          diesOnStackOverflow mint-hello-beside-deep-fod-collapse "$libSrc"
 
           # Attributed bytes (envs + list + sets + values + symbols) from the last statsRun.
           attrBytes() {
@@ -533,7 +534,7 @@
 
           # Colliding keys of one node (E = 2 emitters, 10 nodes; K = 50, 200, 400 common scalar keys;
           # `.strata` read): thunks and attributed bytes grow linearly in K. Span ratio (400-200)/(200-50)
-          # = 1.333; linear holds well under 2x (quadratic list/set copying reads ~3.2x).
+          # = 1.333; linear holds well under 2x (quadratic list/set copying reads 2.30x).
           for k in 50 200 400; do
             statsRun "mint-shared-keys-$k"
             [ "$val" = "1" ] || die "mint-shared-keys-$k" "expected value 1, got '$val'"
@@ -545,8 +546,8 @@
           [ $((mk_b_400 - mk_b_200)) -lt $((2 * (mk_b_200 - mk_b_50))) ] || die mint-shared-keys-400 "attributed bytes grow faster than linear in keys: $mk_b_50 / $mk_b_200 / $mk_b_400"
 
           # 0/0 is a false pass: the runner must have executed every cell above.
-          [ "$ran" = "103" ] || die runner "expected 103 evaluations, ran $ran"
-          echo "tests-process: 103 cells, every exit read unpiped, every death on its named channel; nta-cyc channel: $(cat "$TMPDIR/channel-nta-cyc")" > $out
+          [ "$ran" = "104" ] || die runner "expected 104 evaluations, ran $ran"
+          echo "tests-process: 104 cells, every exit read unpiped, every death on its named channel; nta-cyc channel: $(cat "$TMPDIR/channel-nta-cyc")" > $out
         ''
         + ''
           cat "$out"

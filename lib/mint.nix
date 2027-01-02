@@ -496,17 +496,36 @@ builtins.mapAttrs
           && builtins.isString v.outPath;
         isComposite = v: builtins.isList v || (builtins.isAttrs v && !isDerivation v);
 
-        # On a same-key collision between two composite values (lists or non-derivation attrsets),
-        # retain C++ `deepSeq` before `==` so colliding nested real derivations still stop loudly
-        # rather than collapsing with silent store-context loss, while pointer-shared cycles and
-        # shared DAGs keep `deepSeq`'s visited-pointer termination. Scalars, strings, and top-level
-        # derivations compare directly under `==` without deep-walking derivation bodies.
-        sameValue =
-          av: rv:
-          if isComposite av && isComposite rv then
-            builtins.deepSeq av (builtins.deepSeq rv (av == rv))
+        # Cheap first look over two equal colliding composites: walks both sides together without
+        # entering any derivation body and checks each derivation pair through `carried`. Returns
+        # `true` iff every branch reached a leaf or derivation; returns `false` if any composite
+        # remained unseen, in which case `mergeGroup` falls back to deep-forcing both whole records
+        # (unshared keys included) so nothing that whole-record forcing stops can serve unseen.
+        # No depth is promised as a contract.
+        checkComposite =
+          depth: a: b:
+          if builtins.isAttrs a then
+            if isDerivation a then
+              builtins.seq (carried a [ b ]) true
+            else if depth == 0 then
+              false
+            else
+              let
+                next = depth - 1;
+              in
+              builtins.all (k: checkComposite next a.${k} b.${k}) (attrNames a)
+          else if builtins.isList a then
+            if depth == 0 then
+              false
+            else
+              let
+                next = depth - 1;
+              in
+              builtins.all (i: checkComposite next (builtins.elemAt a i) (builtins.elemAt b i)) (
+                builtins.genList (i: i) (builtins.length a)
+              )
           else
-            av == rv;
+            true;
 
         # Each kept string absorbs its twins' store contexts (`prelude.absorb`). Each kept top-level
         # derivation checks `outPath` contexts directly across `kept` and `twins` first (so a
@@ -645,7 +664,21 @@ builtins.mapAttrs
                     foldl' (
                       a: key:
                       if a.content ? ${key} then
-                        if sameValue a.content.${key} r.content.${key} then
+                        let
+                          av = a.content.${key};
+                          rv = r.content.${key};
+                        in
+                        if isComposite av && isComposite rv then
+                          if builtins.deepSeq av (builtins.deepSeq rv (av == rv)) then
+                            if checkComposite 3 av rv then
+                              a
+                            else
+                              builtins.deepSeq a.content (
+                                builtins.deepSeq r.content (if a.deep then a else a // { deep = true; })
+                              )
+                          else
+                            throw (conflictingContribution first.identity key a.sites.${key} r.site)
+                        else if av == rv then
                           a
                         else
                           throw (conflictingContribution first.identity key a.sites.${key} r.site)
@@ -658,6 +691,7 @@ builtins.mapAttrs
                             sites = a.sites // {
                               ${key} = r.site;
                             };
+                            inherit (a) deep;
                           };
                         in
                         builtins.seq (forceFields next) next
@@ -666,6 +700,7 @@ builtins.mapAttrs
                   {
                     inherit (first) content;
                     sites = mapAttrs (_: _: first.site) first.content;
+                    deep = false;
                   }
                   rest;
               byKey = builtins.zipAttrsWith (_: vs: vs) (map (r: r.content) records);
@@ -675,7 +710,8 @@ builtins.mapAttrs
               forcedContent =
                 if
                   builtins.seq contributed (
-                    builtins.all (key: builtins.length byKey.${key} == 1 || builtins.seq content.${key} true) (
+                    (!contributed.deep || builtins.deepSeq contributed.content true)
+                    && builtins.all (key: builtins.length byKey.${key} == 1 || builtins.seq content.${key} true) (
                       attrNames byKey
                     )
                   )
