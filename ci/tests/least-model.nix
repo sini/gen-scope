@@ -250,5 +250,123 @@ in
         value = false;
       };
     };
+
+    # ── SEMI-NAIVE 1-WATCH INDEX: LAZINESS, UNARY PRESERVATION & DEEP EQUIVALENCE ──
+    test-semi-naive-laziness-unreached-poison-body-never-forced = {
+      expr =
+        let
+          prog = {
+            atoms = [
+              "ok"
+              "a"
+              "b"
+              "dead"
+              "unreached"
+            ];
+            unaryBodies = false;
+            rules = [
+              {
+                head = "ok";
+                pos = [
+                  "a"
+                  "b"
+                ];
+                neg = [ ];
+              }
+              {
+                head = "a";
+                pos = [ ];
+                neg = [ ];
+              }
+              {
+                head = "b";
+                pos = [ ];
+                neg = [ ];
+              }
+              {
+                head = "dead";
+                pos = [
+                  "unreached"
+                  (throw "unrequested poison")
+                ];
+                neg = [ ];
+              }
+            ]
+            ++ builtins.genList (i: {
+              head = "pad${toString i}";
+              pos = [ "unreached" ];
+              neg = [ ];
+            }) 8;
+          };
+          res = genScope.leastModelRounds { } prog;
+        in
+        (res.derived ? ok) && !(res.derived ? dead) && res.converged;
+      expected = true;
+    };
+
+    test-semi-naive-deep-two-body-wfs-control = {
+      expr =
+        let
+          n = 64;
+          prog = genScope.mkProgram (
+            [ { head = "t0"; } ]
+            ++ builtins.genList (i: { head = "e${toString (i + 1)}"; }) (n - 1)
+            ++ builtins.genList (i: {
+              head = "t${toString (i + 1)}";
+              pos = [
+                "e${toString (i + 1)}"
+                "t${toString i}"
+              ];
+            }) (n - 1)
+            ++ [
+              {
+                head = "cycA";
+                pos = [ "t${toString (n - 1)}" ];
+                neg = [ "cycB" ];
+              }
+              {
+                head = "cycB";
+                pos = [ "t${toString (n - 1)}" ];
+                neg = [ "cycA" ];
+              }
+            ]
+          );
+          w = genScope.solve [ ] prog;
+        in
+        {
+          nTrue = builtins.length w.trueAtoms;
+          nUndef = builtins.length w.undefinedAtoms;
+          converged = w.converged;
+        };
+      expected = {
+        nTrue = 127;
+        nUndef = 2;
+        converged = true;
+      };
+    };
+
+    test-ordinary-unary-arm-stays-unary = {
+      expr =
+        let
+          prog = genScope.mkProgram (
+            [ { head = "u0"; } ]
+            ++ builtins.genList (i: {
+              head = "u${toString (i + 1)}";
+              pos = [ "u${toString i}" ];
+            }) 15
+          );
+          res = lmDoor prog;
+        in
+        {
+          arm = res.work.arm;
+          nDerived = builtins.length (builtins.attrNames res.derived);
+          converged = res.converged;
+        };
+      expected = {
+        arm = "unary";
+        nDerived = 16;
+        converged = true;
+      };
+    };
   };
 }

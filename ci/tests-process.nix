@@ -671,9 +671,21 @@
                     evalUnbuilt ctx '1'
                     evalUnbuilt tryeval 'true'
 
+                    # di01b: recursive two-body least-model thunk scaling (64 -> 256).
+                    # With the 1-watch semi-naive index, thunks scale linearly (~3.7x across 4x n);
+                    # without the index, rule re-scans scale quadratically (~14.5x).
+                    statsRun "di01b-two-body-64"
+                    [ "$val" = "127" ] || die "di01b-two-body-64" "expected 127, got '$val'"
+                    topStat nrThunks; di01b_64=$stat
+                    statsRun "di01b-two-body-256"
+                    [ "$val" = "511" ] || die "di01b-two-body-256" "expected 511, got '$val'"
+                    topStat nrThunks; di01b_256=$stat
+                    echo "di01b-two-body: 64=$di01b_64 256=$di01b_256"
+                    [ "$di01b_256" -lt $((6 * di01b_64)) ] || die "di01b-two-body-256" "thunks grew superlinearly (index missing?): 64=$di01b_64 256=$di01b_256"
+
                     # 0/0 is a false pass: the runner must have executed every cell above.
-                    [ "$ran" = "136" ] || die runner "expected 136 evaluations, ran $ran"
-                    echo "tests-process: 136 cells, every exit read unpiped, every death on its named channel; nta-cyc channel: $(cat "$TMPDIR/channel-nta-cyc")" > $out
+                    [ "$ran" = "138" ] || die runner "expected 138 evaluations, ran $ran"
+                    echo "tests-process: 138 cells, every exit read unpiped, every death on its named channel; nta-cyc channel: $(cat "$TMPDIR/channel-nta-cyc")" > $out
         ''
         + ''
           cat "$out"
