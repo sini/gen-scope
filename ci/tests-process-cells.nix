@@ -1636,6 +1636,26 @@ let
           );
     in
     if chain then (builtins.tryEval (ev.get "k0" "at")).success else ev.get "k0" "at";
+
+  twoDerivedLiterals =
+    n:
+    let
+      progLib = import "${libSrc}/program.nix" { inherit prelude; };
+      lmLib = import "${libSrc}/least-model.nix" { inherit prelude; };
+      prog = progLib.mkProgram (
+        [ { head = "t0"; } ]
+        ++ builtins.genList (i: { head = "e${toString (i + 1)}"; }) (n - 1)
+        ++ builtins.genList (i: {
+          head = "t${toString (i + 1)}";
+          pos = [
+            "e${toString (i + 1)}"
+            "t${toString i}"
+          ];
+        }) (n - 1)
+      );
+      res = lmLib.leastModel { } prog;
+    in
+    builtins.length (builtins.attrNames res.derived);
 in
 if builtins.substring 0 7 arm == "placed-" then
   placedCost (builtins.fromJSON (builtins.substring 7 (builtins.stringLength arm) arm))
@@ -1851,6 +1871,10 @@ else if arm == "mint-disjoint-scan-100" then
   mintDisjointCost "scan" 100
 else if arm == "mint-disjoint-scan-400" then
   mintDisjointCost "scan" 400
+else if arm == "two-derived-literals-64" then
+  twoDerivedLiterals 64
+else if arm == "two-derived-literals-256" then
+  twoDerivedLiterals 256
 else if arm == "mint-disjoint-scan-1600" then
   mintDisjointCost "scan" 1600
 else if arm == "mint-cyclic" then
