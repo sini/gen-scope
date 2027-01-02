@@ -2854,15 +2854,367 @@ let
             # The materialization walk itself, before it is collapsed into an attrset. Both
             # `allNodes` and `allNodeIds` are projections of this ONE list, so a consumer that
             # wants the node set AND its order pays for a single walk.
+            #
+            # Two-phase membership-aware walk:
+            # 1. `walkTree` walks roots and pure spawned/`nta` subtrees without visited-set overhead
+            #    while no node selects a registered vertex (`roots ? ${cidKey}`), returning `null`
+            #    at the first registered-reference edge.
+            # 2. If any root hits `null` at index `split`, `expandFrom` seeds `seen0` once from the
+            #    already-walked prefix roots and runs one `graph.expandPreorder` pass over the tail.
+            #    Inside `expandFrom`, contiguous tree-only non-root child runs emit as ordered chunk
+            #    payloads so spawned/`nta` leaf runs never pay per-leaf `genericClosure` overhead,
+            #    while registered vertices and `nta` nodes dedup first-occurrence-wins and spawned
+            #    frames stay unkeyed (`null`) so two-host collision checks still fire.
+            deferred.walkOrder =
+              order:
+              let
+                walkReader =
+                  id: n:
+                  let
+                    rd = self // {
+                      get =
+                        tid: a:
+                        if tid == id && !round.open && n ? _eval && runAttributes ? ${a} then
+                          if attrClass.${a} == 2 then n._eval.${a}.nodes else n._eval.${a}
+                        else
+                          self.get tid a;
+                      _childSet =
+                        tid: a:
+                        if tid == id && !round.open && n ? _eval && runAttributes ? ${a} then
+                          n._eval.${a}
+                        else
+                          self._childSet tid a;
+                      node = tid: if tid == id then n else self.node tid;
+                    };
+                  in
+                  rd;
+
+                walkTree =
+                  from: id: n:
+                  let
+                    rd = walkReader id n;
+                    all = childRecords.lenient rd id;
+                    cids = (all.raw or all).nodeOrder;
+                  in
+                  if cids == [ ] then
+                    [
+                      {
+                        name = id;
+                        value = n;
+                      }
+                    ]
+                  else if builtins.any (cid: roots ? ${identifier "allNodeIds" cid}) cids then
+                    null
+                  else
+                    let
+                      ntaKids =
+                        if runAttributes ? ${ntaChannel} then
+                          structural.flattenChildren ntaChannel (ntaEnumerated childRecords.onDemand rd id)
+                        else
+                          { };
+                      childLists = map (walkNonRootChild from id all ntaKids) cids;
+                    in
+                    if builtins.any (x: x == null) childLists then
+                      null
+                    else
+                      [
+                        {
+                          name = id;
+                          value = n;
+                        }
+                      ]
+                      ++ builtins.concatLists childLists;
+
+                walkNonRootChild =
+                  from: id: all: ntaKids: cid:
+                  let
+                    cidKey = identifier "allNodeIds" cid;
+                  in
+                  if ntaKids ? ${cidKey} then
+                    walkTree [
+                      from
+                      ntaChannel
+                      cid
+                    ] cid ntaKids.${cidKey}
+                  else
+                    let
+                      placed = if parseParent == null then null else parseParent cid;
+                      below = walkTree [
+                        from
+                        spawnChannel
+                        cid
+                      ] cid (all.raw or all).nodes.${cidKey};
+                      child = deferred.resolve.record cid;
+                    in
+                    if placed == null then
+                      if below == null then
+                        null
+                      else
+                        [ (builtins.head below // { spawnedBy = { inherit id from; }; }) ] ++ builtins.tail below
+                    else if placed == id then
+                      below
+                    else if child.parent == id then
+                      walkTree [
+                        from
+                        spawnChannel
+                        cid
+                      ] cid child
+                    else
+                      (import ./grown-node.nix).refuse cid id child.parent;
+
+                expandFrom =
+                  seen0: remOrder:
+                  builtins.concatLists
+                    (graph.expandPreorder
+                      {
+                        inherit seen0;
+                        emit = _frame: payload: payload.chunk;
+                        resolve =
+                          frame:
+                          if frame.isChunk then
+                            {
+                              chunk = frame.entries;
+                              children = [ ];
+                            }
+                          else
+                            let
+                              placed = if !frame.isSpawn || parseParent == null then null else parseParent frame.id;
+                              child = deferred.resolve.record frame.id;
+                              n =
+                                if !frame.isSpawn then
+                                  frame.n
+                                else if placed == null || placed == frame.hostId then
+                                  frame.rawNode
+                                else if child.parent == frame.hostId then
+                                  child
+                                else
+                                  (import ./grown-node.nix).refuse frame.id frame.hostId child.parent;
+                              from =
+                                if frame.isSpawn then
+                                  [
+                                    frame.hostFrom
+                                    spawnChannel
+                                    frame.id
+                                  ]
+                                else
+                                  frame.from;
+                              id = frame.id;
+                              rd = walkReader id n;
+                              all = childRecords.lenient rd id;
+                              cids = (all.raw or all).nodeOrder;
+                              entry = {
+                                name = id;
+                                value = n;
+                              }
+                              // (
+                                if frame.isSpawn && placed == null then
+                                  {
+                                    spawnedBy = {
+                                      id = frame.hostId;
+                                      from = frame.hostFrom;
+                                    };
+                                  }
+                                else
+                                  { }
+                              );
+                            in
+                            if cids == [ ] then
+                              {
+                                chunk = [ entry ];
+                                children = [ ];
+                              }
+                            else
+                              let
+                                ntaKids =
+                                  if runAttributes ? ${ntaChannel} then
+                                    structural.flattenChildren ntaChannel (ntaEnumerated childRecords.onDemand rd id)
+                                  else
+                                    { };
+                                hasDirectRoot = builtins.any (cid: roots ? ${identifier "allNodeIds" cid}) cids;
+                                pureKids =
+                                  if hasDirectRoot then
+                                    null
+                                  else
+                                    let
+                                      ls = map (walkNonRootChild from id all ntaKids) cids;
+                                    in
+                                    if builtins.any (x: x == null) ls then null else ls;
+                              in
+                              if pureKids != null then
+                                {
+                                  chunk = [ entry ] ++ builtins.concatLists pureKids;
+                                  children = [ ];
+                                }
+                              else
+                                let
+                                  unconsRev =
+                                    c:
+                                    let
+                                      items = builtins.genericClosure {
+                                        startSet =
+                                          if c == null then
+                                            [ ]
+                                          else
+                                            [
+                                              {
+                                                key = 0;
+                                                inherit c;
+                                              }
+                                            ];
+                                        operator =
+                                          x:
+                                          if x.c.t == null then
+                                            [ ]
+                                          else
+                                            [
+                                              {
+                                                key = x.key + 1;
+                                                c = x.c.t;
+                                              }
+                                            ];
+                                      };
+                                      len = builtins.length items;
+                                    in
+                                    builtins.genList (i: (builtins.elemAt items (len - 1 - i)).c.h) len;
+                                  flushPending =
+                                    frames: pending:
+                                    if pending == null then
+                                      frames
+                                    else
+                                      {
+                                        h = {
+                                          isChunk = true;
+                                          entries = builtins.concatLists (unconsRev pending);
+                                        };
+                                        t = frames;
+                                      };
+                                  grouped =
+                                    builtins.foldl'
+                                      (
+                                        st: cid:
+                                        let
+                                          cidKey = identifier "allNodeIds" cid;
+                                        in
+                                        if roots ? ${cidKey} then
+                                          {
+                                            frames = {
+                                              h = {
+                                                isChunk = false;
+                                                isSpawn = false;
+                                                id = cid;
+                                                from = [ cid ];
+                                                n = self.node cid;
+                                              };
+                                              t = flushPending st.frames st.pending;
+                                            };
+                                            pending = null;
+                                          }
+                                        else
+                                          let
+                                            treeRes = walkNonRootChild from id all ntaKids cid;
+                                          in
+                                          if treeRes != null then
+                                            {
+                                              inherit (st) frames;
+                                              pending = {
+                                                h = treeRes;
+                                                t = st.pending;
+                                              };
+                                            }
+                                          else if ntaKids ? ${cidKey} then
+                                            {
+                                              frames = {
+                                                h = {
+                                                  isChunk = false;
+                                                  isSpawn = false;
+                                                  id = cid;
+                                                  from = [
+                                                    from
+                                                    ntaChannel
+                                                    cid
+                                                  ];
+                                                  n = ntaKids.${cidKey};
+                                                };
+                                                t = flushPending st.frames st.pending;
+                                              };
+                                              pending = null;
+                                            }
+                                          else
+                                            {
+                                              frames = {
+                                                h = {
+                                                  isChunk = false;
+                                                  isSpawn = true;
+                                                  id = cid;
+                                                  hostId = id;
+                                                  hostFrom = from;
+                                                  rawNode = (all.raw or all).nodes.${cidKey};
+                                                };
+                                                t = flushPending st.frames st.pending;
+                                              };
+                                              pending = null;
+                                            }
+                                      )
+                                      {
+                                        frames = null;
+                                        pending = null;
+                                      }
+                                      cids;
+                                  finalFrames = flushPending grouped.frames grouped.pending;
+                                in
+                                {
+                                  chunk = [ entry ];
+                                  children = unconsRev finalFrames;
+                                };
+                      }
+                      {
+                        roots = map (id: {
+                          isChunk = false;
+                          isSpawn = false;
+                          inherit id;
+                          from = [ id ];
+                          n = self.node id;
+                        }) remOrder;
+                        key = frame: if frame.isChunk || frame.isSpawn then null else identifier "allNodeIds" frame.id;
+                        edges = payload: payload.children;
+                      }
+                    ).nodes;
+
+                nOrder = builtins.length order;
+                parts = map (rid: walkTree [ rid ] rid (self.node rid)) order;
+                split = builtins.foldl' (
+                  found: i:
+                  if found != null then
+                    found
+                  else if builtins.elemAt parts i == null then
+                    i
+                  else
+                    null
+                ) null (builtins.genList (i: i) nOrder);
+              in
+              if split == null then
+                builtins.concatLists parts
+              else
+                let
+                  prefixEntries = builtins.concatLists (builtins.genList (j: builtins.elemAt parts j) split);
+                  seen0 = builtins.listToAttrs (
+                    builtins.genList (j: {
+                      name = identifier "allNodeIds" (builtins.elemAt order j);
+                      value = true;
+                    }) split
+                  );
+                  remOrder = builtins.genList (j: builtins.elemAt order (split + j)) (nOrder - split);
+                in
+                prefixEntries ++ expandFrom seen0 remOrder;
             deferred.walkEntries =
               if runAttributes ? ${spawnChannel} then
                 deferred.fullWalk checked.nodeOrder
               else
-                prelude.concatMap self._walkFrom checked.nodeOrder;
+                deferred.walkOrder checked.nodeOrder;
             deferred.fullWalk =
               order:
               let
-                es = deferred.soleHosts (prelude.concatMap self._walkFrom order);
+                es = deferred.soleHosts (deferred.walkOrder order);
               in
               builtins.seq deferred.resolve.certain es;
             # One spawned id taken from two hosts is refused. `catAttrs` first: it allocates no thunk, and
@@ -2997,96 +3349,29 @@ let
             # --- Tier 2: Materialization (forces evaluation, memoized) ---
 
             # Internal: walk children/derived-children from a node.
-            _walkFrom =
-              let
-                # THE WALK CARRIES THE RECORD IT DESCENDS. `n` is the node at `id`, and the child map is
-                # read through a reader that answers `id`'s own attributes from `n` — so an `nta` child,
-                # whose record its host's product already holds, is never re-resolved from its
-                # identifier: a by-id resolution walks the whole address up to a root, and paying it per
-                # node made a depth-d chain's enumeration cost grow with the sum of every node's depth.
-                # A `children` or spawned child is resolved as `self.node` resolves it, so the record
-                # the walk hands out is the one a by-id read answers. A spawned one is that record only
-                # if this host spawned it: another parent on it means a second host spawned the id.
-                walkAt =
-                  from: id: n:
-                  let
-                    # `demand`'s co-located arm, on `n`; every other read, a root's included, is `get`'s.
-                    # This reader is handed only to `childRecords.lenient` (which reads `_childSet`) and
-                    # `ntaEnumerated` (which `get`s the `nta` channel, the library's own declaration and
-                    # never circular), so its `get` needs no quotient test.
-                    rd = self // {
-                      get =
-                        tid: a:
-                        if tid == id && !round.open && n ? _eval && runAttributes ? ${a} then
-                          if attrClass.${a} == 2 then n._eval.${a}.nodes else n._eval.${a}
-                        else
-                          self.get tid a;
-                      _childSet =
-                        tid: a:
-                        if tid == id && !round.open && n ? _eval && runAttributes ? ${a} then
-                          n._eval.${a}
-                        else
-                          self._childSet tid a;
-                      node = tid: if tid == id then n else self.node tid;
-                    };
-                    all = childRecords.lenient rd id;
-                    ntaKids =
-                      if runAttributes ? ${ntaChannel} then
-                        structural.flattenChildren ntaChannel (ntaEnumerated childRecords.onDemand rd id)
-                      else
-                        { };
-                  in
-                  [
-                    {
-                      name = id;
-                      value = n;
-                    }
-                  ]
-                  ++ prelude.concatMap (
-                    cid:
-                    if roots ? ${cid} then
-                      walkAt [ cid ] cid (self.node cid)
-                    else if ntaKids ? ${cid} then
-                      walkAt [ from ntaChannel cid ] cid ntaKids.${cid}
-                    else
-                      let
-                        placed = if parseParent == null then null else parseParent cid;
-                        below = walkAt [ from spawnChannel cid ] cid (all.raw or all).nodes.${cid};
-                        child = deferred.resolve.record cid;
-                      in
-                      if placed == null then
-                        [ (builtins.head below // { spawnedBy = { inherit id from; }; }) ] ++ builtins.tail below
-                      else if placed == id then
-                        below
-                      else if child.parent == id then
-                        walkAt [ from spawnChannel cid ] cid child
-                      else
-                        (import ./grown-node.nix).refuse cid id child.parent
-                  ) (all.raw or all).nodeOrder;
-              in
-              {
-                # Both walks retain a node within a visit. Keep the reader on
-                # the private walker so ordinary reads allocate neither.
-                __functor = _: id: walkAt [ id ] id (self.node id);
-                # Only the ordinary evaluator can retain a closed child's memo. An overlay
-                # replacing either operation must still see every call through that operation.
-                retain =
-                  supplied:
-                  if
-                    round.open
-                    || !(runAttributes ? ${spawnChannel})
-                    || builtins.unsafeGetAttrPos "get" self == null
-                    || builtins.unsafeGetAttrPos "get" supplied != builtins.unsafeGetAttrPos "get" self
-                    || builtins.unsafeGetAttrPos "node" supplied != builtins.unsafeGetAttrPos "node" self
-                  then
-                    null
-                  else
-                    {
-                      inherit roots;
-                      inherit (deferred) visit;
-                    };
+            _walkFrom = {
+              # Both walks retain a node within a visit. Keep the reader on
+              # the private walker so ordinary reads allocate neither.
+              __functor = _: id: deferred.walkOrder [ id ];
+              # Only the ordinary evaluator can retain a closed child's memo. An overlay
+              # replacing either operation must still see every call through that operation.
+              retain =
+                supplied:
+                if
+                  round.open
+                  || !(runAttributes ? ${spawnChannel})
+                  || builtins.unsafeGetAttrPos "get" self == null
+                  || builtins.unsafeGetAttrPos "get" supplied != builtins.unsafeGetAttrPos "get" self
+                  || builtins.unsafeGetAttrPos "node" supplied != builtins.unsafeGetAttrPos "node" self
+                then
+                  null
+                else
+                  {
+                    inherit roots;
+                    inherit (deferred) visit;
+                  };
 
-              };
+            };
 
             # Internal: the composed child-record read — `children` with the spawn channel's half —
             # published under one name so the sibling query and resolver modules can reach it. They
@@ -3172,7 +3457,7 @@ let
                   if runAttributes ? ${spawnChannel} then
                     deferred.fullWalk (builtins.attrNames roots)
                   else
-                    prelude.concatMap self._walkFrom (builtins.attrNames roots)
+                    deferred.walkOrder (builtins.attrNames roots)
                 )
               );
 

@@ -769,5 +769,493 @@ in
             "n"
             "val";
       };
+
+      test-materialization-walk-selected-root-chain-and-diamond-order =
+        let
+          ag = genScope.graph;
+          diamondEv =
+            genScope.eval { parseParent = _: null; }
+              {
+                children =
+                  self: id:
+                  if id == "a0" then
+                    {
+                      b0 = self.node "b0";
+                      c0 = self.node "c0";
+                    }
+                  else if id == "b0" || id == "c0" then
+                    { a1 = self.node "a1"; }
+                  else
+                    { };
+                imports = _: _: [ ];
+              }
+              (
+                genScope.mkRoots {
+                  parentGraph = ag.overlays (
+                    map ag.node [
+                      "a0"
+                      "b0"
+                      "c0"
+                      "a1"
+                    ]
+                  );
+                  importGraph = ag.empty;
+                  decls = {
+                    a0 = { };
+                    b0 = { };
+                    c0 = { };
+                    a1 = { };
+                  };
+                  kindById = { };
+                }
+              );
+        in
+        {
+          expr = {
+            ids = diamondEv.allNodeIds;
+            nodes = builtins.attrNames diamondEv.allNodes;
+            sub = builtins.attrNames (diamondEv.subtreeOf "a0");
+            whereA = builtins.attrNames (diamondEv.allNodesWhere (node: builtins.substring 0 1 node.id == "a"));
+          };
+          expected = {
+            ids = [
+              "a0"
+              "b0"
+              "a1"
+              "c0"
+            ];
+            nodes = [
+              "a0"
+              "a1"
+              "b0"
+              "c0"
+            ];
+            sub = [
+              "a0"
+              "a1"
+              "b0"
+              "c0"
+            ];
+            whereA = [
+              "a0"
+              "a1"
+            ];
+          };
+        };
+
+      test-materialization-walk-preserves-first-occurrence-string-context =
+        let
+          ag = genScope.graph;
+          ctxName = builtins.baseNameOf (builtins.toFile "materialization-ctx" "x");
+          plain = builtins.unsafeDiscardStringContext ctxName;
+          ev =
+            genScope.eval { }
+              {
+                children = self: id: if id == "a" then { ${plain} = self.node plain; } else { };
+              }
+              (
+                genScope.mkRoots {
+                  parentGraph = ag.overlays [
+                    (ag.node ctxName)
+                    (ag.node "a")
+                  ];
+                  decls = {
+                    a = { };
+                    ${plain} = { };
+                  };
+                  kindById = { };
+                }
+              );
+        in
+        {
+          expr = {
+            order = map builtins.unsafeDiscardStringContext ev.allNodeIds;
+            firstHasContext = builtins.hasContext (builtins.elemAt ev.allNodeIds 0);
+          };
+          expected = {
+            order = [
+              plain
+              "a"
+            ];
+            firstHasContext = true;
+          };
+        };
+
+      test-materialization-walk-preserves-interleaved-tree-chunks-and-spawn-to-root =
+        let
+          ag = genScope.graph;
+          ev =
+            genScope.eval { }
+              {
+                children =
+                  self: id:
+                  if id == "h1" then
+                    { r2 = self.node "r2"; }
+                  else if id == "s1" then
+                    { r3 = self.node "r3"; }
+                  else
+                    { };
+              }
+              (
+                genScope.mkRoots {
+                  kinds = genScope.mkKinds [
+                    (genScope.mkKind { } "leaf")
+                    (genScope.mkKind {
+                      below = [ "leaf" ];
+                      spawns.leaf.produced = "leaf";
+                      spawns.leaf.builder =
+                        _: id:
+                        if id == "h1" then
+                          [
+                            {
+                              name = "s0";
+                              value = { };
+                            }
+                            {
+                              name = "s1";
+                              value = { };
+                            }
+                            {
+                              name = "s2";
+                              value = { };
+                            }
+                            {
+                              name = "s3";
+                              value = { };
+                            }
+                          ]
+                        else
+                          [ ];
+                    } "host")
+                  ];
+                  parentGraph = ag.overlays [
+                    (ag.node "r0")
+                    (ag.node "h1")
+                    (ag.node "r2")
+                    (ag.node "r3")
+                  ];
+                  decls = {
+                    r0 = { };
+                    h1 = { };
+                    r2 = { };
+                    r3 = { };
+                  };
+                  kindById.h1 = "host";
+                }
+              );
+        in
+        {
+          expr = ev.allNodeIds;
+          expected = [
+            "r0"
+            "h1"
+            "r2"
+            "s0"
+            "s1"
+            "r3"
+            "s2"
+            "s3"
+          ];
+        };
+
+      test-materialization-walk-refuses-two-hosts-spawning-same-id-in-mixed-tail =
+        let
+          ag = genScope.graph;
+          mkSpawnScope =
+            {
+              extraChildren ? (_: _: { }),
+              parseParent ? null,
+              hosts ? [
+                "h1"
+                "h2"
+              ],
+            }:
+            genScope.eval (if parseParent == null then { } else { inherit parseParent; })
+              {
+                children = extraChildren;
+              }
+              (
+                genScope.mkRoots {
+                  kinds = genScope.mkKinds [
+                    (genScope.mkKind { } "leaf")
+                    (genScope.mkKind {
+                      below = [ "leaf" ];
+                      spawns.leaf.produced = "leaf";
+                      spawns.leaf.builder = _: id: if builtins.elem id hosts then { x = { }; } else { };
+                    } "host")
+                  ];
+                  parentGraph = ag.overlays (
+                    map ag.node (
+                      [
+                        "r0"
+                        "r1"
+                      ]
+                      ++ hosts
+                    )
+                  );
+                  decls = builtins.listToAttrs (
+                    map
+                      (id: {
+                        name = id;
+                        value = { };
+                      })
+                      (
+                        [
+                          "r0"
+                          "r1"
+                        ]
+                        ++ hosts
+                      )
+                  );
+                  kindById = builtins.listToAttrs (
+                    map (id: {
+                      name = id;
+                      value = "host";
+                    }) hosts
+                  );
+                }
+              );
+          mixedClash = mkSpawnScope {
+            extraChildren = self: id: if id == "r0" then { r1 = self.node "r1"; } else { };
+          };
+          parsedClash = mkSpawnScope {
+            extraChildren = self: id: if id == "r0" then { r1 = self.node "r1"; } else { };
+            parseParent = id: if id == "x" then "h1" else null;
+          };
+          diamondSingleHost = mkSpawnScope {
+            hosts = [ "h1" ];
+            extraChildren =
+              self: id:
+              if id == "r0" then
+                {
+                  r1 = self.node "r1";
+                  h1 = self.node "h1";
+                }
+              else if id == "r1" then
+                { h1 = self.node "h1"; }
+              else
+                { };
+          };
+        in
+        {
+          expr = {
+            mixedRefused = !(builtins.tryEval (builtins.deepSeq mixedClash.allNodeIds true)).success;
+            parsedRefused = !(builtins.tryEval (builtins.deepSeq parsedClash.allNodeIds true)).success;
+            singleHostDiamond = diamondSingleHost.allNodeIds;
+          };
+          expected = {
+            mixedRefused = true;
+            parsedRefused = true;
+            singleHostDiamond = [
+              "r0"
+              "h1"
+              "x"
+              "r1"
+            ];
+          };
+        };
+
+      test-materialization-walk-refuses-nonexistent-child-root =
+        let
+          ag = genScope.graph;
+          ev =
+            genScope.eval { }
+              {
+                children = self: id: if id == "r0" then { ghost = self.node "ghost"; } else { };
+              }
+              (
+                genScope.mkRoots {
+                  parentGraph = ag.node "r0";
+                  decls.r0 = { };
+                  kindById = { };
+                }
+              );
+        in
+        {
+          expr = (builtins.tryEval (builtins.deepSeq ev.allNodeIds true)).success;
+          expected = false;
+        };
+
+      test-materialization-walk-refuses-duplicate-key-in-children-list =
+        let
+          ag = genScope.graph;
+          ev =
+            genScope.eval { }
+              {
+                children =
+                  self: id:
+                  if id == "r0" then
+                    [
+                      {
+                        name = "r1";
+                        value = self.node "r1";
+                      }
+                      {
+                        name = "r1";
+                        value = self.node "r1";
+                      }
+                    ]
+                  else
+                    [ ];
+              }
+              (
+                genScope.mkRoots {
+                  parentGraph = ag.overlays [
+                    (ag.node "r0")
+                    (ag.node "r1")
+                  ];
+                  decls = {
+                    r0 = { };
+                    r1 = { };
+                  };
+                  kindById = { };
+                }
+              );
+        in
+        {
+          expr = (builtins.tryEval (builtins.deepSeq ev.allNodeIds true)).success;
+          expected = false;
+        };
+
+      test-materialization-walk-leaves-unread-throwing-attributes-unforced =
+        let
+          ag = genScope.graph;
+          ev =
+            genScope.eval { }
+              {
+                children = self: id: if id == "r0" then { r1 = self.node "r1"; } else { };
+                boom = _: _: throw "must not force unread attribute";
+                v = _: id: if id == "r0" then 42 else throw "must not force unread sibling";
+              }
+              (
+                genScope.mkRoots {
+                  parentGraph = ag.overlays [
+                    (ag.node "r0")
+                    (ag.node "r1")
+                  ];
+                  decls = {
+                    r0 = { };
+                    r1 = { };
+                  };
+                  kindById = { };
+                }
+              );
+        in
+        {
+          expr = {
+            ids = ev.allNodeIds;
+            read = ev.get "r0" "v";
+          };
+          expected = {
+            ids = [
+              "r0"
+              "r1"
+            ];
+            read = 42;
+          };
+        };
+
+      test-materialization-walk-terminates-children-and-spawn-cycles-while-parent-cycle-still-refuses =
+        let
+          ag = genScope.graph;
+          childrenCycleEv =
+            genScope.eval { }
+              {
+                children =
+                  self: id:
+                  if id == "a" then
+                    { b = self.node "b"; }
+                  else if id == "b" then
+                    { a = self.node "a"; }
+                  else
+                    { };
+                imports = _: _: [ ];
+              }
+              (
+                genScope.mkRoots {
+                  parentGraph = ag.overlays [
+                    (ag.node "a")
+                    (ag.node "b")
+                  ];
+                  importGraph = ag.empty;
+                  decls = {
+                    a = { };
+                    b = { };
+                  };
+                  kindById = { };
+                }
+              );
+          spawnCycleEv =
+            genScope.eval { }
+              {
+                children = self: id: if id == "s1" then { h1 = self.node "h1"; } else { };
+              }
+              (
+                genScope.mkRoots {
+                  kinds = genScope.mkKinds [
+                    (genScope.mkKind { } "leaf")
+                    (genScope.mkKind {
+                      below = [ "leaf" ];
+                      spawns.leaf.produced = "leaf";
+                      spawns.leaf.builder = _: id: if id == "h1" then { s1 = { }; } else { };
+                    } "host")
+                  ];
+                  parentGraph = ag.node "h1";
+                  decls.h1 = { };
+                  kindById.h1 = "host";
+                }
+              );
+          parentCycleEv =
+            genScope.eval { }
+              {
+                children = _: _: { };
+                imports = _: _: [ ];
+              }
+              (
+                genScope.mkRoots {
+                  parentGraph = ag.overlays [
+                    (ag.edge {
+                      from = "a";
+                      to = "b";
+                    })
+                    (ag.edge {
+                      from = "b";
+                      to = "a";
+                    })
+                  ];
+                  importGraph = ag.empty;
+                  decls = {
+                    a = { };
+                    b = { };
+                  };
+                  kindById = { };
+                }
+              );
+        in
+        {
+          expr = {
+            childrenCycleIds = childrenCycleEv.allNodeIds;
+            childrenCycleDescendants = genScope.descendants childrenCycleEv "a";
+            spawnCycleIds = spawnCycleEv.allNodeIds;
+            parentCycleResolveRefused =
+              !(builtins.tryEval (
+                builtins.deepSeq (genScope.resolve parentCycleEv "a" (genScope.wfl.star (
+                  genScope.wfl.letter "parent"
+                )) (_: true)) true
+              )).success;
+          };
+          expected = {
+            childrenCycleIds = [
+              "a"
+              "b"
+            ];
+            childrenCycleDescendants = [ "b" ];
+            spawnCycleIds = [
+              "h1"
+              "s1"
+            ];
+            parentCycleResolveRefused = true;
+          };
+        };
     };
 }

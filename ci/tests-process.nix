@@ -443,6 +443,30 @@
                     [ "$val" = "802" ] || die walk-cost-400 "expected value 802, got '$val'"
                     [ $((stat - w100)) -le $((139 * 300)) ] || die walk-cost-400 "the walk costs $((stat - w100)) thunks over 300 children, above 139 per child"
 
+                    # Selected-root chain and diamond materialization walk: linear in nodes on both
+                    # chains (16 / 32 / 64) and diamonds (3 / 6 / 9 layers = 9 / 18 / 27 roots), and
+                    # mixed-scope spawned leaf tails keep the same <= 139 thunks/child walk ceiling.
+                    for n in 16 32 64; do
+                      statOf "walk-chain-$n" nrThunks
+                      [ "$val" = "$n" ] || die "walk-chain-$n" "expected value $n, got '$val'"
+                      eval "wc$n=$stat"
+                    done
+                    [ $((wc64 - wc32)) -lt $((3 * (wc32 - wc16))) ] || die walk-chain-64 "selected-root chain listing grew faster than linear: $wc16 / $wc32 / $wc64"
+
+                    for L in 3 6 9; do
+                      statOf "walk-diamond-$L" nrThunks
+                      [ "$val" = "$((3 * L))" ] || die "walk-diamond-$L" "expected value $((3 * L)), got '$val'"
+                      eval "wd$L=$stat"
+                    done
+                    [ $((wd9 - wd6)) -lt $((2 * (wd6 - wd3))) ] || die walk-diamond-9 "selected-root diamond listing grew faster than linear: $wd3 / $wd6 / $wd9"
+
+                    statOf mixed-spawn-tail-100 nrThunks
+                    [ "$val" = "206" ] || die mixed-spawn-tail-100 "expected value 206, got '$val'"
+                    ms100=$stat
+                    statOf mixed-spawn-tail-400 nrThunks
+                    [ "$val" = "806" ] || die mixed-spawn-tail-400 "expected value 806, got '$val'"
+                    [ $((stat - ms100)) -le $((139 * 300)) ] || die mixed-spawn-tail-400 "mixed-scope spawned tail costs $((stat - ms100)) thunks over 300 children, above 139 per child"
+
                     # A dedup group's per-key combination is linear in the group: one
                     # group of n claims, each writing its own key, at n = 100, 400, 1600. Linear growth makes
                     # the second difference in function calls 4x the first; it must stay under 5x. A per-key
@@ -606,8 +630,8 @@
                     evalUnbuilt tryeval 'true'
 
                     # 0/0 is a false pass: the runner must have executed every cell above.
-                    [ "$ran" = "110" ] || die runner "expected 110 evaluations, ran $ran"
-                    echo "tests-process: 110 cells, every exit read unpiped, every death on its named channel; nta-cyc channel: $(cat "$TMPDIR/channel-nta-cyc")" > $out
+                    [ "$ran" = "118" ] || die runner "expected 118 evaluations, ran $ran"
+                    echo "tests-process: 118 cells, every exit read unpiped, every death on its named channel; nta-cyc channel: $(cat "$TMPDIR/channel-nta-cyc")" > $out
         ''
         + ''
           cat "$out"

@@ -641,6 +641,136 @@ let
     in
     builtins.length ev.allNodeIds + builtins.foldl' (a: i: a + ev.get i "v") 0 ev.allNodeIds;
 
+  # Selected-root chain (no spawn, with parseParent): linear listing in chain length n.
+  walkChainCost =
+    n:
+    let
+      ids = builtins.genList (i: "r${toString i}") n;
+      edges = builtins.genList (i: ag.edge "r${toString (i + 1)}" "r${toString i}") (n - 1);
+      childMap = builtins.listToAttrs (
+        builtins.genList (i: {
+          name = "r${toString i}";
+          value = if i + 1 < n then [ "r${toString (i + 1)}" ] else [ ];
+        }) n
+      );
+      ev =
+        evalLib.eval { parseParent = _: null; }
+          {
+            children =
+              self: id:
+              builtins.listToAttrs (
+                map (c: {
+                  name = c;
+                  value = self.node c;
+                }) (childMap.${id} or [ ])
+              );
+            imports = _: _: [ ];
+          }
+          (mkRoots {
+            parentGraph = ag.overlays ([ (ag.node "r0") ] ++ edges);
+            importGraph = ag.empty;
+            decls = builtins.listToAttrs (
+              map (id: {
+                name = id;
+                value = { };
+              }) ids
+            );
+            kindById = { };
+          });
+    in
+    builtins.length ev.allNodeIds;
+
+  # Selected-root diamonds (L layers = 3*L roots, no spawn, with parseParent): linear in L.
+  walkDiamondCost =
+    L:
+    let
+      ids = prelude.concatMap (i: [
+        "a${toString i}"
+        "b${toString i}"
+        "c${toString i}"
+      ]) (builtins.genList (i: i) L);
+      kidsOf =
+        id:
+        let
+          pfx = builtins.substring 0 1 id;
+          idx = builtins.fromJSON (builtins.substring 1 (builtins.stringLength id - 1) id);
+        in
+        if pfx == "a" then
+          [
+            "b${toString idx}"
+            "c${toString idx}"
+          ]
+        else if idx + 1 < L then
+          [ "a${toString (idx + 1)}" ]
+        else
+          [ ];
+      ev =
+        evalLib.eval { parseParent = _: null; }
+          {
+            children =
+              self: id:
+              builtins.listToAttrs (
+                map (c: {
+                  name = c;
+                  value = self.node c;
+                }) (kidsOf id)
+              );
+            imports = _: _: [ ];
+          }
+          (mkRoots {
+            parentGraph = ag.overlays (map ag.node ids);
+            importGraph = ag.empty;
+            decls = builtins.listToAttrs (
+              map (id: {
+                name = id;
+                value = { };
+              }) ids
+            );
+            kindById = { };
+          });
+    in
+    builtins.length ev.allNodeIds;
+
+  # Mixed-scope tail: a selected-root edge at root 0 followed by a host spawning n leaves.
+  mixedSpawnTailCost =
+    n:
+    let
+      kids = builtins.listToAttrs (
+        builtins.genList (i: {
+          name = "c${toString i}";
+          value = { };
+        }) n
+      );
+      ev =
+        evalLib.eval { }
+          {
+            children = self: id: if id == "r0" then { r1 = self.node "r1"; } else { };
+            v = _: _: 1;
+          }
+          (mkRoots {
+            kinds = mkKinds [
+              (mkKind { } "leaf")
+              (mkKind {
+                below = [ "leaf" ];
+                spawns.leaf.produced = "leaf";
+                spawns.leaf.builder = _: id: if id == "h" then kids else { };
+              } "host")
+            ];
+            parentGraph = ag.overlays [
+              (ag.node "r0")
+              (ag.node "r1")
+              (ag.node "h")
+            ];
+            decls = {
+              r0 = { };
+              r1 = { };
+              h = { };
+            };
+            kindById.h = "host";
+          });
+    in
+    builtins.length ev.allNodeIds + builtins.foldl' (a: i: a + ev.get i "v") 0 ev.allNodeIds;
+
   # The `nta` channel's cost per child when each child reads through its OWN record's `getNta`. A
   # host with `n` children, each holding one empty-seed child of its own and reading that child's
   # `leaf` through `getNta`, so every child's accessor is built AND read: the per-child path
@@ -1434,6 +1564,22 @@ else if arm == "walk-cost-100" then
   walkCost 100
 else if arm == "walk-cost-400" then
   walkCost 400
+else if arm == "walk-chain-16" then
+  walkChainCost 16
+else if arm == "walk-chain-32" then
+  walkChainCost 32
+else if arm == "walk-chain-64" then
+  walkChainCost 64
+else if arm == "walk-diamond-3" then
+  walkDiamondCost 3
+else if arm == "walk-diamond-6" then
+  walkDiamondCost 6
+else if arm == "walk-diamond-9" then
+  walkDiamondCost 9
+else if arm == "mixed-spawn-tail-100" then
+  mixedSpawnTailCost 100
+else if arm == "mixed-spawn-tail-400" then
+  mixedSpawnTailCost 400
 else if arm == "claim-group-100" then
   claimGroup 100
 else if arm == "claim-group-400" then
