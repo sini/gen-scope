@@ -3407,11 +3407,9 @@ let
           in
           if product ? ${t.name} then t // { inherit product; } else null;
 
-      verifyNode =
-        seedTrace: id:
+      locate =
+        seedVisited: seedList: id:
         let
-          seedVisited = if seedTrace == null then { } else { ${seedTrace} = true; };
-          seedList = if seedTrace == null then [ ] else [ seedTrace ];
           s0 = mkSelfWith true seedVisited seedList { } { };
           walk =
             seen: crossedNta: cur:
@@ -3488,16 +3486,20 @@ let
           found = walk { } false id;
         in
         if found != null then
-          found.ids
-        else if !(runAttributes ? ${spawnChannel}) then
-          if parseParent != null && parseParent id != null then
-            builtins.seq (debugSpawnIndex.under id (parseParent id)) { ${id} = true; }
-          else
-            throw "gen-scope: node '${id}' not reachable from roots"
-        else if parseParent != null && parseParent id != null then
-          builtins.seq (debugSpawnIndex.under id (parseParent id)) { ${id} = true; }
+          found
         else
-          builtins.seq (debugSpawnIndex.found id) { ${id} = true; };
+          {
+            node =
+              if parseParent != null && parseParent id != null then
+                debugSpawnIndex.under id (parseParent id)
+              else if !(runAttributes ? ${spawnChannel}) then
+                throw "gen-scope: node '${id}' not reachable from roots"
+              else
+                debugSpawnIndex.found id;
+            ids = {
+              ${id} = true;
+            };
+          };
 
       # The debug evaluator resolves on DEMAND only — it refuses materialization outright — so it
       # takes the demanding arm, which is the arm its inline copy carried.
@@ -3535,7 +3537,7 @@ let
             let
               hitCycle =
                 if gKey == null then
-                  visited ? ${traceEntry}
+                  visited ? ${traceEntry} && visited.${traceEntry} != "group"
                 else
                   visited ? ${gKey} || (visited ? ${traceEntry} && visited.${traceEntry} != "group");
             in
@@ -3589,7 +3591,7 @@ let
                 path = traceList ++ [ traceEntry ];
                 hitCycle =
                   if gKey == null then
-                    visited ? ${traceEntry}
+                    visited ? ${traceEntry} && visited.${traceEntry} != "group"
                   else
                     visited ? ${gKey} || (visited ? ${traceEntry} && visited.${traceEntry} != "group");
               in
@@ -3603,12 +3605,16 @@ let
                   else
                     let
                       isRoot = roots ? ${id};
-                      alreadyVerified = checking || isRoot || verified ? ${id};
-                      nextVerified =
-                        if alreadyVerified then
-                          verified
+                      alreadyVerified = isRoot || verified ? ${id} || known ? ${id};
+                      located =
+                        if checking then
+                          locate (visited // { ${traceEntry} = true; }) path id
+                        else if traceList == [ ] then
+                          locate { ${traceEntry} = true; } path id
                         else
-                          verified // verifyNode (if traceList == [ ] then traceEntry else null) id;
+                          locate { } [ ] id;
+                      nextVerified =
+                        if alreadyVerified then verified else builtins.seq located.node (verified // located.ids);
                       # `getHostAt`'s coordinates: `null` for roots and non-`nta` ids; for a
                       # verified non-root `nta` id, `decodeNta` already gives `{ host; name; group;
                       # key; }` (spawned keys in `nta:` space are forbidden at registration).
@@ -3658,7 +3664,11 @@ let
           debugGetNta =
             s: host: name: group: key: attrName:
             let
-              product = s._childSet host ntaChannel;
+              product =
+                if checking then
+                  s._childSetGroup host (mintNtaId host name group "")
+                else
+                  s._childSet host ntaChannel;
               selected = if product ? ${name} then (import ./indexed.nix).at product.${name} group else null;
               child =
                 if
@@ -3668,7 +3678,7 @@ let
                 then
                   throw "gen-scope.nta: a read of ${ntaChannel} reached group '${group}' of NTA '${name}', a candidate group whose children are not all representable: ${selected.incomplete}"
                 else if product ? ${name} && builtins.isAttrs product.${name} then
-                  ntaMember "`getNta`" (s.get host ntaChannel) host name group key
+                  ntaMember "`getNta`" (if checking then product else s.get host ntaChannel) host name group key
                 else
                   ntaMember "`getNta`" product host name group key;
               traceEntry = "${identifier "getNta" child.id}.${attrName}";
@@ -3761,45 +3771,22 @@ let
             in
             if roots ? ${id} then
               roots.${id}
-            else if checking && known ? ${id} then
-              known.${id}
+            else if checking then
+              known.${id} or (locate visited traceList id).node
             else
               let
-                nta =
-                  if checking then
-                    ntaTargetGroup s id
-                  else
-                    ntaTarget (checked.kinds or null) checked.nodes runAttributes s id;
+                nta = ntaTarget (checked.kinds or null) checked.nodes runAttributes s id;
+                parentId = parseParent id;
+                all = childRecordsStrict s parentId;
               in
               if nta != null then
                 ntaLookup id nta
-              else if parseParent != null then
-                let
-                  parentId = parseParent id;
-                in
-                # The null parent is a control-flow guard, not a vocabulary one: it stops a null id
-                # reaching `get`, where it would surface as a coercion failure rather than as the
-                # unreachability this reports. The inline copy spelled it as an `else { }` on both
-                # halves, which reached the same throw one attrset construction later.
-                if parentId == null then
-                  if checking && runAttributes ? ${spawnChannel} then
-                    debugSpawnIndex.found id
-                  else
-                    throw "gen-scope: node '${id}' not reachable"
-                else if checking then
-                  let
-                    ch = if runAttributes ? ${spawnChannel} then s._childSet parentId spawnChannel else noChildren;
-                  in
-                  (ch.raw or ch).nodes.${id} or (throw "gen-scope: node '${id}' not reachable (parent: ${parentId})")
-                else
-                  let
-                    all = childRecordsStrict s parentId;
-                  in
-                  (all.raw or all).nodes.${id} or (throw "gen-scope: node '${id}' not reachable")
-              else if checking && runAttributes ? ${spawnChannel} then
-                debugSpawnIndex.found id
+              else if parseParent == null then
+                throw "gen-scope: evalDebug requires parseParent for non-root nodes"
+              else if parentId == null then
+                throw "gen-scope: node '${id}' not reachable"
               else
-                throw "gen-scope: evalDebug requires parseParent for non-root nodes";
+                (all.raw or all).nodes.${id} or (throw "gen-scope: node '${id}' not reachable");
 
           # The production accessor's two demand forms, with the same refusals.
           get =
