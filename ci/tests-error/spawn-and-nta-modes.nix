@@ -285,5 +285,850 @@ in
         msg = exactly "gen-scope: node 'winnow' not reachable (parent: nosuch) — 'nosuch' does not resolve either: its `parseParent` chain reaches no root. A parent naming a node the scope cannot ground is the same user error as a parent that does not carry the child, and it is refused the same way.";
       };
     };
+
+    # ── EVALDEBUG MEMBERSHIP REFUSALS (NONEXISTENT / GHOST / MISSING NTA) ──
+    test-evalDebug-no-spawn-missing-get-refuses-by-name = {
+      expr =
+        let
+          ev =
+            genScope.evalDebug { }
+              {
+                children = _: _: { };
+                imports = _: _: [ ];
+                probe = _: _: 3;
+              }
+              {
+                nodes.h = {
+                  id = "h";
+                  parent = null;
+                  decls = { };
+                };
+                nodeOrder = [ "h" ];
+              };
+        in
+        ev.get "missing" "probe";
+      expectedError = {
+        type = "ThrownError";
+        msg = exactly "gen-scope: node 'missing' not reachable from roots";
+      };
+    };
+    test-evalDebug-no-spawn-missing-getTraced-value-refuses-by-name = {
+      expr =
+        let
+          ev =
+            genScope.evalDebug { }
+              {
+                children = _: _: { };
+                imports = _: _: [ ];
+                probe = _: _: 3;
+              }
+              {
+                nodes.h = {
+                  id = "h";
+                  parent = null;
+                  decls = { };
+                };
+                nodeOrder = [ "h" ];
+              };
+        in
+        (ev.getTraced "missing" "probe").value;
+      expectedError = {
+        type = "ThrownError";
+        msg = exactly "gen-scope: node 'missing' not reachable from roots";
+      };
+    };
+    test-evalDebug-no-spawn-missing-getRepresentative-refuses-by-name = {
+      expr =
+        let
+          ev =
+            genScope.evalDebug { }
+              {
+                children = _: _: { };
+                imports = _: _: [ ];
+                quot =
+                  genScope.circular
+                    {
+                      carrier = {
+                        bottom = 0;
+                        leq = a: b: a <= b;
+                        height = 2;
+                        quotient = true;
+                      };
+                    }
+                    (
+                      _: _: prev:
+                      prev
+                    );
+              }
+              {
+                nodes.h = {
+                  id = "h";
+                  parent = null;
+                  decls = { };
+                };
+                nodeOrder = [ "h" ];
+              };
+        in
+        ev.getRepresentative "missing" "quot";
+      expectedError = {
+        type = "ThrownError";
+        msg = exactly "gen-scope: node 'missing' not reachable from roots";
+      };
+    };
+    test-evalDebug-spawn-no-parseParent-missing-get-refuses-by-name = {
+      expr = spawnedVisibility.debugNoParse.get "missing" "imports";
+      expectedError = {
+        type = "ThrownError";
+        msg = exactly "gen-scope: node 'missing' not reachable from roots";
+      };
+    };
+    test-evalDebug-spawn-null-parseParent-missing-get-refuses-by-name = {
+      expr =
+        let
+          ev =
+            genScope.evalDebug
+              {
+                parseParent = _: null;
+              }
+              {
+                children = _: _: { };
+                imports = _: _: [ ];
+                probe = _: _: 3;
+              }
+              {
+                nodes.h = {
+                  id = "h";
+                  kind = "host";
+                  parent = null;
+                  decls = { };
+                };
+                nodeOrder = [ "h" ];
+                kinds = genScope.mkKinds [
+                  (genScope.mkKind { } "leaf")
+                  (genScope.mkKind {
+                    below = [ "leaf" ];
+                    spawns.kids = {
+                      produced = "leaf";
+                      builder = _: _: { };
+                    };
+                  } "host")
+                ];
+              };
+        in
+        ev.get "missing" "probe";
+      expectedError = {
+        type = "ThrownError";
+        msg = exactly "gen-scope: node 'missing' not reachable from roots";
+      };
+    };
+    test-evalDebug-spawn-ghost-under-existing-parent-refuses-by-name = {
+      expr = spawnedVisibility.debugWithParse.get "ghost" "imports";
+      expectedError = {
+        type = "ThrownError";
+        msg = exactly "gen-scope: node 'ghost' not reachable (parent: millstone)";
+      };
+    };
+    test-evalDebug-spawn-cyclic-parseParent-refuses-by-name = {
+      expr =
+        let
+          ev =
+            genScope.evalDebug
+              {
+                parseParent = nid: nid;
+              }
+              {
+                children = _: _: { };
+                imports = _: _: [ ];
+                probe = _: _: 3;
+              }
+              {
+                nodes.h = {
+                  id = "h";
+                  parent = null;
+                  decls = { };
+                };
+                nodeOrder = [ "h" ];
+              };
+        in
+        ev.get "ghost" "probe";
+      expectedError = {
+        type = "ThrownError";
+        msg = exactly "gen-scope: node 'ghost' not reachable (parent: ghost) — 'ghost' does not resolve either: its `parseParent` chain reaches no root. A parent naming a node the scope cannot ground is the same user error as a parent that does not carry the child, and it is refused the same way.";
+      };
+    };
+    test-evalDebug-missing-nta-key-get-refuses-by-name = {
+      expr =
+        let
+          kinds = genScope.mkKinds [
+            (genScope.mkKind {
+              nta.sub = _: _: {
+                g.a.decls = { };
+              };
+            } "host")
+          ];
+          ev =
+            genScope.evalDebug { }
+              {
+                children = _: _: { };
+                imports = _: _: [ ];
+                v = _: _: 3;
+              }
+              {
+                nodes.r = {
+                  id = "r";
+                  kind = "host";
+                  parent = null;
+                  decls = { };
+                };
+                nodeOrder = [ "r" ];
+                inherit kinds;
+              };
+          missingId = genScope.mintNtaId {
+            host = "r";
+            name = "sub";
+            group = "g";
+            key = "missing";
+          };
+        in
+        ev.get missingId "v";
+      expectedError = {
+        type = "ThrownError";
+        msg = exactly "gen-scope.nta: node '${
+          genScope.mintNtaId {
+            host = "r";
+            name = "sub";
+            group = "g";
+            key = "missing";
+          }
+        }' not reachable: NTA 'sub' on host 'r' yields group 'g' with no key 'missing'";
+      };
+    };
+    test-evalDebug-missing-nta-name-get-refuses-by-name = {
+      expr =
+        let
+          kinds = genScope.mkKinds [
+            (genScope.mkKind {
+              nta.sub = _: _: {
+                g.a.decls = { };
+              };
+            } "host")
+          ];
+          ev =
+            genScope.evalDebug { }
+              {
+                children = _: _: { };
+                imports = _: _: [ ];
+                v = _: _: 3;
+              }
+              {
+                nodes.r = {
+                  id = "r";
+                  kind = "host";
+                  parent = null;
+                  decls = { };
+                };
+                nodeOrder = [ "r" ];
+                inherit kinds;
+              };
+          missingId = genScope.mintNtaId {
+            host = "r";
+            name = "noname";
+            group = "g";
+            key = "a";
+          };
+        in
+        ev.get missingId "v";
+      expectedError = {
+        type = "ThrownError";
+        msg = exactly "gen-scope: node '${
+          genScope.mintNtaId {
+            host = "r";
+            name = "noname";
+            group = "g";
+            key = "a";
+          }
+        }' not reachable from roots";
+      };
+    };
+    # F3: a true cycle through a spawned child's `self.node` preserves the closing read in the trace.
+    test-evalDebug-true-cycle-through-spawned-child-node-keeps-closing-read-from-host = {
+      expr =
+        let
+          ev =
+            genScope.evalDebug
+              {
+                parseParent = id: if id == "h/k" then "h" else null;
+              }
+              {
+                imports = _: _: [ ];
+                label = self: id: builtins.seq (self.node id) "lab";
+                children =
+                  self: id: if id == "h" && self.get "h/k" "label" == "lab" then { h2 = self.node "h2"; } else { };
+              }
+              {
+                nodes = {
+                  h = {
+                    id = "h";
+                    kind = "host";
+                    parent = null;
+                    decls = { };
+                  };
+                  h2 = {
+                    id = "h2";
+                    kind = "leaf";
+                    parent = "h";
+                    decls = { };
+                  };
+                };
+                nodeOrder = [
+                  "h"
+                  "h2"
+                ];
+                kinds = genScope.mkKinds [
+                  (genScope.mkKind { } "leaf")
+                  (genScope.mkKind {
+                    below = [ "leaf" ];
+                    spawns.kids = {
+                      produced = "leaf";
+                      builder = _: id: {
+                        "h/k" = {
+                          id = "h/k";
+                          parent = id;
+                          decls.v = 7;
+                        };
+                      };
+                    };
+                  } "host")
+                ];
+              };
+        in
+        ev.get "h" "children";
+      expectedError = {
+        type = "ThrownError";
+        msg = exactly "gen-scope: cycle detected: h.children -> h/k.label -> h.children";
+      };
+    };
+    test-evalDebug-true-cycle-through-spawned-child-node-keeps-closing-read-from-child = {
+      expr =
+        let
+          ev =
+            genScope.evalDebug
+              {
+                parseParent = id: if id == "h/k" then "h" else null;
+              }
+              {
+                imports = _: _: [ ];
+                label = self: id: builtins.seq (self.node id) "lab";
+                children =
+                  self: id: if id == "h" && self.get "h/k" "label" == "lab" then { h2 = self.node "h2"; } else { };
+              }
+              {
+                nodes = {
+                  h = {
+                    id = "h";
+                    kind = "host";
+                    parent = null;
+                    decls = { };
+                  };
+                  h2 = {
+                    id = "h2";
+                    kind = "leaf";
+                    parent = "h";
+                    decls = { };
+                  };
+                };
+                nodeOrder = [
+                  "h"
+                  "h2"
+                ];
+                kinds = genScope.mkKinds [
+                  (genScope.mkKind { } "leaf")
+                  (genScope.mkKind {
+                    below = [ "leaf" ];
+                    spawns.kids = {
+                      produced = "leaf";
+                      builder = _: id: {
+                        "h/k" = {
+                          id = "h/k";
+                          parent = id;
+                          decls.v = 7;
+                        };
+                      };
+                    };
+                  } "host")
+                ];
+              };
+        in
+        ev.get "h/k" "label";
+      expectedError = {
+        type = "ThrownError";
+        msg = exactly "gen-scope: cycle detected: h/k.label -> h.children -> h/k.label";
+      };
+    };
+
+    # F5: true cycles closing through a grown child (NTA key-set cycles, lazy-list NTA cycles,
+    # spawn-builder self-cycles, and looping parseParent/NTA host cycles) end in named catchable
+    # cycle throws matching main's traces rather than uncatchable infinite recursion or stack overflow.
+    test-evalDebug-nta-cycle-from-child-names-main-trace = {
+      expr =
+        let
+          nLab = genScope.mintNtaId {
+            host = "r";
+            name = "fam";
+            group = "first";
+            key = "lab";
+          };
+          ev =
+            genScope.evalDebug { }
+              {
+                imports = _: _: [ ];
+                children = _: _: { };
+                defs = _: _: [ { a = 1; } ];
+                label = self: id: builtins.seq (self.node id) "lab";
+              }
+              {
+                nodes.r = {
+                  id = "r";
+                  kind = "fam";
+                  parent = null;
+                  decls = { };
+                };
+                nodeOrder = [ "r" ];
+                kinds = genScope.mkKinds [
+                  (genScope.mkKind {
+                    nta.fam =
+                      self: id:
+                      if id != "r" then
+                        { }
+                      else
+                        {
+                          first.${self.get nLab "label"} = [
+                            {
+                              attr = "defs";
+                              def = 0;
+                              at = [ "a" ];
+                            }
+                          ];
+                        };
+                  } "fam")
+                ];
+              };
+        in
+        ev.get nLab "label";
+      expectedError = {
+        type = "ThrownError";
+        msg = exactly "gen-scope: cycle detected: nta:1:r3:fam5:first3:lab.label -> r.nta-children -> nta:1:r3:fam5:first3:lab.label";
+      };
+    };
+    test-evalDebug-nta-cycle-from-root-names-main-trace = {
+      expr =
+        let
+          nLab = genScope.mintNtaId {
+            host = "r";
+            name = "fam";
+            group = "first";
+            key = "lab";
+          };
+          ev =
+            genScope.evalDebug { }
+              {
+                imports = _: _: [ ];
+                children = _: _: { };
+                defs = _: _: [ { a = 1; } ];
+                label = self: id: builtins.seq (self.node id) "lab";
+              }
+              {
+                nodes.r = {
+                  id = "r";
+                  kind = "fam";
+                  parent = null;
+                  decls = { };
+                };
+                nodeOrder = [ "r" ];
+                kinds = genScope.mkKinds [
+                  (genScope.mkKind {
+                    nta.fam =
+                      self: id:
+                      if id != "r" then
+                        { }
+                      else
+                        {
+                          first.${self.get nLab "label"} = [
+                            {
+                              attr = "defs";
+                              def = 0;
+                              at = [ "a" ];
+                            }
+                          ];
+                        };
+                  } "fam")
+                ];
+              };
+        in
+        builtins.attrNames (ev.get "r" "nta-children").fam.first;
+      expectedError = {
+        type = "ThrownError";
+        msg = exactly "gen-scope: cycle detected: r.nta-children -> nta:1:r3:fam5:first3:lab.label -> r.nta-children";
+      };
+    };
+    test-evalDebug-nta-cycle-from-node-names-main-trace = {
+      expr =
+        let
+          nLab = genScope.mintNtaId {
+            host = "r";
+            name = "fam";
+            group = "first";
+            key = "lab";
+          };
+          ev =
+            genScope.evalDebug { }
+              {
+                imports = _: _: [ ];
+                children = _: _: { };
+                defs = _: _: [ { a = 1; } ];
+                label = self: id: builtins.seq (self.node id) "lab";
+              }
+              {
+                nodes.r = {
+                  id = "r";
+                  kind = "fam";
+                  parent = null;
+                  decls = { };
+                };
+                nodeOrder = [ "r" ];
+                kinds = genScope.mkKinds [
+                  (genScope.mkKind {
+                    nta.fam =
+                      self: id:
+                      if id != "r" then
+                        { }
+                      else
+                        {
+                          first.${self.get nLab "label"} = [
+                            {
+                              attr = "defs";
+                              def = 0;
+                              at = [ "a" ];
+                            }
+                          ];
+                        };
+                  } "fam")
+                ];
+              };
+        in
+        (ev.node nLab).id;
+      expectedError = {
+        type = "ThrownError";
+        msg = exactly "gen-scope: cycle detected: r.nta-children -> nta:1:r3:fam5:first3:lab.label -> r.nta-children";
+      };
+    };
+    test-evalDebug-nta-two-attr-cycle-from-child-names-main-trace = {
+      expr =
+        let
+          nA = genScope.mintNtaId {
+            host = "r";
+            name = "fam";
+            group = "first";
+            key = "a";
+          };
+          ev =
+            genScope.evalDebug { }
+              {
+                imports = _: _: [ ];
+                children = _: _: { };
+                defs = _: _: [ { a = 1; } ];
+                size = self: _: builtins.attrNames (self.get "r" "nta-children").fam.first;
+              }
+              {
+                nodes.r = {
+                  id = "r";
+                  kind = "fam";
+                  parent = null;
+                  decls = { };
+                };
+                nodeOrder = [ "r" ];
+                kinds = genScope.mkKinds [
+                  (genScope.mkKind {
+                    nta.fam =
+                      self: id:
+                      if id != "r" then
+                        { }
+                      else
+                        {
+                          first =
+                            if self.get nA "size" == [ ] then
+                              { }
+                            else
+                              {
+                                a = [
+                                  {
+                                    attr = "defs";
+                                    def = 0;
+                                    at = [ "a" ];
+                                  }
+                                ];
+                              };
+                        };
+                  } "fam")
+                ];
+              };
+        in
+        ev.get nA "size";
+      expectedError = {
+        type = "ThrownError";
+        msg = exactly "gen-scope: cycle detected: nta:1:r3:fam5:first1:a.size -> r.nta-children -> nta:1:r3:fam5:first1:a.size";
+      };
+    };
+    test-evalDebug-nta-two-attr-cycle-from-root-names-main-trace = {
+      expr =
+        let
+          nA = genScope.mintNtaId {
+            host = "r";
+            name = "fam";
+            group = "first";
+            key = "a";
+          };
+          ev =
+            genScope.evalDebug { }
+              {
+                imports = _: _: [ ];
+                children = _: _: { };
+                defs = _: _: [ { a = 1; } ];
+                size = self: _: builtins.attrNames (self.get "r" "nta-children").fam.first;
+              }
+              {
+                nodes.r = {
+                  id = "r";
+                  kind = "fam";
+                  parent = null;
+                  decls = { };
+                };
+                nodeOrder = [ "r" ];
+                kinds = genScope.mkKinds [
+                  (genScope.mkKind {
+                    nta.fam =
+                      self: id:
+                      if id != "r" then
+                        { }
+                      else
+                        {
+                          first =
+                            if self.get nA "size" == [ ] then
+                              { }
+                            else
+                              {
+                                a = [
+                                  {
+                                    attr = "defs";
+                                    def = 0;
+                                    at = [ "a" ];
+                                  }
+                                ];
+                              };
+                        };
+                  } "fam")
+                ];
+              };
+        in
+        builtins.attrNames (ev.get "r" "nta-children").fam.first;
+      expectedError = {
+        type = "ThrownError";
+        msg = exactly "gen-scope: cycle detected: r.nta-children -> nta:1:r3:fam5:first1:a.size -> r.nta-children";
+      };
+    };
+    test-evalDebug-spawn-builder-self-cycle-names-main-trace = {
+      expr =
+        let
+          ev =
+            genScope.evalDebug
+              {
+                parseParent = id: if builtins.match "h/.*" id != null then "h" else null;
+              }
+              {
+                imports = _: _: [ ];
+                children = _: _: { };
+                v = self: id: (self.node id).decls.v;
+              }
+              {
+                nodes.h = {
+                  id = "h";
+                  kind = "host";
+                  parent = null;
+                  decls = { };
+                };
+                nodeOrder = [ "h" ];
+                kinds = genScope.mkKinds [
+                  (genScope.mkKind { } "leaf")
+                  (genScope.mkKind {
+                    below = [ "leaf" ];
+                    spawns.kids = {
+                      produced = "leaf";
+                      builder = h: _id: {
+                        ${(h.node "h/k").decls.n} = {
+                          decls.v = 1;
+                        };
+                        "h/k".decls.n = "h/z";
+                      };
+                    };
+                  } "host")
+                ];
+              };
+        in
+        ev.get "h/k" "v";
+      expectedError = {
+        type = "ThrownError";
+        msg = exactly "gen-scope: cycle detected: h/k.v -> h.derived-children -> h.derived-children";
+      };
+    };
+    test-evalDebug-nta-lazy-list-cycle-from-child-names-main-trace = {
+      expr =
+        let
+          nLab = genScope.mintNtaId {
+            host = "r";
+            name = "fam";
+            group = "first";
+            key = "lab";
+          };
+          ev =
+            genScope.evalDebug { }
+              {
+                imports = _: _: [ ];
+                children = _: _: { };
+                defs = _: _: [ { a = 1; } ];
+                label = self: id: [ (builtins.seq (self.node id) "lab") ];
+              }
+              {
+                nodes.r = {
+                  id = "r";
+                  kind = "fam";
+                  parent = null;
+                  decls = { };
+                };
+                nodeOrder = [ "r" ];
+                kinds = genScope.mkKinds [
+                  (genScope.mkKind {
+                    nta.fam =
+                      self: id:
+                      if id != "r" then
+                        { }
+                      else
+                        {
+                          first.${builtins.head (self.get nLab "label")} = [
+                            {
+                              attr = "defs";
+                              def = 0;
+                              at = [ "a" ];
+                            }
+                          ];
+                        };
+                  } "fam")
+                ];
+              };
+        in
+        builtins.deepSeq (ev.get nLab "label") true;
+      expectedError = {
+        type = "ThrownError";
+        msg = exactly "gen-scope: cycle detected: nta:1:r3:fam5:first3:lab.label -> r.nta-children -> nta:1:r3:fam5:first3:lab.label";
+      };
+    };
+    test-evalDebug-nta-lazy-list-cycle-from-root-names-main-trace = {
+      expr =
+        let
+          nLab = genScope.mintNtaId {
+            host = "r";
+            name = "fam";
+            group = "first";
+            key = "lab";
+          };
+          ev =
+            genScope.evalDebug { }
+              {
+                imports = _: _: [ ];
+                children = _: _: { };
+                defs = _: _: [ { a = 1; } ];
+                label = self: id: [ (builtins.seq (self.node id) "lab") ];
+              }
+              {
+                nodes.r = {
+                  id = "r";
+                  kind = "fam";
+                  parent = null;
+                  decls = { };
+                };
+                nodeOrder = [ "r" ];
+                kinds = genScope.mkKinds [
+                  (genScope.mkKind {
+                    nta.fam =
+                      self: id:
+                      if id != "r" then
+                        { }
+                      else
+                        {
+                          first.${builtins.head (self.get nLab "label")} = [
+                            {
+                              attr = "defs";
+                              def = 0;
+                              at = [ "a" ];
+                            }
+                          ];
+                        };
+                  } "fam")
+                ];
+              };
+        in
+        builtins.attrNames (ev.get "r" "nta-children").fam.first;
+      expectedError = {
+        type = "ThrownError";
+        msg = exactly "gen-scope: cycle detected: r.nta-children -> nta:1:r3:fam5:first3:lab.label -> r.nta-children";
+      };
+    };
+    test-evalDebug-looping-parseParent-nta-node-names-cycle = {
+      expr =
+        let
+          nSub = genScope.mintNtaId {
+            host = "x";
+            name = "sub";
+            group = "g";
+            key = "a";
+          };
+          ev =
+            genScope.evalDebug
+              {
+                parseParent = id: if id == "x" then nSub else null;
+              }
+              {
+                imports = _: _: [ ];
+                children = _: _: { };
+                probe = _: _: 3;
+              }
+              {
+                nodes.r = {
+                  id = "r";
+                  kind = "host";
+                  parent = null;
+                  decls = { };
+                };
+                nodeOrder = [ "r" ];
+                kinds = genScope.mkKinds [
+                  (genScope.mkKind { } "leaf")
+                  (genScope.mkKind {
+                    below = [ "leaf" ];
+                    spawns.l = {
+                      produced = "leaf";
+                      builder = _: _id: {
+                        "x".decls = { };
+                      };
+                    };
+                    nta.sub = _: id: if id == "r" then { g.a.decls = { }; } else { };
+                  } "host")
+                ];
+              };
+        in
+        ev.node "x";
+      expectedError = {
+        type = "ThrownError";
+        msg = exactly "gen-scope: cycle detected: nta:1:x3:sub1:g1:a -> nta:1:x3:sub1:g1:a";
+      };
+    };
   };
 }
