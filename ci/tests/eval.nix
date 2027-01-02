@@ -1257,5 +1257,176 @@ in
             parentCycleResolveRefused = true;
           };
         };
+
+      test-spawned-comb-and-chain-deep-root-edge =
+        let
+          ag = genScope.graph;
+          mkComb =
+            d: w: edge:
+            let
+              sid = i: if i == 0 then "h" else "s${toString i}";
+              kinds = genScope.mkKinds (
+                [ (genScope.mkKind { } "leaf") ]
+                ++ map (
+                  i:
+                  if i == d then
+                    genScope.mkKind { } "k${toString i}"
+                  else
+                    genScope.mkKind {
+                      below = (if w > 0 then [ "leaf" ] else [ ]) ++ [ "k${toString (i + 1)}" ];
+                      spawns =
+                        (
+                          if w > 0 then
+                            {
+                              a = {
+                                produced = "leaf";
+                                builder =
+                                  _: _:
+                                  builtins.genList (j: {
+                                    name = "l${toString i}_${toString j}";
+                                    value = { };
+                                  }) w;
+                              };
+                            }
+                          else
+                            { }
+                        )
+                        // {
+                          x = {
+                            produced = "k${toString (i + 1)}";
+                            builder = _: _: [
+                              {
+                                name = sid (i + 1);
+                                value = { };
+                              }
+                            ];
+                          };
+                        };
+                    } "k${toString i}"
+                ) (builtins.genList (i: d - i) (d + 1))
+              );
+              parseParent =
+                id:
+                if id == "h" || id == "r" then
+                  null
+                else if builtins.substring 0 1 id == "l" then
+                  sid (builtins.fromJSON (builtins.head (builtins.match "l([0-9]+)_.*" id)))
+                else
+                  sid (builtins.fromJSON (builtins.substring 1 9 id) - 1);
+            in
+            genScope.eval { inherit parseParent; }
+              {
+                children = self: id: if edge && id == sid d then { r = self.node "r"; } else { };
+                imports = _: _: [ ];
+              }
+              (
+                genScope.mkRoots {
+                  inherit kinds;
+                  parentGraph = ag.overlays [
+                    (ag.node "h")
+                    (ag.node "r")
+                  ];
+                  importGraph = ag.empty;
+                  decls = {
+                    h = { };
+                    r = { };
+                  };
+                  kindById = {
+                    h = "k0";
+                    r = "leaf";
+                  };
+                }
+              );
+          twoFaultsEv =
+            genScope.eval { parseParent = id: if id == "x" then "A" else null; }
+              {
+                children =
+                  self: id:
+                  if id == "A" then
+                    { Z = self.node "Z"; }
+                  else if id == "Z" then
+                    throw "boom-Z"
+                  else if id == "x" then
+                    throw "boom-x"
+                  else
+                    { };
+                imports = _: _: [ ];
+              }
+              (
+                genScope.mkRoots {
+                  kinds = genScope.mkKinds [
+                    (genScope.mkKind { } "leaf")
+                    (genScope.mkKind {
+                      below = [ "leaf" ];
+                      spawns.leaf = {
+                        produced = "leaf";
+                        builder =
+                          _: id:
+                          if id == "A" then
+                            [
+                              {
+                                name = "x";
+                                value = { };
+                              }
+                            ]
+                          else
+                            [ ];
+                      };
+                    } "host")
+                  ];
+                  parentGraph = ag.overlays [
+                    (ag.node "A")
+                    (ag.node "Z")
+                  ];
+                  importGraph = ag.empty;
+                  decls = {
+                    A = { };
+                    Z = { };
+                  };
+                  kindById = {
+                    A = "host";
+                    Z = "host";
+                  };
+                }
+              );
+        in
+        {
+          expr = {
+            combEdge = (mkComb 2 2 true).allNodeIds;
+            combNoEdge = (mkComb 2 2 false).allNodeIds;
+            chainEdge = (mkComb 3 0 true).allNodeIds;
+            twoFaultsRefused = !(builtins.tryEval (builtins.deepSeq twoFaultsEv.allNodeIds true)).success;
+          };
+          expected = {
+            combEdge = [
+              "h"
+              "l0_0"
+              "l0_1"
+              "s1"
+              "l1_0"
+              "l1_1"
+              "s2"
+              "r"
+            ];
+            combNoEdge = [
+              "h"
+              "l0_0"
+              "l0_1"
+              "s1"
+              "l1_0"
+              "l1_1"
+              "s2"
+              "r"
+            ];
+            chainEdge = [
+              "h"
+              "s1"
+              "s2"
+              "s3"
+              "r"
+            ];
+            twoFaultsRefused = true;
+          };
+        };
     };
 }

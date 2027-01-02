@@ -771,6 +771,171 @@ let
     in
     builtins.length ev.allNodeIds + builtins.foldl' (a: i: a + ev.get i "v") 0 ev.allNodeIds;
 
+  # Spawned comb / chain with the ONLY selected-root edge at depth d below spawned nodes
+  # (`w > 0` for comb, `w = 0` for chain), compared against its `edge = false` twin.
+  walkSpawnDeepRootCost =
+    d: w: edge:
+    let
+      range = n: builtins.genList (i: i) n;
+      sid = i: if i == 0 then "h" else "s${toString i}";
+      kinds = mkKinds (
+        [ (mkKind { } "leaf") ]
+        ++ map (
+          i:
+          if i == d then
+            mkKind { } "k${toString i}"
+          else
+            mkKind ({
+              below = (if w > 0 then [ "leaf" ] else [ ]) ++ [ "k${toString (i + 1)}" ];
+              spawns =
+                (
+                  if w > 0 then
+                    {
+                      a = {
+                        produced = "leaf";
+                        builder =
+                          _: _:
+                          map (j: {
+                            name = "l${toString i}_${toString j}";
+                            value = { };
+                          }) (range w);
+                      };
+                    }
+                  else
+                    { }
+                )
+                // {
+                  x = {
+                    produced = "k${toString (i + 1)}";
+                    builder = _: _: [
+                      {
+                        name = sid (i + 1);
+                        value = { };
+                      }
+                    ];
+                  };
+                };
+            }) "k${toString i}"
+        ) (builtins.genList (i: d - i) (d + 1))
+      );
+      roots = mkRoots {
+        inherit kinds;
+        parentGraph = ag.overlays [
+          (ag.node "h")
+          (ag.node "r")
+        ];
+        importGraph = ag.empty;
+        decls = {
+          h = { };
+          r = { };
+        };
+        kindById = {
+          h = "k0";
+          r = "leaf";
+        };
+      };
+      parseParent =
+        id:
+        if id == "h" || id == "r" then
+          null
+        else if builtins.substring 0 1 id == "l" then
+          sid (builtins.fromJSON (builtins.head (builtins.match "l([0-9]+)_.*" id)))
+        else
+          sid (builtins.fromJSON (builtins.substring 1 9 id) - 1);
+      ev = evalLib.eval { inherit parseParent; } {
+        children = self: id: if edge && id == sid d then { r = self.node "r"; } else { };
+        imports = _: _: [ ];
+      } roots;
+    in
+    builtins.length ev.allNodeIds;
+
+  # Deep root edge at the bottom of an `nta` spine (`mode = "nta"`) or a mixed spine
+  # (`mode = "mixed"`, spawned top half then `nta` bottom half), compared against `edge = false`.
+  walkSpineDeepRootCost =
+    mode: d: edge:
+    let
+      depth = id: builtins.length (builtins.filter builtins.isList (builtins.split "sub1:" id));
+      isNta = id: builtins.match "nta:.*" id != null;
+      level =
+        id:
+        if id == "h" then
+          0
+        else if mode == "nta" then
+          depth id
+        else
+          builtins.fromJSON (builtins.substring 1 9 id);
+      half = d / 2;
+      mlevel = id: if isNta id then half + depth id else level id;
+      kinds =
+        if mode == "nta" then
+          mkKinds [
+            (mkKind { } "leaf")
+            (mkKind {
+              below = [ "leaf" ];
+              spawns.x = {
+                produced = "leaf";
+                builder = _: _: [ ];
+              };
+              nta.sub = _: id: if depth id < d then { g.k = [ ]; } else { };
+            } "host")
+          ]
+        else
+          mkKinds (
+            [ (mkKind { } "leaf") ]
+            ++ map (
+              i:
+              if i == half then
+                mkKind {
+                  nta.sub = _: id: if mlevel id < d then { g.k = [ ]; } else { };
+                } "k${toString i}"
+              else
+                mkKind {
+                  below = [ "k${toString (i + 1)}" ];
+                  spawns.x = {
+                    produced = "k${toString (i + 1)}";
+                    builder = _: _: [
+                      {
+                        name = "s${toString (i + 1)}";
+                        value = { };
+                      }
+                    ];
+                  };
+                } "k${toString i}"
+            ) (builtins.genList (i: half - i) (half + 1))
+          );
+      roots = mkRoots {
+        inherit kinds;
+        parentGraph = ag.overlays [
+          (ag.node "h")
+          (ag.node "r")
+        ];
+        importGraph = ag.empty;
+        decls = {
+          h = { };
+          r = { };
+        };
+        kindById = {
+          h = if mode == "nta" then "host" else "k0";
+          r = "leaf";
+        };
+      };
+      parseParent =
+        id:
+        if id == "h" || id == "r" || isNta id then
+          null
+        else
+          let
+            i = level id;
+          in
+          if i == 1 then "h" else "s${toString (i - 1)}";
+      atBottom = id: if mode == "nta" then isNta id && depth id == d else isNta id && mlevel id == d;
+      ev = evalLib.eval (if mode == "nta" then { } else { inherit parseParent; }) {
+        children = self: id: if edge && atBottom id then { r = self.node "r"; } else { };
+        imports = _: _: [ ];
+      } roots;
+    in
+    builtins.length ev.allNodeIds;
+
   # The `nta` channel's cost per child when each child reads through its OWN record's `getNta`. A
   # host with `n` children, each holding one empty-seed child of its own and reading that child's
   # `leaf` through `getNta`, so every child's accessor is built AND read: the per-child path
@@ -1580,6 +1745,42 @@ else if arm == "mixed-spawn-tail-100" then
   mixedSpawnTailCost 100
 else if arm == "mixed-spawn-tail-400" then
   mixedSpawnTailCost 400
+else if arm == "walk-spawn-comb-e1-4" then
+  walkSpawnDeepRootCost 4 16 true
+else if arm == "walk-spawn-comb-e0-4" then
+  walkSpawnDeepRootCost 4 16 false
+else if arm == "walk-spawn-comb-e1-16" then
+  walkSpawnDeepRootCost 16 16 true
+else if arm == "walk-spawn-comb-e0-16" then
+  walkSpawnDeepRootCost 16 16 false
+else if arm == "walk-spawn-comb-e1-32" then
+  walkSpawnDeepRootCost 32 16 true
+else if arm == "walk-spawn-comb-e0-32" then
+  walkSpawnDeepRootCost 32 16 false
+else if arm == "walk-nta-spine-e1-16" then
+  walkSpineDeepRootCost "nta" 16 true
+else if arm == "walk-nta-spine-e0-16" then
+  walkSpineDeepRootCost "nta" 16 false
+else if arm == "walk-nta-spine-e1-64" then
+  walkSpineDeepRootCost "nta" 64 true
+else if arm == "walk-nta-spine-e0-64" then
+  walkSpineDeepRootCost "nta" 64 false
+else if arm == "walk-nta-spine-e1-128" then
+  walkSpineDeepRootCost "nta" 128 true
+else if arm == "walk-nta-spine-e0-128" then
+  walkSpineDeepRootCost "nta" 128 false
+else if arm == "walk-mixed-spine-e1-16" then
+  walkSpineDeepRootCost "mixed" 16 true
+else if arm == "walk-mixed-spine-e0-16" then
+  walkSpineDeepRootCost "mixed" 16 false
+else if arm == "walk-mixed-spine-e1-32" then
+  walkSpineDeepRootCost "mixed" 32 true
+else if arm == "walk-mixed-spine-e0-32" then
+  walkSpineDeepRootCost "mixed" 32 false
+else if arm == "walk-mixed-spine-e1-64" then
+  walkSpineDeepRootCost "mixed" 64 true
+else if arm == "walk-mixed-spine-e0-64" then
+  walkSpineDeepRootCost "mixed" 64 false
 else if arm == "claim-group-100" then
   claimGroup 100
 else if arm == "claim-group-400" then

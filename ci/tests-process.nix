@@ -467,6 +467,48 @@
                     [ "$val" = "806" ] || die mixed-spawn-tail-400 "expected value 806, got '$val'"
                     [ $((stat - ms100)) -le $((139 * 300)) ] || die mixed-spawn-tail-400 "mixed-scope spawned tail costs $((stat - ms100)) thunks over 300 children, above 139 per child"
 
+                    # Single-probe invariant: a single root edge deep below grown/spawned nodes
+                    # (comb, nta spine, and mixed spawned+nta spine) must stay bounded against its
+                    # no-edge twin at three depths, and the nta spine must grow linearly in depth.
+                    for d in 4 16 32; do
+                      want=$((d * 16 + d + 2))
+                      statOf "walk-spawn-comb-e0-$d" nrThunks
+                      [ "$val" = "$want" ] || die "walk-spawn-comb-e0-$d" "expected value $want, got '$val'"
+                      e0=$stat
+                      statOf "walk-spawn-comb-e1-$d" nrThunks
+                      [ "$val" = "$want" ] || die "walk-spawn-comb-e1-$d" "expected value $want, got '$val'"
+                      e1=$stat
+                      [ $((4 * e1)) -le $((5 * e0)) ] || die "walk-spawn-comb-e1-$d" "deep root edge comb overhead exceeded 1.25x no-edge twin: e0=$e0 e1=$e1"
+                      eval "wsc_diff_$d=$((e1 - e0))"
+                    done
+                    [ $((wsc_diff_32 - wsc_diff_16)) -lt $((2 * (wsc_diff_16 - wsc_diff_4))) ] || die walk-spawn-comb-e1-32 "deep root edge comb delta grew faster than linear: $wsc_diff_4 / $wsc_diff_16 / $wsc_diff_32"
+
+                    for d in 16 64 128; do
+                      want=$((d + 2))
+                      statOf "walk-nta-spine-e0-$d" nrThunks
+                      [ "$val" = "$want" ] || die "walk-nta-spine-e0-$d" "expected value $want, got '$val'"
+                      e0=$stat
+                      statOf "walk-nta-spine-e1-$d" nrThunks
+                      [ "$val" = "$want" ] || die "walk-nta-spine-e1-$d" "expected value $want, got '$val'"
+                      e1=$stat
+                      [ "$e1" -le $((2 * e0)) ] || die "walk-nta-spine-e1-$d" "nta spine overhead exceeded 2x no-edge twin: e0=$e0 e1=$e1"
+                      eval "wns_e1_$d=$e1"
+                    done
+                    [ $((wns_e1_128 - wns_e1_64)) -lt $((2 * (wns_e1_64 - wns_e1_16))) ] || die walk-nta-spine-e1-128 "nta spine grew faster than linear: $wns_e1_16 / $wns_e1_64 / $wns_e1_128"
+
+                    for d in 16 32 64; do
+                      want=$((d + 2))
+                      statOf "walk-mixed-spine-e0-$d" nrThunks
+                      [ "$val" = "$want" ] || die "walk-mixed-spine-e0-$d" "expected value $want, got '$val'"
+                      e0=$stat
+                      statOf "walk-mixed-spine-e1-$d" nrThunks
+                      [ "$val" = "$want" ] || die "walk-mixed-spine-e1-$d" "expected value $want, got '$val'"
+                      e1=$stat
+                      [ $((2 * e1)) -le $((3 * e0)) ] || die "walk-mixed-spine-e1-$d" "mixed spine overhead exceeded 1.5x no-edge twin: e0=$e0 e1=$e1"
+                      eval "wms_diff_$d=$((e1 - e0))"
+                    done
+                    [ $((wms_diff_64 - wms_diff_32)) -lt $((3 * (wms_diff_32 - wms_diff_16))) ] || die walk-mixed-spine-e1-64 "mixed spine delta grew faster than linear: $wms_diff_16 / $wms_diff_32 / $wms_diff_64"
+
                     # A dedup group's per-key combination is linear in the group: one
                     # group of n claims, each writing its own key, at n = 100, 400, 1600. Linear growth makes
                     # the second difference in function calls 4x the first; it must stay under 5x. A per-key
@@ -630,8 +672,8 @@
                     evalUnbuilt tryeval 'true'
 
                     # 0/0 is a false pass: the runner must have executed every cell above.
-                    [ "$ran" = "118" ] || die runner "expected 118 evaluations, ran $ran"
-                    echo "tests-process: 118 cells, every exit read unpiped, every death on its named channel; nta-cyc channel: $(cat "$TMPDIR/channel-nta-cyc")" > $out
+                    [ "$ran" = "136" ] || die runner "expected 136 evaluations, ran $ran"
+                    echo "tests-process: 136 cells, every exit read unpiped, every death on its named channel; nta-cyc channel: $(cat "$TMPDIR/channel-nta-cyc")" > $out
         ''
         + ''
           cat "$out"
