@@ -630,9 +630,10 @@ builtins.mapAttrs
           # context silently, while nested lists/sets of strings or bare derivations keep the first
           # emitter's contexts only (open defect, stated in the README).
           #
-          # `contributed.shared` records keys touched by two or more emitters in O(1) per collision
-          # (empty on disjoint keys), so `forcedContent` forces `carried` on every collapsed key at
-          # call time without scanning `records` per key or forcing unshared keys.
+          # Every shared key is discovered ONCE via `byKey` (`builtins.zipAttrsWith`, O(E · K))
+          # rather than accumulating a list per collision, so colliding keys stay linear in both
+          # emitters and keys while `forcedContent` forces `carried` only on shared keys and never
+          # forces unshared keys.
           else
             let
               rest = tail records;
@@ -643,47 +644,42 @@ builtins.mapAttrs
                     acc: r:
                     foldl' (
                       a: key:
-                      let
-                        next =
-                          if a.content ? ${key} then
-                            (
-                              if sameValue a.content.${key} r.content.${key} then
-                                {
-                                  inherit (a) content sites;
-                                  shared = [ key ] ++ a.shared;
-                                }
-                              else
-                                throw (conflictingContribution first.identity key a.sites.${key} r.site)
-                            )
-                          else
-                            {
-                              content = a.content // {
-                                ${key} = r.content.${key};
-                              };
-                              sites = a.sites // {
-                                ${key} = r.site;
-                              };
-                              inherit (a) shared;
+                      if a.content ? ${key} then
+                        if sameValue a.content.${key} r.content.${key} then
+                          a
+                        else
+                          throw (conflictingContribution first.identity key a.sites.${key} r.site)
+                      else
+                        let
+                          next = {
+                            content = a.content // {
+                              ${key} = r.content.${key};
                             };
-                      in
-                      builtins.seq (forceFields next) next
+                            sites = a.sites // {
+                              ${key} = r.site;
+                            };
+                          };
+                        in
+                        builtins.seq (forceFields next) next
                     ) acc (attrNames r.content)
                   )
                   {
-                    content = { };
-                    sites = { };
-                    shared = [ ];
+                    inherit (first) content;
+                    sites = mapAttrs (_: _: first.site) first.content;
                   }
-                  records;
-              content = builtins.zipAttrsWith (
-                key: vs:
-                let
-                  kept = contributed.content.${key};
-                in
-                if builtins.length vs == 1 then kept else carried kept (tail vs)
-              ) (map (r: r.content) records);
+                  rest;
+              byKey = builtins.zipAttrsWith (_: vs: vs) (map (r: r.content) records);
+              content = mapAttrs (
+                _: vs: if builtins.length vs == 1 then head vs else carried (head vs) (tail vs)
+              ) byKey;
               forcedContent =
-                if builtins.all (key: builtins.seq content.${key} true) contributed.shared then
+                if
+                  builtins.seq contributed (
+                    builtins.all (key: builtins.length byKey.${key} == 1 || builtins.seq content.${key} true) (
+                      attrNames byKey
+                    )
+                  )
+                then
                   content
                 else
                   content;

@@ -1033,6 +1033,28 @@ in
         ctxN (toString r.nodes.n.content.pkg);
       expected = 1;
     };
+    # Swapped P1 order: bare contextful derivation kept before a twin carrying `__toString = _: "plain"` serves.
+    test-derivation-bare-before-plain-toString-twin-served = {
+      expr =
+        let
+          r = mint (withKinds [
+            (em "s1" { content.pkg = fod1; })
+            (em "s2" {
+              content.pkg = fod1 // {
+                __toString = _: "plain";
+              };
+            })
+          ]);
+        in
+        {
+          outCtx = ctxN r.nodes.n.content.pkg.outPath;
+          strCtx = ctxN (toString r.nodes.n.content.pkg);
+        };
+      expected = {
+        outCtx = 1;
+        strCtx = 1;
+      };
+    };
     # Caller-visible laziness change: graph-shell forcing does not walk caller `content` payloads,
     # so throws inside unshared content fields, unread `outPath`s, or unread derivation body fields
     # are served until a consumer demands them.

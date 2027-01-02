@@ -337,6 +337,21 @@ in
         );
       };
     };
+    # P1: a derivation whose `__toString` drops context before a plain context-bearing twin refuses by name.
+    test-derivation-plain-toString-before-bare-twin-refuses-by-name = {
+      expr = mint (withKinds [
+        (em "s1" {
+          content.pkg = fod1 // {
+            __toString = _: "plain";
+          };
+        })
+        (em "s2" { content.pkg = fod1; })
+      ]);
+      expectedError = {
+        type = "ThrownError";
+        msg = exactly (absorbNonStringRefusal fod1.drvPath);
+      };
+    };
 
     # ── CALLER-VISIBLE LAZINESS DEMAND CONTROL & COLLIDING COMPOSITE THROW ──
     test-unread-content-throw-fires-when-demanded = {

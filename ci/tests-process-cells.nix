@@ -996,6 +996,102 @@ let
       (emit "b" (mkFod "b"))
     ]).strata;
 
+  mintHelloBesideNestedFodCollapse =
+    let
+      pkgs = import nixpkgsSrc { system = "x86_64-linux"; };
+      mkFod =
+        tag:
+        pkgs.stdenv.mkDerivation {
+          name = "mint-process-fod";
+          dontUnpack = true;
+          buildCommand = "echo ${tag} > $out";
+          outputHashMode = "flat";
+          outputHashAlgo = "sha256";
+          outputHash = builtins.hashString "sha256" "mint-process-fixed-payload";
+        };
+    in
+    (shipped.mintStrata { } [
+      {
+        pass = 0;
+        identifier = "n";
+        kind = "k";
+        relata = { };
+        content = {
+          big = pkgs.hello;
+          p = {
+            q = mkFod "a";
+          };
+        };
+        site = "a";
+      }
+      {
+        pass = 0;
+        identifier = "n";
+        kind = "k";
+        relata = { };
+        content.p = {
+          q = mkFod "b";
+        };
+        site = "b";
+      }
+    ]).strata;
+
+  # One node, `e` emitters sharing the same `k` scalar keys, `.strata` read: pins linear growth
+  # in the number of colliding emitters (no quadratic list/set copying per collision).
+  mintSharedEmitters =
+    e: k:
+    let
+      sharedContent = builtins.listToAttrs (
+        builtins.genList (j: {
+          name = "k${toString j}";
+          value = j;
+        }) k
+      );
+      es = builtins.genList (i: {
+        pass = 0;
+        identifier = "n";
+        kind = "k";
+        relata = { };
+        content = sharedContent;
+        site = "e${toString i}";
+      }) e;
+    in
+    (shipped.mintStrata { } es).strata;
+
+  # Two emitters across `nodes` nodes, each emitter contributing the same `k` scalar keys,
+  # `.strata` read: pins linear growth in the number of shared keys per node.
+  mintSharedKeys =
+    nodes: k:
+    let
+      sharedContent = builtins.listToAttrs (
+        builtins.genList (j: {
+          name = "k${toString j}";
+          value = j;
+        }) k
+      );
+      es = builtins.concatLists (
+        builtins.genList (i: [
+          {
+            pass = 0;
+            identifier = "n${toString i}";
+            kind = "k";
+            relata = { };
+            content = sharedContent;
+            site = "a${toString i}";
+          }
+          {
+            pass = 0;
+            identifier = "n${toString i}";
+            kind = "k";
+            relata = { };
+            content = sharedContent;
+            site = "b${toString i}";
+          }
+        ]) nodes
+      );
+    in
+    (shipped.mintStrata { } es).strata;
+
   # One dedup group of `n` claims, each writing its own resource key: the
   # group's per-key combination over `n` keys and `n` contributors. The runner reads the
   # evaluator's function calls at three sizes and requires linear growth; a per-key scan of the
@@ -1295,5 +1391,19 @@ else if arm == "mint-hello-single" then
   mintHelloSingle
 else if arm == "mint-nested-stdenv-fod-collapse" then
   mintNestedStdenvFodCollapse
+else if arm == "mint-hello-beside-nested-fod-collapse" then
+  mintHelloBesideNestedFodCollapse
+else if arm == "mint-shared-emitters-2" then
+  mintSharedEmitters 2 20
+else if arm == "mint-shared-emitters-50" then
+  mintSharedEmitters 50 20
+else if arm == "mint-shared-emitters-200" then
+  mintSharedEmitters 200 20
+else if arm == "mint-shared-keys-50" then
+  mintSharedKeys 10 50
+else if arm == "mint-shared-keys-200" then
+  mintSharedKeys 10 200
+else if arm == "mint-shared-keys-400" then
+  mintSharedKeys 10 400
 else
   throw "tests-process-cells: unknown arm '${arm}'"

@@ -504,14 +504,49 @@
           # past `tryEval`, so the verdict is this process's exit.
           answers mint-cyclic "$libSrc" 2
           # A real derivation (`pkgs.hello`) is served as singleton content (top-level and nested),
-          # whereas colliding nested real FODs still abort on stack overflow rather than silently
-          # dropping a twin's store context.
+          # whereas colliding nested real FODs (alone or beside an unshared `pkgs.hello`) still abort
+          # on stack overflow rather than silently dropping a twin's store context.
           answers mint-hello-single "$libSrc" true
           diesOnStackOverflow mint-nested-stdenv-fod-collapse "$libSrc"
+          diesOnStackOverflow mint-hello-beside-nested-fod-collapse "$libSrc"
+
+          # Attributed bytes (envs + list + sets + values + symbols) from the last statsRun.
+          attrBytes() {
+            nestedStat envs bytes; ab=$stat
+            nestedStat list bytes; ab=$((ab + stat))
+            nestedStat sets bytes; ab=$((ab + stat))
+            nestedStat values bytes; ab=$((ab + stat))
+            nestedStat symbols bytes; ab=$((ab + stat))
+          }
+          # Colliding emitters of ONE node (E = 2, 50, 200; K = 20 common scalar keys; `.strata` read):
+          # thunks and attributed bytes grow linearly in E. Span ratio (200-50)/(50-2) = 3.125; linear
+          # holds well under 4x, where copying a shared-key list per collision grew quadratically (>15x).
+          for e in 2 50 200; do
+            statsRun "mint-shared-emitters-$e"
+            [ "$val" = "1" ] || die "mint-shared-emitters-$e" "expected value 1, got '$val'"
+            topStat nrThunks; t=$stat; eval "me_t_$e=$t"
+            attrBytes; eval "me_b_$e=$ab"
+            echo "mint-shared-emitters-$e: thunks=$t attrBytes=$ab"
+          done
+          [ $((me_t_200 - me_t_50)) -lt $((4 * (me_t_50 - me_t_2))) ] || die mint-shared-emitters-200 "thunks grow faster than linear in emitters: $me_t_2 / $me_t_50 / $me_t_200"
+          [ $((me_b_200 - me_b_50)) -lt $((4 * (me_b_50 - me_b_2))) ] || die mint-shared-emitters-200 "attributed bytes grow faster than linear in emitters: $me_b_2 / $me_b_50 / $me_b_200"
+
+          # Colliding keys of one node (E = 2 emitters, 10 nodes; K = 50, 200, 400 common scalar keys;
+          # `.strata` read): thunks and attributed bytes grow linearly in K. Span ratio (400-200)/(200-50)
+          # = 1.333; linear holds well under 2x (quadratic list/set copying reads ~3.2x).
+          for k in 50 200 400; do
+            statsRun "mint-shared-keys-$k"
+            [ "$val" = "1" ] || die "mint-shared-keys-$k" "expected value 1, got '$val'"
+            topStat nrThunks; t=$stat; eval "mk_t_$k=$t"
+            attrBytes; eval "mk_b_$k=$ab"
+            echo "mint-shared-keys-$k: thunks=$t attrBytes=$ab"
+          done
+          [ $((mk_t_400 - mk_t_200)) -lt $((2 * (mk_t_200 - mk_t_50))) ] || die mint-shared-keys-400 "thunks grow faster than linear in keys: $mk_t_50 / $mk_t_200 / $mk_t_400"
+          [ $((mk_b_400 - mk_b_200)) -lt $((2 * (mk_b_200 - mk_b_50))) ] || die mint-shared-keys-400 "attributed bytes grow faster than linear in keys: $mk_b_50 / $mk_b_200 / $mk_b_400"
 
           # 0/0 is a false pass: the runner must have executed every cell above.
-          [ "$ran" = "96" ] || die runner "expected 96 evaluations, ran $ran"
-          echo "tests-process: 96 cells, every exit read unpiped, every death on its named channel; nta-cyc channel: $(cat "$TMPDIR/channel-nta-cyc")" > $out
+          [ "$ran" = "103" ] || die runner "expected 103 evaluations, ran $ran"
+          echo "tests-process: 103 cells, every exit read unpiped, every death on its named channel; nta-cyc channel: $(cat "$TMPDIR/channel-nta-cyc")" > $out
         ''
         + ''
           cat "$out"
