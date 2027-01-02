@@ -23,21 +23,7 @@
   arm ? "guarded-wrapped",
 }:
 let
-  lock = builtins.fromJSON (builtins.readFile ../../flake.lock);
-  fetch =
-    name:
-    let
-      node = lock.nodes.${name}.locked;
-    in
-    builtins.fetchTree {
-      inherit (node)
-        type
-        owner
-        repo
-        rev
-        narHash
-        ;
-    };
+  inherit (import ../bench-lock.nix) fetch;
   prelude = import "${fetch "gen-prelude"}/lib";
   inherit (import ../../lib/folds.nix { inherit prelude; }) folds;
   # The vocabulary takes contributor edges `[ { site; value; } ]`: a bare fragment list, sited `s0`,

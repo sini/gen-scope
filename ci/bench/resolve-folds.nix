@@ -68,21 +68,7 @@
   n ? 500,
 }:
 let
-  lock = builtins.fromJSON (builtins.readFile ../../flake.lock);
-  fetch =
-    name:
-    let
-      node = lock.nodes.${name}.locked;
-    in
-    builtins.fetchTree {
-      inherit (node)
-        type
-        owner
-        repo
-        rev
-        narHash
-        ;
-    };
+  inherit (import ../bench-lock.nix) fetch;
   prelude = import "${fetch "gen-prelude"}/lib";
   # Through gen-graph's own standalone entry, never its bare `./lib`: the root shim's rule, so a
   # formal gained downstream is defaulted downstream instead of re-tracked here by hand.

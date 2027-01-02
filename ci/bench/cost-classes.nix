@@ -61,21 +61,7 @@
   arm ? "solve",
 }:
 let
-  lock = builtins.fromJSON (builtins.readFile ../../flake.lock);
-  fetch =
-    name:
-    let
-      node = lock.nodes.${name}.locked;
-    in
-    builtins.fetchTree {
-      inherit (node)
-        type
-        owner
-        repo
-        rev
-        narHash
-        ;
-    };
+  inherit (import ../bench-lock.nix) fetch;
   prelude = import "${fetch "gen-prelude"}/lib";
   # ★ EACH DEPENDENCY THROUGH ITS OWN STANDALONE ENTRY, NEVER ITS BARE `./lib` — the root shim's
   # rule and this file is bound by it. Reaching past the entry obliges the bench to name that

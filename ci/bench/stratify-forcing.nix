@@ -46,21 +46,7 @@
   arm ? "forced",
 }:
 let
-  lock = builtins.fromJSON (builtins.readFile ../../flake.lock);
-  fetch =
-    name:
-    let
-      node = lock.nodes.${name}.locked;
-    in
-    builtins.fetchTree {
-      inherit (node)
-        type
-        owner
-        repo
-        rev
-        narHash
-        ;
-    };
+  inherit (import ../bench-lock.nix) fetch;
   prelude = import "${fetch "gen-prelude"}/lib";
   inherit (import ../../lib/least-model.nix { inherit prelude; }) forceFields;
   inherit (import ../../lib/stratify.nix { inherit prelude forceFields; }) stratify;

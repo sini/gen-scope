@@ -785,4 +785,107 @@ in
       ) nodes;
       expected = builtins.mapAttrs (_: _: true) nodes;
     };
+
+  # Bench lock resolution (`ci/bench-lock.nix`): must follow `lock.root` across both direct edges
+  # and `follows` array paths when duplicate node names exist (never indexing `nodes.${name}`
+  # directly or assuming `lock.root == "root"`).
+  flake.tests.entry.test-bench-lock-resolves-duplicate-names-follows-and-nondefault-root =
+    let
+      benchLock = import ../bench-lock.nix;
+      fixture = {
+        root = "custom-root";
+        nodes = {
+          custom-root.inputs = {
+            gen-prelude = "gen-prelude_2";
+            gen-graph = "gen-graph_node";
+          };
+          gen-graph_node.inputs.gen-prelude = [ "gen-prelude" ];
+          gen-prelude.locked = {
+            rev = "0000000000000000000000000000000000000000";
+            narHash = "sha256-0000000000000000000000000000000000000000000=";
+          };
+          gen-prelude_2.locked = {
+            rev = "2222222222222222222222222222222222222222";
+            narHash = "sha256-2222222222222222222222222222222222222222222=";
+          };
+        };
+      };
+      direct = benchLock.lockedOf fixture "gen-prelude";
+      followed = benchLock.lockedOf fixture [
+        "gen-graph"
+        "gen-prelude"
+      ];
+    in
+    {
+      expr = {
+        directRev = direct.rev;
+        directHash = direct.narHash;
+        followedRev = followed.rev;
+        followedHash = followed.narHash;
+        # Control: bare-name indexing hits the stale decoy node.
+        bareNameIsDecoy = fixture.nodes.gen-prelude.locked.rev != direct.rev;
+      };
+      expected = {
+        directRev = "2222222222222222222222222222222222222222";
+        directHash = "sha256-2222222222222222222222222222222222222222222=";
+        followedRev = "2222222222222222222222222222222222222222";
+        followedHash = "sha256-2222222222222222222222222222222222222222222=";
+        bareNameIsDecoy = true;
+      };
+    };
+
+  flake.tests.entry.test-bench-lock-matches-root-lock-for-every-root-input =
+    let
+      benchLock = import ../bench-lock.nix;
+      rootInputs = builtins.attrNames lock.nodes.${lock.root}.inputs;
+      summary = n: {
+        inherit (n) rev narHash;
+      };
+    in
+    {
+      expr = builtins.listToAttrs (
+        map (name: {
+          inherit name;
+          value = summary (benchLock.lockedOf lock name);
+        }) rootInputs
+      );
+      expected = builtins.listToAttrs (
+        map (name: {
+          inherit name;
+          value = summary lock.nodes.${shimResolve lock [ name ]}.locked;
+        }) rootInputs
+      );
+    };
+
+  flake.tests.entry.test-every-lock-reading-bench-uses-bench-lock =
+    let
+      benchDir = ../bench;
+      benchFiles = builtins.filter (n: lib.hasSuffix ".nix" n) (
+        builtins.attrNames (builtins.readDir benchDir)
+      );
+      hasDirectLockNodes =
+        text:
+        let
+          code = builtins.concatStringsSep "\n" (
+            map (l: builtins.head (builtins.split commentMarker l)) (
+              builtins.filter builtins.isString (builtins.split "\n" text)
+            )
+          );
+        in
+        builtins.match ".*lock[.]nodes[.].*" code != null;
+      offenders = builtins.filter (
+        f: hasDirectLockNodes (builtins.readFile (benchDir + "/${f}"))
+      ) benchFiles;
+    in
+    {
+      expr = {
+        inherit offenders;
+        # Positive control: the predicate catches a planted direct lock.nodes lookup.
+        catchesPlanted = hasDirectLockNodes "node = lock.nodes.\${name}.locked;";
+      };
+      expected = {
+        offenders = [ ];
+        catchesPlanted = true;
+      };
+    };
 }
