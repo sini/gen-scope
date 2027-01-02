@@ -179,5 +179,485 @@ in
       expr = debugResult.get "a" "value" == (debugResult.getTraced "a" "value").value;
       expected = true;
     };
+
+    # Membership verification sits inside `value`, so `.trace` remains readable without forcing.
+    test-missing-node-trace-is-readable-without-forcing-value = {
+      expr = (debugResult.getTraced "missing" "value").trace;
+      expected = [ "missing.value" ];
+    };
+
+    # Membership verification touches only the addressed node (and its placed parent chain),
+    # never unrelated roots or sibling children.
+    test-root-read-does-not-force-unrelated-root-or-child = {
+      expr =
+        let
+          s = {
+            nodes = {
+              h = {
+                id = "h";
+                parent = null;
+                decls.v = 42;
+              };
+              poisonRoot = {
+                id = "poisonRoot";
+                parent = null;
+                decls = throw "unrelated-root";
+              };
+            };
+            nodeOrder = [
+              "h"
+              "poisonRoot"
+            ];
+          };
+          ev = evalDebug { } {
+            children = _: id: if id == "poisonRoot" then throw "unrelated-child" else { };
+            imports = _: _: [ ];
+            probe = _: _: 3;
+          } s;
+        in
+        ev.get "h" "probe";
+      expected = 3;
+    };
+
+    test-placed-spawned-read-does-not-force-unrelated-root-or-sibling = {
+      expr =
+        let
+          kinds = genScope.mkKinds [
+            (genScope.mkKind { } "leaf")
+            (genScope.mkKind {
+              below = [ "leaf" ];
+              spawns.kids = {
+                produced = "leaf";
+                builder =
+                  _: hid:
+                  if hid == "h" then
+                    {
+                      "h/k" = {
+                        id = "h/k";
+                        parent = hid;
+                        decls.v = 7;
+                      };
+                      "h/poison" = {
+                        id = "h/poison";
+                        parent = hid;
+                        decls = throw "unrelated-sibling";
+                      };
+                    }
+                  else
+                    throw "unrelated-root-spawn";
+              };
+            } "host")
+          ];
+          s = {
+            nodes = {
+              h = {
+                id = "h";
+                kind = "host";
+                parent = null;
+                decls = { };
+              };
+              other = {
+                id = "other";
+                kind = "host";
+                parent = null;
+                decls = throw "unrelated-root";
+              };
+            };
+            nodeOrder = [
+              "h"
+              "other"
+            ];
+            inherit kinds;
+          };
+          ev =
+            evalDebug
+              {
+                parseParent = nid: if builtins.substring 0 2 nid == "h/" then "h" else null;
+              }
+              {
+                children = _: _: { };
+                imports = _: _: [ ];
+                probe = _: _: 3;
+              }
+              s;
+        in
+        [
+          (ev.get "h/k" "probe")
+          (genScope.childrenIds ev "h/k")
+        ];
+      expected = [
+        3
+        [ ]
+      ];
+    };
+
+    test-valid-nta-by-id-and-getHostAt-still-serve = {
+      expr =
+        let
+          kinds = genScope.mkKinds [
+            (genScope.mkKind {
+              nta.sub = _: _: {
+                g.a.decls.x = 1;
+              };
+            } "host")
+          ];
+          s = {
+            nodes.r = {
+              id = "r";
+              kind = "host";
+              parent = null;
+              decls = { };
+            };
+            nodeOrder = [ "r" ];
+            inherit kinds;
+          };
+          ev = evalDebug { } {
+            children = _: _: { };
+            imports = _: _: [ ];
+            v = _: _: 3;
+            hostMap = _: _: { sub.g.a = 99; };
+            fromHost = self: _: self.getHostAt "hostMap";
+            viaGetNta = self: _: self.getNta "sub" "g" "a" "v";
+          } s;
+          childId = genScope.mintNtaId {
+            host = "r";
+            name = "sub";
+            group = "g";
+            key = "a";
+          };
+        in
+        [
+          (ev.get childId "v")
+          (ev.get childId "fromHost")
+          (ev.get "r" "viaGetNta")
+        ];
+      expected = [
+        3
+        99
+        3
+      ];
+    };
+
+    # F1: a real spawned child is served by `get` / `getTraced` even when `parseParent` is absent
+    # or returns null (matching `eval`), while composed reads without `parseParent` still refuse.
+    test-unplaced-spawned-child-served-without-parseParent-or-null-parseParent = {
+      expr =
+        let
+          kinds = genScope.mkKinds [
+            (genScope.mkKind { } "leaf")
+            (genScope.mkKind {
+              below = [ "leaf" ];
+              spawns.kids = {
+                produced = "leaf";
+                builder = _: hid: {
+                  "h/k" = {
+                    id = "h/k";
+                    parent = hid;
+                    decls.v = 7;
+                  };
+                };
+              };
+            } "host")
+          ];
+          s = {
+            nodes.h = {
+              id = "h";
+              kind = "host";
+              parent = null;
+              decls = { };
+            };
+            nodeOrder = [ "h" ];
+            inherit kinds;
+          };
+          attrs = {
+            children = _: _: { };
+            imports = _: _: [ ];
+            probe = _: _: 3;
+            rootReads = self: _: self.get "h/k" "probe";
+          };
+          dNone = evalDebug { } attrs s;
+          dNull = evalDebug { parseParent = _: null; } attrs s;
+        in
+        {
+          none = dNone.get "h/k" "probe";
+          nullParse = dNull.get "h/k" "probe";
+          inBody = dNone.getTraced "h" "rootReads";
+        };
+      expected = {
+        none = 3;
+        nullParse = 3;
+        inBody = {
+          trace = [ "h.rootReads" ];
+          value = 3;
+        };
+      };
+    };
+
+    # F2: membership verification runs outside `evalDebug`'s shadow stack and without the composed
+    # `children` channel, so neither a cross-family NTA key read nor a `children` body reading a
+    # constant attribute of its own spawned child reports a false cycle.
+    test-no-false-cycle-on-cross-family-nta-and-children-reading-spawned-child = {
+      expr =
+        let
+          ntaId =
+            key: group:
+            genScope.mintNtaId {
+              host = "r";
+              name = "fam";
+              inherit group key;
+            };
+          ad = at: {
+            attr = "defs";
+            def = 0;
+            inherit at;
+          };
+          mkFam =
+            lab:
+            evalDebug { }
+              {
+                imports = _: _: [ ];
+                children = _: _: { };
+                defs = _: _: [
+                  {
+                    a = 1;
+                    b = 2;
+                  }
+                ];
+                label = lab;
+                probe = _: _: 3;
+              }
+              {
+                nodes.r = {
+                  id = "r";
+                  kind = "fam";
+                  parent = null;
+                  decls = { };
+                };
+                nodeOrder = [ "r" ];
+                kinds = genScope.mkKinds [
+                  (genScope.mkKind {
+                    nta.fam =
+                      self: id:
+                      if id != "r" then
+                        { }
+                      else
+                        {
+                          first.seed = [ (ad [ "a" ]) ];
+                          second.${self.get (ntaId "seed" "first") "label"} = [ (ad [ "b" ]) ];
+                        };
+                  } "fam")
+                ];
+              };
+          dFamConst = mkFam (_: _: "lab");
+          dFamId = mkFam (_: id: if (genScope.decodeNta id).key == "seed" then "lab" else "z");
+          dFamNode = mkFam (self: id: builtins.seq (self.node id) "lab");
+          dCh =
+            evalDebug
+              {
+                parseParent = id: if id == "h/k" then "h" else null;
+              }
+              {
+                imports = _: _: [ ];
+                label = _: _: "lab";
+                probe = _: _: 3;
+                children =
+                  self: id: if id == "h" && self.get "h/k" "label" == "lab" then { h2 = self.node "h2"; } else { };
+              }
+              {
+                nodes = {
+                  h = {
+                    id = "h";
+                    kind = "host";
+                    parent = null;
+                    decls = { };
+                  };
+                  h2 = {
+                    id = "h2";
+                    kind = "leaf";
+                    parent = "h";
+                    decls = { };
+                  };
+                };
+                nodeOrder = [
+                  "h"
+                  "h2"
+                ];
+                kinds = genScope.mkKinds [
+                  (genScope.mkKind { } "leaf")
+                  (genScope.mkKind {
+                    below = [ "leaf" ];
+                    spawns.kids = {
+                      produced = "leaf";
+                      builder = _: id: {
+                        "h/k" = {
+                          id = "h/k";
+                          parent = id;
+                          decls.v = 7;
+                        };
+                      };
+                    };
+                  } "host")
+                ];
+              };
+        in
+        {
+          famConst = dFamConst.get (ntaId "lab" "second") "probe";
+          famId = dFamId.get (ntaId "lab" "second") "probe";
+          famNode = dFamNode.get (ntaId "lab" "second") "probe";
+          chIds = builtins.attrNames (dCh.get "h" "children");
+          chKid = dCh.get "h/k" "probe";
+        };
+      expected = {
+        famConst = 3;
+        famId = 3;
+        famNode = 3;
+        chIds = [ "h2" ];
+        chKid = 3;
+      };
+    };
+
+    # F4: a placed `get` on a spawned child does not force the host's `children` attribute and
+    # works in a grammar that declares no `children` attribute at all.
+    test-unread-or-absent-host-children-not-forced-on-placed-get = {
+      expr =
+        let
+          kinds = genScope.mkKinds [
+            (genScope.mkKind { } "leaf")
+            (genScope.mkKind {
+              below = [ "leaf" ];
+              spawns.kids = {
+                produced = "leaf";
+                builder = _: id: {
+                  "h/k" = {
+                    id = "h/k";
+                    parent = id;
+                    decls.v = 7;
+                  };
+                };
+              };
+            } "host")
+          ];
+          s = {
+            nodes.h = {
+              id = "h";
+              kind = "host";
+              parent = null;
+              decls = { };
+            };
+            nodeOrder = [ "h" ];
+            inherit kinds;
+          };
+          opts = {
+            parseParent = id: if id == "h/k" then "h" else null;
+          };
+          dThrow = evalDebug opts {
+            imports = _: _: [ ];
+            children = _: id: if id == "h" then throw "children-of-h" else { };
+            probe = _: _: 3;
+          } s;
+          dNoChild = evalDebug opts {
+            imports = _: _: [ ];
+            probe = _: _: 3;
+          } s;
+        in
+        {
+          throwingChildren = dThrow.get "h/k" "probe";
+          absentChildren = dNoChild.get "h/k" "probe";
+        };
+      expected = {
+        throwingChildren = 3;
+        absentChildren = 3;
+      };
+    };
+
+    # F5: true cycles closing through a grown child (NTA key-set cycle, lazy-list NTA cycle,
+    # and spawn-builder self-cycle) end in catchable named cycle throws rather than uncatchable
+    # Nix `infinite recursion encountered`.
+    test-true-cycles-through-grown-children-are-catchable = {
+      expr =
+        let
+          ntaLab = genScope.mintNtaId {
+            host = "r";
+            name = "fam";
+            group = "first";
+            key = "lab";
+          };
+          ad = {
+            attr = "defs";
+            def = 0;
+            at = [ "a" ];
+          };
+          mkNtaCyc =
+            labelFn: keyOf:
+            evalDebug { }
+              {
+                imports = _: _: [ ];
+                children = _: _: { };
+                defs = _: _: [ { a = 1; } ];
+                label = labelFn;
+              }
+              {
+                nodes.r = {
+                  id = "r";
+                  kind = "fam";
+                  parent = null;
+                  decls = { };
+                };
+                nodeOrder = [ "r" ];
+                kinds = genScope.mkKinds [
+                  (genScope.mkKind {
+                    nta.fam =
+                      self: id: if id != "r" then { } else { first.${keyOf (self.get ntaLab "label")} = [ ad ]; };
+                  } "fam")
+                ];
+              };
+          dNta = mkNtaCyc (self: id: builtins.seq (self.node id) "lab") (x: x);
+          dLazyList = mkNtaCyc (self: id: [ (builtins.seq (self.node id) "lab") ]) builtins.head;
+          dSpawn =
+            evalDebug
+              {
+                parseParent = id: if builtins.match "h/.*" id != null then "h" else null;
+              }
+              {
+                imports = _: _: [ ];
+                children = _: _: { };
+                v = self: id: (self.node id).decls.v;
+              }
+              {
+                nodes.h = {
+                  id = "h";
+                  kind = "host";
+                  parent = null;
+                  decls = { };
+                };
+                nodeOrder = [ "h" ];
+                kinds = genScope.mkKinds [
+                  (genScope.mkKind { } "leaf")
+                  (genScope.mkKind {
+                    below = [ "leaf" ];
+                    spawns.kids = {
+                      produced = "leaf";
+                      builder = h: _id: {
+                        ${(h.node "h/k").decls.n} = {
+                          decls.v = 1;
+                        };
+                        "h/k".decls.n = "h/z";
+                      };
+                    };
+                  } "host")
+                ];
+              };
+        in
+        {
+          nta = (builtins.tryEval (dNta.get ntaLab "label")).success;
+          lazyList = (builtins.tryEval (dLazyList.get ntaLab "label")).success;
+          spawn = (builtins.tryEval (dSpawn.get "h/k" "v")).success;
+        };
+      expected = {
+        nta = false;
+        lazyList = false;
+        spawn = false;
+      };
+    };
   };
 }
