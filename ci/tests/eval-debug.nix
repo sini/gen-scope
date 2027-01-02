@@ -179,5 +179,163 @@ in
       expr = debugResult.get "a" "value" == (debugResult.getTraced "a" "value").value;
       expected = true;
     };
+
+    # Membership verification sits inside `value`, so `.trace` remains readable without forcing.
+    test-missing-node-trace-is-readable-without-forcing-value = {
+      expr = (debugResult.getTraced "missing" "value").trace;
+      expected = [ "missing.value" ];
+    };
+
+    # Membership verification touches only the addressed node (and its placed parent chain),
+    # never unrelated roots or sibling children.
+    test-root-read-does-not-force-unrelated-root-or-child = {
+      expr =
+        let
+          s = {
+            nodes = {
+              h = {
+                id = "h";
+                parent = null;
+                decls.v = 42;
+              };
+              poisonRoot = {
+                id = "poisonRoot";
+                parent = null;
+                decls = throw "unrelated-root";
+              };
+            };
+            nodeOrder = [
+              "h"
+              "poisonRoot"
+            ];
+          };
+          ev = evalDebug { } {
+            children = _: id: if id == "poisonRoot" then throw "unrelated-child" else { };
+            imports = _: _: [ ];
+            probe = _: _: 3;
+          } s;
+        in
+        ev.get "h" "probe";
+      expected = 3;
+    };
+
+    test-placed-spawned-read-does-not-force-unrelated-root-or-sibling = {
+      expr =
+        let
+          kinds = genScope.mkKinds [
+            (genScope.mkKind { } "leaf")
+            (genScope.mkKind {
+              below = [ "leaf" ];
+              spawns.kids = {
+                produced = "leaf";
+                builder =
+                  _: hid:
+                  if hid == "h" then
+                    {
+                      "h/k" = {
+                        id = "h/k";
+                        parent = hid;
+                        decls.v = 7;
+                      };
+                      "h/poison" = {
+                        id = "h/poison";
+                        parent = hid;
+                        decls = throw "unrelated-sibling";
+                      };
+                    }
+                  else
+                    throw "unrelated-root-spawn";
+              };
+            } "host")
+          ];
+          s = {
+            nodes = {
+              h = {
+                id = "h";
+                kind = "host";
+                parent = null;
+                decls = { };
+              };
+              other = {
+                id = "other";
+                kind = "host";
+                parent = null;
+                decls = throw "unrelated-root";
+              };
+            };
+            nodeOrder = [
+              "h"
+              "other"
+            ];
+            inherit kinds;
+          };
+          ev =
+            evalDebug
+              {
+                parseParent = nid: if builtins.substring 0 2 nid == "h/" then "h" else null;
+              }
+              {
+                children = _: _: { };
+                imports = _: _: [ ];
+                probe = _: _: 3;
+              }
+              s;
+        in
+        [
+          (ev.get "h/k" "probe")
+          (genScope.childrenIds ev "h/k")
+        ];
+      expected = [
+        3
+        [ ]
+      ];
+    };
+
+    test-valid-nta-by-id-and-getHostAt-still-serve = {
+      expr =
+        let
+          kinds = genScope.mkKinds [
+            (genScope.mkKind {
+              nta.sub = _: _: {
+                g.a.decls.x = 1;
+              };
+            } "host")
+          ];
+          s = {
+            nodes.r = {
+              id = "r";
+              kind = "host";
+              parent = null;
+              decls = { };
+            };
+            nodeOrder = [ "r" ];
+            inherit kinds;
+          };
+          ev = evalDebug { } {
+            children = _: _: { };
+            imports = _: _: [ ];
+            v = _: _: 3;
+            hostMap = _: _: { sub.g.a = 99; };
+            fromHost = self: _: self.getHostAt "hostMap";
+            viaGetNta = self: _: self.getNta "sub" "g" "a" "v";
+          } s;
+          childId = genScope.mintNtaId {
+            host = "r";
+            name = "sub";
+            group = "g";
+            key = "a";
+          };
+        in
+        [
+          (ev.get childId "v")
+          (ev.get childId "fromHost")
+          (ev.get "r" "viaGetNta")
+        ];
+      expected = [
+        3
+        99
+        3
+      ];
+    };
   };
 }

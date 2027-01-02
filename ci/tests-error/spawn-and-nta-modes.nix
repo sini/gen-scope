@@ -285,5 +285,270 @@ in
         msg = exactly "gen-scope: node 'winnow' not reachable (parent: nosuch) — 'nosuch' does not resolve either: its `parseParent` chain reaches no root. A parent naming a node the scope cannot ground is the same user error as a parent that does not carry the child, and it is refused the same way.";
       };
     };
+
+    # ── EVALDEBUG MEMBERSHIP REFUSALS (NONEXISTENT / GHOST / MISSING NTA) ──
+    test-evalDebug-no-spawn-missing-get-refuses-by-name = {
+      expr =
+        let
+          ev =
+            genScope.evalDebug { }
+              {
+                children = _: _: { };
+                imports = _: _: [ ];
+                probe = _: _: 3;
+              }
+              {
+                nodes.h = {
+                  id = "h";
+                  parent = null;
+                  decls = { };
+                };
+                nodeOrder = [ "h" ];
+              };
+        in
+        ev.get "missing" "probe";
+      expectedError = {
+        type = "ThrownError";
+        msg = exactly "gen-scope: node 'missing' not reachable";
+      };
+    };
+    test-evalDebug-no-spawn-missing-getTraced-value-refuses-by-name = {
+      expr =
+        let
+          ev =
+            genScope.evalDebug { }
+              {
+                children = _: _: { };
+                imports = _: _: [ ];
+                probe = _: _: 3;
+              }
+              {
+                nodes.h = {
+                  id = "h";
+                  parent = null;
+                  decls = { };
+                };
+                nodeOrder = [ "h" ];
+              };
+        in
+        (ev.getTraced "missing" "probe").value;
+      expectedError = {
+        type = "ThrownError";
+        msg = exactly "gen-scope: node 'missing' not reachable";
+      };
+    };
+    test-evalDebug-no-spawn-missing-getRepresentative-refuses-by-name = {
+      expr =
+        let
+          ev =
+            genScope.evalDebug { }
+              {
+                children = _: _: { };
+                imports = _: _: [ ];
+                quot =
+                  genScope.circular
+                    {
+                      carrier = {
+                        bottom = 0;
+                        leq = a: b: a <= b;
+                        height = 2;
+                        quotient = true;
+                      };
+                    }
+                    (
+                      _: _: prev:
+                      prev
+                    );
+              }
+              {
+                nodes.h = {
+                  id = "h";
+                  parent = null;
+                  decls = { };
+                };
+                nodeOrder = [ "h" ];
+              };
+        in
+        ev.getRepresentative "missing" "quot";
+      expectedError = {
+        type = "ThrownError";
+        msg = exactly "gen-scope: node 'missing' not reachable";
+      };
+    };
+    test-evalDebug-spawn-no-parseParent-missing-get-refuses-by-name = {
+      expr = spawnedVisibility.debugNoParse.get "missing" "imports";
+      expectedError = {
+        type = "ThrownError";
+        msg = exactly "gen-scope: evalDebug requires parseParent for non-root nodes";
+      };
+    };
+    test-evalDebug-spawn-null-parseParent-missing-get-refuses-by-name = {
+      expr =
+        let
+          ev =
+            genScope.evalDebug
+              {
+                parseParent = _: null;
+              }
+              {
+                children = _: _: { };
+                imports = _: _: [ ];
+                probe = _: _: 3;
+              }
+              {
+                nodes.h = {
+                  id = "h";
+                  kind = "host";
+                  parent = null;
+                  decls = { };
+                };
+                nodeOrder = [ "h" ];
+                kinds = genScope.mkKinds [
+                  (genScope.mkKind { } "leaf")
+                  (genScope.mkKind {
+                    below = [ "leaf" ];
+                    spawns.kids = {
+                      produced = "leaf";
+                      builder = _: _: { };
+                    };
+                  } "host")
+                ];
+              };
+        in
+        ev.get "missing" "probe";
+      expectedError = {
+        type = "ThrownError";
+        msg = exactly "gen-scope: node 'missing' not reachable";
+      };
+    };
+    test-evalDebug-spawn-ghost-under-existing-parent-refuses-by-name = {
+      expr = spawnedVisibility.debugWithParse.get "ghost" "imports";
+      expectedError = {
+        type = "ThrownError";
+        msg = exactly "gen-scope: node 'ghost' not reachable (parent: millstone)";
+      };
+    };
+    test-evalDebug-spawn-cyclic-parseParent-refuses-by-name = {
+      expr =
+        let
+          ev =
+            genScope.evalDebug
+              {
+                parseParent = nid: nid;
+              }
+              {
+                children = _: _: { };
+                imports = _: _: [ ];
+                probe = _: _: 3;
+              }
+              {
+                nodes.h = {
+                  id = "h";
+                  parent = null;
+                  decls = { };
+                };
+                nodeOrder = [ "h" ];
+              };
+        in
+        ev.get "ghost" "probe";
+      expectedError = {
+        type = "ThrownError";
+        msg = exactly "gen-scope: node 'ghost' not reachable (parent: ghost) — 'ghost' does not resolve either: its `parseParent` chain reaches no root. A parent naming a node the scope cannot ground is the same user error as a parent that does not carry the child, and it is refused the same way.";
+      };
+    };
+    test-evalDebug-missing-nta-key-get-refuses-by-name = {
+      expr =
+        let
+          kinds = genScope.mkKinds [
+            (genScope.mkKind {
+              nta.sub = _: _: {
+                g.a.decls = { };
+              };
+            } "host")
+          ];
+          ev =
+            genScope.evalDebug { }
+              {
+                children = _: _: { };
+                imports = _: _: [ ];
+                v = _: _: 3;
+              }
+              {
+                nodes.r = {
+                  id = "r";
+                  kind = "host";
+                  parent = null;
+                  decls = { };
+                };
+                nodeOrder = [ "r" ];
+                inherit kinds;
+              };
+          missingId = genScope.mintNtaId {
+            host = "r";
+            name = "sub";
+            group = "g";
+            key = "missing";
+          };
+        in
+        ev.get missingId "v";
+      expectedError = {
+        type = "ThrownError";
+        msg = exactly "gen-scope.nta: node '${
+          genScope.mintNtaId {
+            host = "r";
+            name = "sub";
+            group = "g";
+            key = "missing";
+          }
+        }' not reachable: NTA 'sub' on host 'r' yields group 'g' with no key 'missing'";
+      };
+    };
+    test-evalDebug-missing-nta-name-get-refuses-by-name = {
+      expr =
+        let
+          kinds = genScope.mkKinds [
+            (genScope.mkKind {
+              nta.sub = _: _: {
+                g.a.decls = { };
+              };
+            } "host")
+          ];
+          ev =
+            genScope.evalDebug { }
+              {
+                children = _: _: { };
+                imports = _: _: [ ];
+                v = _: _: 3;
+              }
+              {
+                nodes.r = {
+                  id = "r";
+                  kind = "host";
+                  parent = null;
+                  decls = { };
+                };
+                nodeOrder = [ "r" ];
+                inherit kinds;
+              };
+          missingId = genScope.mintNtaId {
+            host = "r";
+            name = "noname";
+            group = "g";
+            key = "a";
+          };
+        in
+        ev.get missingId "v";
+      expectedError = {
+        type = "ThrownError";
+        msg = exactly "gen-scope: node '${
+          genScope.mintNtaId {
+            host = "r";
+            name = "noname";
+            group = "g";
+            key = "a";
+          }
+        }' not reachable";
+      };
+    };
   };
 }

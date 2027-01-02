@@ -3376,6 +3376,67 @@ let
               else
                 fn s id;
 
+          # Ground a `parseParent` chain before descending it, so a cycle or unresolvable parent
+          # refuses catchably instead of diverging into stack overflow (same rule as `grown-node.nix`).
+          parentGrounds =
+            seen: pid:
+            if roots ? ${pid} then
+              true
+            else if builtins.elem pid seen then
+              false
+            else
+              let
+                t = decodeNta pid;
+              in
+              if t != null then
+                parentGrounds ([ pid ] ++ seen) t.host
+              else
+                let
+                  up = parseParent pid;
+                in
+                if up == null then false else parentGrounds ([ pid ] ++ seen) up;
+
+          # Shared membership and record lookup for `evalDebug`'s `node` and `tracedCell`:
+          # - Registered root -> `roots.${id}` (O(1), forces no unrelated root or child).
+          # - Valid `nta` child -> `ntaTarget` / `ntaLookup` (proves group & key membership, reusing
+          #   `ntaMember`'s named refusals on absent groups/keys; an `nta`-shaped id whose host
+          #   declares no such NTA refuses as unreachable without asking for `parseParent`).
+          # - Non-root with `parseParent` -> grounds the parent chain first, then checks the
+          #   parent's `childRecordsStrict` (missing child or null/ungrounded parent refuses by name).
+          # - Non-root without `parseParent`: refuses as unreachable when the scope declares no
+          #   spawn channel, and preserves `evalDebug`'s documented non-root boundary (`evalDebug
+          #   requires parseParent for non-root nodes`) when spawns are declared.
+          resolveDebugNode =
+            s: id:
+            if roots ? ${id} then
+              roots.${id}
+            else
+              let
+                nta = ntaTarget (checked.kinds or null) checked.nodes runAttributes s id;
+              in
+              if nta != null then
+                ntaLookup id nta
+              else if decodeNta id != null then
+                throw "gen-scope: node '${id}' not reachable"
+              else if parseParent != null then
+                let
+                  parentId = parseParent id;
+                in
+                if parentId == null then
+                  throw "gen-scope: node '${id}' not reachable"
+                else if !(parentGrounds [ id ] parentId) then
+                  throw "gen-scope: node '${id}' not reachable (parent: ${parentId}) — '${parentId}' does not resolve either: its `parseParent` chain reaches no root. A parent naming a node the scope cannot ground is the same user error as a parent that does not carry the child, and it is refused the same way."
+                else
+                  let
+                    all = childRecordsStrict s parentId;
+                  in
+                  (all.raw or all).nodes.${id}
+                    or (throw "gen-scope: node '${id}' not reachable (parent: ${parentId})")
+              else if !(runAttributes ? ${spawnChannel}) then
+                throw "gen-scope: node '${id}' not reachable"
+              else
+                throw "gen-scope: evalDebug requires parseParent for non-root nodes";
+
           # The read path and the memo cell's value; `getTraced` publishes it, `_childSet` keeps it.
           tracedCell =
             callerId: attrName:
@@ -3386,31 +3447,37 @@ let
               let
                 traceEntry = "${id}.${attrName}";
                 path = traceList ++ [ traceEntry ];
-                # `getHostAt`'s coordinates: the decode this by-id read already performs in `node`,
-                # `null` for an id that is not an `nta` child's.
-                at = ntaCoords (checked.kinds or null) checked.nodes runAttributes (mkSelf visited traceList) id;
               in
               {
                 trace = path;
                 value =
                   if !(runAttributes ? ${attrName}) then
                     throw (unknownAttribute id attrName)
-                  else if attrName == spawnChannel && parseParent != null then
-                    (import ./grown-node.nix).checked {
-                      inherit parseParent;
-                      nodes = roots;
-                      channelOf = host: (mkSelf visited traceList)._childSet host spawnChannel;
-                      inherit decodeNta;
-                      ntaHolds =
-                        t:
-                        runAttributes ? ${ntaChannel}
-                        &&
-                          (import ./grown-node.nix).holds structural.ntaCandidatesMarker
-                            ((mkSelf visited traceList)._childSet t.host ntaChannel)
-                            t;
-                    } id (applyTraced id at attrName traceEntry path)
+                  else if visited ? ${traceEntry} then
+                    throw "gen-scope: cycle detected: ${builtins.concatStringsSep " -> " path}"
                   else
-                    applyTraced id at attrName traceEntry path;
+                    let
+                      s = mkSelf visited traceList;
+                      isRoot = roots ? ${id};
+                      resolved = if isRoot then roots.${id} else resolveDebugNode s id;
+                      # `getHostAt`'s coordinates: only non-null for verified non-root `nta` children.
+                      at = if isRoot then null else ntaCoords (checked.kinds or null) checked.nodes runAttributes s id;
+                    in
+                    builtins.seq resolved (
+                      if attrName == spawnChannel && parseParent != null then
+                        (import ./grown-node.nix).checked {
+                          inherit parseParent;
+                          nodes = roots;
+                          channelOf = host: s._childSet host spawnChannel;
+                          inherit decodeNta;
+                          ntaHolds =
+                            t:
+                            runAttributes ? ${ntaChannel}
+                            && (import ./grown-node.nix).holds structural.ntaCandidatesMarker (s._childSet t.host ntaChannel) t;
+                        } id (applyTraced id at attrName traceEntry path)
+                      else
+                        applyTraced id at attrName traceEntry path
+                    );
               }
             );
           getTraced =
@@ -3528,34 +3595,7 @@ let
           # The read path this accessor was reached along, as a value.
           trace = traceList;
 
-          node =
-            callerId:
-            let
-              id = identifier "self.node" callerId;
-              nta = ntaTarget (checked.kinds or null) checked.nodes runAttributes (mkSelf visited traceList) id;
-            in
-            if roots ? ${id} then
-              roots.${id}
-            else if nta != null then
-              ntaLookup id nta
-            else if parseParent != null then
-              let
-                parentId = parseParent id;
-                s = mkSelf visited traceList;
-              in
-              # The null parent is a control-flow guard, not a vocabulary one: it stops a null id
-              # reaching `get`, where it would surface as a coercion failure rather than as the
-              # unreachability this reports. The inline copy spelled it as an `else { }` on both
-              # halves, which reached the same throw one attrset construction later.
-              if parentId == null then
-                throw "gen-scope: node '${id}' not reachable"
-              else
-                let
-                  all = childRecordsStrict s parentId;
-                in
-                (all.raw or all).nodes.${id} or (throw "gen-scope: node '${id}' not reachable")
-            else
-              throw "gen-scope: evalDebug requires parseParent for non-root nodes";
+          node = callerId: resolveDebugNode (mkSelf visited traceList) (identifier "self.node" callerId);
 
           # The production accessor's two demand forms, with the same refusals.
           get =
