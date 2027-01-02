@@ -1656,6 +1656,35 @@ let
       res = lmLib.leastModel { } prog;
     in
     builtins.length (builtins.attrNames res.derived);
+
+  sharedWatchChain =
+    n:
+    let
+      progLib = import "${libSrc}/program.nix" { inherit prelude; };
+      lmLib = import "${libSrc}/least-model.nix" { inherit prelude; };
+      prog = progLib.mkProgram (
+        [ { head = "c0"; } ]
+        ++ builtins.genList (i: {
+          head = "c${toString (i + 1)}";
+          pos = [ "c${toString i}" ];
+        }) n
+        ++ [
+          {
+            head = "w";
+            pos = [ "c${toString n}" ];
+          }
+        ]
+        ++ builtins.genList (i: {
+          head = "h${toString i}";
+          pos = [
+            "c${toString i}"
+            "w"
+          ];
+        }) n
+      );
+      res = lmLib.leastModel { } prog;
+    in
+    builtins.length (builtins.attrNames res.derived);
 in
 if builtins.substring 0 7 arm == "placed-" then
   placedCost (builtins.fromJSON (builtins.substring 7 (builtins.stringLength arm) arm))
@@ -1875,6 +1904,8 @@ else if arm == "two-derived-literals-64" then
   twoDerivedLiterals 64
 else if arm == "two-derived-literals-256" then
   twoDerivedLiterals 256
+else if arm == "shared-watch-chain-10000" then
+  sharedWatchChain 10000
 else if arm == "mint-disjoint-scan-1600" then
   mintDisjointCost "scan" 1600
 else if arm == "mint-cyclic" then

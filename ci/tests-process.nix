@@ -683,9 +683,15 @@
                     echo "two-derived-literals: 64=$tdl_64 256=$tdl_256"
                     [ "$tdl_256" -lt $((6 * tdl_64)) ] || die "two-derived-literals-256" "thunks grew superlinearly (index missing?): 64=$tdl_64 256=$tdl_256"
 
+                    # Late-derived shared watch (10,000 rules re-watching on one late atom `w`):
+                    # without forcing updated `dynWatches` list spines each round, `w` accumulates
+                    # 10,000 nested `++` thunks and aborts on max-call-depth when `w` is derived.
+                    statsRun "shared-watch-chain-10000"
+                    [ "$val" = "20002" ] || die "shared-watch-chain-10000" "expected 20002, got '$val'"
+
                     # 0/0 is a false pass: the runner must have executed every cell above.
-                    [ "$ran" = "138" ] || die runner "expected 138 evaluations, ran $ran"
-                    echo "tests-process: 138 cells, every exit read unpiped, every death on its named channel; nta-cyc channel: $(cat "$TMPDIR/channel-nta-cyc")" > $out
+                    [ "$ran" = "139" ] || die runner "expected 139 evaluations, ran $ran"
+                    echo "tests-process: 139 cells, every exit read unpiped, every death on its named channel; nta-cyc channel: $(cat "$TMPDIR/channel-nta-cyc")" > $out
         ''
         + ''
           cat "$out"

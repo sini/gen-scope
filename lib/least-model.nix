@@ -190,7 +190,9 @@ let
   # Threshold `> 8` rules: measured on 1, 2, 4, 8 two-body rules, building the watch index adds
   # +164 / +210 / +202 / +249 thunks and +6.8 KB..+12.1 KB per program (+41,880 thunks and
   # +2.42 MB per 1,000 4-rule conjunctive programs), whereas keeping the unindexed scan for <= 8
-  # rules preserves 0% regression on small programs while indexing wins strictly by 16 rules.
+  # rules preserves 0% regression on small programs. On deep chains indexing wins strictly by
+  # 16 rules; on shallow (1-2 round) 9-30 rule programs the one-time index still adds a small
+  # absolute overhead (~+30-50% thunks, up to ~2.8x in worst shallow cases).
   #
   # Residual: `acc.derived // newlySet` still copies the growing `derived` attrset each round, so
   # `sets.bytes` scales as Θ(depth²) on deep conjunctive chains (e.g. 570 KB at 256, 4.60 MB at
@@ -309,7 +311,10 @@ let
                     atom: items: (acc.dynWatches.${atom} or [ ]) ++ map (x: x.rule) items
                   ) (builtins.groupBy (x: x.atom) rewatches);
                 in
-                acc.dynWatches // grouped;
+                # Force every updated watch-list spine to WHNF on the round it is built; `forceFields`
+                # only forces `acc.dynWatches` itself, so unforced `(old ++ new)` chains would otherwise
+                # stack-overflow when a late-derived shared atom wakes thousands of rules at once.
+                builtins.foldl' (d: l: builtins.seq l d) (acc.dynWatches // grouped) (builtins.attrValues grouped);
           in
           {
             derived = acc.derived // newlySet;
