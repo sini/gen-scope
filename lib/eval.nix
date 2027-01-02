@@ -711,15 +711,17 @@ let
     nodes = { };
     nodeOrder = [ ];
   };
+  # Key-only emptiness test: `v == { }` probes `v.type` for Nix's derivation check and forces a child named `type`.
   childSetOf =
     who: v:
-    if v == { } then
-      noChildren
-    else if builtins.isAttrs v then
-      {
-        nodes = v;
-        nodeOrder = builtins.attrNames v;
-      }
+    if builtins.isAttrs v then
+      if builtins.attrNames v == [ ] then
+        noChildren
+      else
+        {
+          nodes = v;
+          nodeOrder = builtins.attrNames v;
+        }
     else if builtins.isList v then
       let
         n = builtins.length v;

@@ -468,5 +468,227 @@ in
       expr = childrenIds (one (_: _: [ ])) "h";
       expected = [ ];
     };
+    # den-hoag-q2vyt: childSetOf must not probe `v.type` (Nix's `== {}` derivation check);
+    # a refusing child named `type` (or any special attr name) must not poison sibling lookups.
+    test-child-named-type-does-not-poison-sibling-in-spawn = {
+      expr =
+        let
+          tryOk = e: (builtins.tryEval (builtins.deepSeq e e));
+          runKey =
+            k: badVal:
+            let
+              ev =
+                genScope.eval { inherit parseParent; }
+                  (attrs // { val = self: id: (self.node id).decls.n or null; })
+                  (
+                    scopeOf (
+                      hostWith [ "member" ] {
+                        member = _: _: {
+                          ${k} = badVal;
+                          sibling.decls.n = 7;
+                        };
+                      }
+                    )
+                  );
+            in
+            {
+              sibling = (tryOk (ev.get "sibling" "val")).value;
+              ids = (tryOk (childrenIds ev "h")).value;
+              selfRefuses = !(tryOk (ev.get k "val")).success;
+            };
+        in
+        {
+          typeId = runKey "type" (throw "q2vyt-type-poison");
+          tapeId = runKey "tape" (throw "q2vyt-tape-poison");
+          outPathId = runKey "outPath" (throw "q2vyt-outPath-poison");
+          functorId = runKey "__functor" (throw "q2vyt-functor-poison");
+          underTypeId = runKey "_type" (throw "q2vyt-underType-poison");
+          drvShapedType =
+            let
+              ev =
+                genScope.eval { inherit parseParent; }
+                  (attrs // { val = self: id: (self.node id).decls.n or null; })
+                  (
+                    scopeOf (
+                      hostWith [ "member" ] {
+                        member = _: _: {
+                          type = {
+                            type = "derivation";
+                            outPath = throw "q2vyt-outPath-poison";
+                          };
+                          sibling.decls.n = 7;
+                        };
+                      }
+                    )
+                  );
+            in
+            {
+              sibling = (tryOk (ev.get "sibling" "val")).value;
+              ids = (tryOk (childrenIds ev "h")).value;
+            };
+        };
+      expected = {
+        typeId = {
+          sibling = 7;
+          ids = [
+            "sibling"
+            "type"
+          ];
+          selfRefuses = true;
+        };
+        tapeId = {
+          sibling = 7;
+          ids = [
+            "sibling"
+            "tape"
+          ];
+          selfRefuses = true;
+        };
+        outPathId = {
+          sibling = 7;
+          ids = [
+            "outPath"
+            "sibling"
+          ];
+          selfRefuses = true;
+        };
+        functorId = {
+          sibling = 7;
+          ids = [
+            "__functor"
+            "sibling"
+          ];
+          selfRefuses = true;
+        };
+        underTypeId = {
+          sibling = 7;
+          ids = [
+            "_type"
+            "sibling"
+          ];
+          selfRefuses = true;
+        };
+        drvShapedType = {
+          sibling = 7;
+          ids = [
+            "sibling"
+            "type"
+          ];
+        };
+      };
+    };
+    # The same guard on the `children` selection channel (`selectAmong` -> `childSetOf`).
+    test-child-named-type-does-not-poison-sibling-in-selection = {
+      expr =
+        let
+          runSel =
+            k:
+            let
+              s = mkRoots {
+                kinds = mkKinds [
+                  (mkKind { } "host")
+                  (mkKind { } "member")
+                ];
+                parentGraph = genScope.graph.overlays [
+                  (genScope.graph.edge {
+                    from = k;
+                    to = "h";
+                  })
+                  (genScope.graph.edge {
+                    from = "sibling";
+                    to = "h";
+                  })
+                ];
+                importGraph = genScope.graph.empty;
+                decls = {
+                  h = { };
+                  ${k}.n = 99;
+                  sibling.n = 7;
+                };
+                kindById = {
+                  h = "host";
+                  ${k} = "member";
+                  sibling = "member";
+                };
+              };
+              ev = genScope.eval { inherit parseParent; } (
+                attrs
+                // {
+                  children =
+                    _: id:
+                    if id == "h" then
+                      {
+                        ${k} = throw "q2vyt-sel-poison";
+                        sibling = s.nodes.sibling;
+                      }
+                    else
+                      { };
+                  val = self: id: (self.node id).decls.n or null;
+                }
+              ) s;
+            in
+            {
+              sibling = ev.get "sibling" "val";
+              ids = childrenIds ev "h";
+            };
+        in
+        {
+          typeId = runSel "type";
+          tapeId = runSel "tape";
+        };
+      expected = {
+        typeId = {
+          sibling = 7;
+          ids = [
+            "sibling"
+            "type"
+          ];
+        };
+        tapeId = {
+          sibling = 7;
+          ids = [
+            "sibling"
+            "tape"
+          ];
+        };
+      };
+    };
+    # Malformed builder returns remain catchably refused at childSetOf's boundary.
+    test-childSetOf-still-refuses-malformed-shapes-catchably = {
+      expr =
+        let
+          refuses =
+            bad: !(builtins.tryEval (builtins.deepSeq (childrenIds (one (_: _: bad)) "h") true)).success;
+        in
+        {
+          emptySet = childrenIds (one (_: _: { })) "h";
+          emptyList = childrenIds (one (_: _: [ ])) "h";
+          refusesInt = refuses 42;
+          refusesString = refuses "bad";
+          refusesNull = refuses null;
+          refusesFn = refuses (x: x);
+          refusesBadListElem = refuses [ 42 ];
+          refusesDupListKey = refuses [
+            {
+              name = "a";
+              value = { };
+            }
+            {
+              name = "a";
+              value = { };
+            }
+          ];
+        };
+      expected = {
+        emptySet = [ ];
+        emptyList = [ ];
+        refusesInt = true;
+        refusesString = true;
+        refusesNull = true;
+        refusesFn = true;
+        refusesBadListElem = true;
+        refusesDupListKey = true;
+      };
+    };
   };
 }
