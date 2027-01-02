@@ -295,7 +295,8 @@ let
       # a declared label with no outgoing edges here must still map to [].
       # Keep the empty record outside the constructor and write the root label
       # in place, so labelled roots need neither a map thunk nor a second record.
-      emptyLabels = hasValue && edgeIndex == { };
+      # Key-only emptiness check: `edgeIndex == { }` probes `edgeIndex.type`, forcing an unread `type`-labelled edge graph.
+      emptyLabels = hasValue && builtins.attrNames edgeIndex == [ ];
       emptyIndex = { };
       nodeOf =
         if !hasValue then

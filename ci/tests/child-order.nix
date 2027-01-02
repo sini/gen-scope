@@ -468,7 +468,7 @@ in
       expr = childrenIds (one (_: _: [ ])) "h";
       expected = [ ];
     };
-    # den-hoag-q2vyt: childSetOf must not probe `v.type` (Nix's `== {}` derivation check);
+    # childSetOf must not probe `v.type` (Nix's `== {}` derivation check);
     # a refusing child named `type` (or any special attr name) must not poison sibling lookups.
     test-child-named-type-does-not-poison-sibling-in-spawn = {
       expr =
@@ -498,11 +498,11 @@ in
             };
         in
         {
-          typeId = runKey "type" (throw "q2vyt-type-poison");
-          tapeId = runKey "tape" (throw "q2vyt-tape-poison");
-          outPathId = runKey "outPath" (throw "q2vyt-outPath-poison");
-          functorId = runKey "__functor" (throw "q2vyt-functor-poison");
-          underTypeId = runKey "_type" (throw "q2vyt-underType-poison");
+          typeId = runKey "type" (throw "child-type-poison");
+          tapeId = runKey "tape" (throw "child-tape-poison");
+          outPathId = runKey "outPath" (throw "child-outPath-poison");
+          functorId = runKey "__functor" (throw "child-functor-poison");
+          underTypeId = runKey "_type" (throw "child-underType-poison");
           drvShapedType =
             let
               ev =
@@ -514,7 +514,7 @@ in
                         member = _: _: {
                           type = {
                             type = "derivation";
-                            outPath = throw "q2vyt-outPath-poison";
+                            outPath = throw "child-outPath-poison";
                           };
                           sibling.decls.n = 7;
                         };
@@ -618,7 +618,7 @@ in
                     _: id:
                     if id == "h" then
                       {
-                        ${k} = throw "q2vyt-sel-poison";
+                        ${k} = throw "child-sel-poison";
                         sibling = s.nodes.sibling;
                       }
                     else

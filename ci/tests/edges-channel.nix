@@ -427,5 +427,62 @@ in
         labelledEdges = { };
       };
     };
+
+    # Key-only emptiness check at `mkRoots`: a `type`-labelled edge graph whose edges are unread
+    # must stay lazy (matching its ordinary neighbour `tape`) even when a kind carries `kindValue`.
+    test-unread-type-labelled-edge-graph-is-not-forced-at-mkRoots = {
+      expr =
+        let
+          kindVal = {
+            kind = "host";
+            __mint.minted = "host:a";
+            __sealed = { };
+          };
+          kinds = S.mkKinds [ (S.mkKind { kindValue = kindVal; } "host") ];
+          probe =
+            lbl:
+            let
+              r = S.mkRoots {
+                inherit kinds;
+                parentGraph = S.graph.node "h";
+                edgeGraphs = [
+                  {
+                    label = lbl;
+                    graph = S.graph.node "h" // {
+                      edges = throw "edge-index-${lbl}-poison";
+                    };
+                  }
+                ];
+                decls.h = {
+                  ok = true;
+                };
+                kindById.h = "host";
+              };
+            in
+            {
+              decls = r.nodes.h.decls;
+              readingEdgeStillFails =
+                !(builtins.tryEval (builtins.deepSeq r.nodes.h.labelledEdges.${lbl} true)).success;
+            };
+        in
+        {
+          typeLabel = probe "type";
+          tapeLabel = probe "tape";
+        };
+      expected = {
+        typeLabel = {
+          decls = {
+            ok = true;
+          };
+          readingEdgeStillFails = true;
+        };
+        tapeLabel = {
+          decls = {
+            ok = true;
+          };
+          readingEdgeStillFails = true;
+        };
+      };
+    };
   };
 }
