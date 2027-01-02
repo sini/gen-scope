@@ -51,7 +51,7 @@ let
   fetch =
     name:
     let
-      node = lock.nodes.${name}.locked;
+      node = lock.nodes.${lock.nodes.${lock.root}.inputs.${name}}.locked;
     in
     builtins.fetchTree {
       inherit (node)
@@ -120,12 +120,11 @@ let
   eq = a: b: a == b;
 
   # The three dedups. Only this binding differs between the arms; `inheritAll` is reached the same
-  # way by all three, so the walk is a shared constant rather than a term under test.
+  # way by all three, so the walk is a shared constant rather than a term under test. The shipped
+  # arm omits `eq` so it measures the default path rather than the custom-`eq` fallback.
   dedup =
     if arm == "inheritSet" then
-      resolveLib.inheritSet {
-        inherit eq;
-      } extract
+      resolveLib.inheritSet { } extract
     else if arm == "linear-control" then
       (
         self: id:
